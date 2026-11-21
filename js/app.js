@@ -1623,13 +1623,15 @@
     init() {
       this.applyUiTheme();
       this.setupAutocomplete();
+      const freeEditions = Config.CATALOG_EXTRA_BOOKS || [];
       const bundledCatalog = [
+        ...freeEditions,
         ...Config.PREMIUM_BOOKS,
         ...(Config.HINDI_BOOKS || []),
         ...Object.values(Config.LANGUAGE_SHELVES || {}).flatMap((shelf) => shelf.books || [])
       ];
       this.indexBooks(bundledCatalog);
-      this.store.rememberBooks([...Config.PREMIUM_BOOKS, ...(Config.HINDI_BOOKS || [])]);
+      this.store.rememberBooks([...freeEditions, ...Config.PREMIUM_BOOKS, ...(Config.HINDI_BOOKS || [])]);
       this.elements.search.value = this.store.state.preferences.searchQuery;
       if (this.elements.footerYear) this.elements.footerYear.textContent = String(new Date().getFullYear());
       document.addEventListener("click", (event) => this.handleClick(event));
@@ -2050,6 +2052,7 @@
         : [];
       const historyKeys = new Set(historyBooks.map((book) => book.key));
       const globalCatalog = this.uniqueBooks([
+        ...(Config.CATALOG_EXTRA_BOOKS || []),
         ...this.catalog.popular,
         ...this.catalog.searchResults,
         ...this.catalog.newest
@@ -2176,6 +2179,7 @@
 
     surpriseMe() {
       const pool = this.uniqueBooks([
+        ...(Config.CATALOG_EXTRA_BOOKS || []),
         ...this.catalog.popular,
         ...this.catalog.newest,
         ...(Config.HINDI_BOOKS || []),
@@ -2582,10 +2586,29 @@
     // resilient when Gutendex is slow. Live results replace it when they land.
     localBrowseBooks(language = this.catalog.searchLanguage, sort = this.catalog.searchSort) {
       const shelves = Config.LANGUAGE_SHELVES || {};
+      const extras = (Config.CATALOG_EXTRA_BOOKS || [])
+        .filter((book) => !language || (book.languages || []).includes(language));
       const list = language
-        ? (shelves[language]?.books || [])
-        : Object.values(shelves).flatMap((shelf) => shelf.books || []);
+        ? [...extras, ...(shelves[language]?.books || [])]
+        : [...extras, ...Object.values(shelves).flatMap((shelf) => shelf.books || [])];
       return this.sortBrowseBooks(this.uniqueBooks(list), sort).slice(0, 64);
+    }
+
+    /** Bundled free PDF editions matching the active language filter. */
+    catalogExtrasFor(language = this.catalog.searchLanguage) {
+      return (Config.CATALOG_EXTRA_BOOKS || [])
+        .filter((book) => !language || (book.languages || []).includes(language));
+    }
+
+    /** Bundled free PDF editions whose title, author or subject matches a query. */
+    catalogExtrasMatching(query = "") {
+      const needle = String(query || "").trim().toLowerCase();
+      const extras = Config.CATALOG_EXTRA_BOOKS || [];
+      if (!needle) return extras;
+      return extras.filter((book) => [
+        book.title, book.author, book.category, book.summary,
+        ...(book.subjects || [])
+      ].join(" ").toLowerCase().includes(needle));
     }
 
     sortBrowseBooks(books, sort = this.catalog.searchSort) {
@@ -3594,7 +3617,12 @@
       const languageLabel = this.catalogLanguageLabel();
       const sortLabel = this.catalogSortLabel();
       const customBooks = this.store.currentUser ? this.store.state.customBooks : [];
-      const combined = this.uniqueBooks([...customBooks, ...this.catalog.popular, ...this.catalog.newest]);
+      const combined = this.uniqueBooks([
+        ...(Config.CATALOG_EXTRA_BOOKS || []),
+        ...customBooks,
+        ...this.catalog.popular,
+        ...this.catalog.newest
+      ]);
       const heading = query
         ? `Search results for “${escapeHTML(query)}”`
         : browsing
@@ -3656,7 +3684,7 @@
         action: "retry-browse",
         hint: "Browsing needs a live connection. You can still open saved books and the premium shelf."
       });
-      const results = this.catalog.browseResults;
+      const results = this.uniqueBooks([...this.catalogExtrasFor(), ...this.catalog.browseResults]);
       const notice = this.catalog.browseNotice
         ? `<p class="browse-notice" role="status"><span aria-hidden="true">◌</span> ${escapeHTML(this.catalog.browseNotice)}</p>`
         : "";
@@ -3674,13 +3702,24 @@
 
     renderSearchGrid() {
       if (this.catalog.loadingSearch) return this.loadingState("Searching the full Gutendex catalog…");
-      if (this.catalog.searchError) return this.errorState(this.catalog.searchError, {
-        action: "retry-search",
-        hint: "Search needs a live connection. Saved books and the premium shelf still work."
-      });
-      const results = this.catalog.searchResults;
+      const query = this.store.state.preferences.searchQuery.trim();
+      const extras = this.catalogExtrasMatching(query);
+      if (this.catalog.searchError) {
+        if (extras.length) {
+          return `
+            <p class="browse-notice" role="status"><span aria-hidden="true">◌</span> Live search is unavailable. Showing bundled editions that match this query.</p>
+            <div class="live-book-grid">${extras.map((book) => this.liveBookCard(book)).join("")}</div>
+          `;
+        }
+        return this.errorState(this.catalog.searchError, {
+          action: "retry-search",
+          hint: "Search needs a live connection. Saved books and the premium shelf still work."
+        });
+      }
+      const results = this.uniqueBooks([...extras, ...this.catalog.searchResults]);
+      const matchCount = Math.max(this.catalog.searchCount, results.length);
       return `
-        <div class="search-summary"><span>${this.catalog.searchCount.toLocaleString()} matching ${pluralize(this.catalog.searchCount, "record")}</span><span>Showing ${results.length.toLocaleString()}</span></div>
+        <div class="search-summary"><span>${matchCount.toLocaleString()} matching ${pluralize(matchCount, "record")}</span><span>Showing ${results.length.toLocaleString()}</span></div>
         <div class="live-book-grid">${results.length ? results.map((book) => this.liveBookCard(book)).join("") : this.emptyState("No books matched this search. Try a shorter title, an author, or a different language.")}</div>
         ${this.catalog.searchHasMore ? `<div class="load-more-row"><button class="button button-secondary" type="button" data-action="load-more" ${this.catalog.loadingMore ? "disabled" : ""}>${this.catalog.loadingMore ? "Loading more…" : "Load more results"}</button></div>` : results.length ? '<p class="results-end">End of results for this search.</p>' : ""}
       `;
@@ -3699,7 +3738,7 @@
             ${this.store.currentUser ? `<button class="bookmark-button ${saved ? "active" : ""}" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}" aria-label="${saved ? "Remove" : "Save"} ${escapeHTML(book.title)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg></button>` : ""}
             <span class="reader-format ${book.reader ? "ready" : ""}">${book.reader?.engine === "pdf" ? "PDF" : book.reader ? "TEXT" : "METADATA"}</span>
           </div>
-          <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${book.source === "custom" ? "Private upload" : `${compactNumber(book.downloadCount)} downloads`}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
+          <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${book.source === "custom" ? "Private upload" : book.source === "bundled" ? (book.premium ? "Premium PDF edition" : "Free PDF edition") : `${compactNumber(book.downloadCount)} downloads`}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
         </article>
       `;
     }
@@ -3916,7 +3955,7 @@
             <div class="hindi-hero-copy">
               <p class="page-kicker">हिंदी पुस्तकालय · मुफ़्त और खुला</p>
               <h1>हिंदी की अमर कृतियाँ</h1>
-              <p class="hindi-lede">भगवद्गीता, रामायण, महाभारत और पुराणों से लेकर चाणक्य नीति, कबीर, सूरदास, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान, नाटक और आत्मकथा तक — एक ही जगह, बिना शुल्क। पाठ सार्वजनिक स्रोतों से आते हैं और स्थानीय सर्वर उन्हें कैश करता है।</p>
+              <p class="hindi-lede">भगवद्गीता, रामायण, महाभारत और पुराणों से लेकर चाणक्य नीति, कबीर, सूरदास, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान, नाटक और आत्मकथा तक — एक ही जगह, बिना शुल्क। पाठ सार्वजनिक स्रोतों और परियोजना स्वामी द्वारा उपलब्ध कराए गए संस्करणों से आते हैं।</p>
               <div class="hindi-hero-actions">
                 ${this.store.currentUser
                   ? `<a class="button" href="#catalog" data-route-link>अंग्रेज़ी कैटलॉग</a>`
@@ -3940,7 +3979,7 @@
             ${filtered.map((book) => this.hindiBookCard(book)).join("")}
           </div>
 
-          <p class="hindi-note">ये कृतियाँ सार्वजनिक डोमेन हैं और Internet Archive तथा Wikisource से आती हैं। स्थानीय सर्वर चालू होने पर पाठ पहली बार डाउनलोड होकर कैश होता है; सर्वर बंद होने पर पाठक सीधे स्रोत का प्रयास करता है। मूल स्रोत पर जाकर भी पढ़ा जा सकता है।</p>
+          <p class="hindi-note">ये कृतियाँ सार्वजनिक डोमेन हैं और Internet Archive तथा Wikisource से आती हैं; कुछ संस्करण (जैसे भारत की खोज) परियोजना स्वामी द्वारा उपलब्ध कराए गए PDF हैं। स्थानीय सर्वर चालू होने पर पाठ पहली बार डाउनलोड होकर कैश होता है; सर्वर बंद होने पर पाठक सीधे स्रोत का प्रयास करता है। मूल स्रोत पर जाकर भी पढ़ा जा सकता है।</p>
         </section>
       `;
     }
@@ -3952,7 +3991,7 @@
       const unlocked = premium && Boolean(this.store.currentUser && this.store.hasPremiumAccess(book.key));
       return `
         <article class="hindi-book-card">
-          <div class="hindi-cover-stage">
+          <div class="hindi-cover-stage${book.reader?.engine === "pdf" ? " is-portrait" : ""}">
             ${this.coverMarkup(book, "hindi-cover-image")}
             <span class="hindi-cover-badge">${escapeHTML(book.category)}</span>
           </div>

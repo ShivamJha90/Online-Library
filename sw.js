@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v38";
+const VERSION = "v39";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,13 +15,13 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=40",
-  "./js/data.js?v=40",
-  "./js/api.js?v=40",
-  "./js/backend.js?v=40",
-  "./js/reader.js?v=40",
-  "./js/app.js?v=40",
-  "./js/vendor/qrcode.js?v=40",
+  "./css/styles.css?v=41",
+  "./js/data.js?v=41",
+  "./js/api.js?v=41",
+  "./js/backend.js?v=41",
+  "./js/reader.js?v=41",
+  "./js/app.js?v=41",
+  "./js/vendor/qrcode.js?v=41",
   "./manifest.webmanifest",
   "./assets/logo-96.png",
   "./assets/favicon-32.png",

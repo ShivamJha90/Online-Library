@@ -16,8 +16,8 @@
 - **Resilient shelves.** Requests retry once with a 7-second timeout, and successful results are cached in `localStorage`. If Gutendex is slow or unreachable, the storefront shows the saved shelf (or a bundled 12-book starter shelf) with a friendly notice and toast instead of a blank section or a bare “Retry”. The catalog also retries automatically when the browser comes back online or the tab becomes visible.
 
 ### हिंदी पुस्तकालय (Hindi classics)
-- A free shelf of **29 Hindi works** across literature, scripture and general knowledge: the Bhagavad Gita, Valmiki Ramayan, Ramcharitmanas, two Mahabharat parvas, Chanakya Niti, Godaan, Premchand stories, Bhagwat/Shiv/Vishnu Puran, Kabir Bijak, Hitopadesh, Panchatantra, Yoga Vasistha, Surdas and Meera, plus Ayurveda (Charak Samhita), yoga, drama (Andher Nangari), autobiography (Satya ke Prayog), medieval history, Indian science, Hindi grammar, Jyotish and Tantra.
-- **26 titles are readable in the browser** from Internet Archive scans.
+- A free shelf of **30 Hindi works** across literature, scripture and general knowledge: the Bhagavad Gita, Valmiki Ramayan, Ramcharitmanas, two Mahabharat parvas, Chanakya Niti, Godaan, Premchand stories, Bhagwat/Shiv/Vishnu Puran, Kabir Bijak, Hitopadesh, Panchatantra, Yoga Vasistha, Surdas and Meera, plus Ayurveda (Charak Samhita), yoga, drama (Andher Nangari), autobiography (Satya ke Prayog), medieval history, Indian science, Hindi grammar, Jyotish, Tantra and Nehru's *भारत की खोज*.
+- **27 titles are readable in the browser**: 26 Internet Archive scans as text and one supplied PDF (*भारत की खोज*).
 - **Most of them ship in this repository** as gzipped UTF-8 text in `assets/text/` (listed in `assets/text/manifest.json`). The reader checks that manifest first, so those editions open instantly and work offline; anything not bundled still comes from Archive.org or the backend proxy and is cached after the first read.
 - **3 titles are link-only** (`मीराबाई`, `कौटिल्य अर्थशास्त्र`, `गरुड़ पुराण`) because no clean public-domain full text was available; each card links to the original source.
 - Category filters, Devanagari covers, a storefront teaser and dashboard/settings cross-links.
@@ -76,10 +76,16 @@
 - With the local backend running, device sessions are enforced on the server and the evicted browser is signed out on its next heartbeat. Without it, the limit is enforced inside the local browser profile.
 
 ### Premium reader editions
-- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy), plus Jawaharlal Nehru's *The Discovery of India* and its Hindi abridged edition *भारत की खोज*.
+- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy).
 - These PDFs live in `assets/premium/` and open in the same PDF.js reader as administrator uploads, with zoom, portrait/landscape layout and light/dark themes.
 - Their jackets are bundled in `assets/premium/covers/`, so the shelf paints instantly and works offline instead of waiting on a third-party cover service.
 - Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
+
+### Free Nehru reader editions
+- Two supplied PDF editions are **free for every signed-in reader** and sit in the language shelves rather than the paid shelf:
+  - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
+  - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
+- The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
 
 ### Modern bestsellers spotlight
 - The bottom of the premium page previews popular modern titles that still have no supplied reader copy: *Rich Dad Poor Dad*, *The 7 Habits of Highly Effective People* and *How to Win Friends and Influence People*.

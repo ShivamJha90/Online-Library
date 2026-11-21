@@ -633,11 +633,16 @@
         mimeType: "application/pdf"
       }
     },
+  ];
+
+  /* Free reader editions supplied by the project owner. Unlike the paid PDF
+     shelf above, these open for every signed-in reader: the English volume is
+     merged into the main catalog and the Hindi volume into the Hindi shelf. */
+  const readerEditions = [
     {
-      key: "premium-reader-discovery-of-india",
-      id: "premium-reader-discovery-of-india",
+      key: "reader-discovery-of-india",
+      id: "reader-discovery-of-india",
       source: "bundled",
-      premium: true,
       collection: "Reader editions",
       title: "The Discovery of India",
       author: "Jawaharlal Nehru",
@@ -647,22 +652,21 @@
       languages: ["en"],
       language: "en",
       summary: "Nehru's 1946 survey of India's past, from the Indus valley and the Vedas to the freedom movement, written during his imprisonment at Ahmednagar.",
-      coverUrl: "assets/premium/covers/premium-reader-discovery-of-india.svg",
+      coverUrl: "assets/library/covers/reader-discovery-of-india.svg",
       sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
       reader: {
         engine: "pdf",
-        sourceUrl: "assets/premium/the-discovery-of-india.pdf",
+        sourceUrl: "assets/library/the-discovery-of-india.pdf",
         mimeType: "application/pdf"
       }
     },
     {
-      key: "premium-reader-bharat-ki-khoj",
-      id: "premium-reader-bharat-ki-khoj",
+      key: "reader-bharat-ki-khoj",
+      id: "reader-bharat-ki-khoj",
       source: "bundled",
-      premium: true,
       collection: "Reader editions",
       title: "भारत की खोज",
       subtitle: "संक्षिप्त संस्करण",
@@ -675,14 +679,14 @@
       language: "hi",
       hindi: true,
       summary: "नेहरू की 'डिस्कवरी ऑफ इंडिया' का हिंदी संक्षिप्त संस्करण: भारत के इतिहास, संस्कृति और स्वतंत्रता संग्राम की कहानी.",
-      coverUrl: "assets/premium/covers/premium-reader-bharat-ki-khoj.svg",
+      coverUrl: "assets/library/covers/reader-bharat-ki-khoj.svg",
       sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
       reader: {
         engine: "pdf",
-        sourceUrl: "assets/premium/bharat-ki-khoj.pdf",
+        sourceUrl: "assets/library/bharat-ki-khoj.pdf",
         mimeType: "application/pdf"
       }
     }
@@ -1014,9 +1018,10 @@
       archiveId: "vigyan-bhairav-tantra-hindi-book",
       archiveFile: "VIGYAN BHAIRAV (RUDRYAMAL TANTRA KA GOOD REHASYA)_djvu.txt"
     }),
-    /* The Hindi PDF edition is also listed on the premium shelf; this entry
-       makes it discoverable through the Hindi language browse. */
-    premiumBooks.find((book) => book.key === "premium-reader-bharat-ki-khoj")
+    /* Nehru's Hindi abridged edition is a supplied PDF rather than an
+       Archive.org scan, so it is readable in the PDF engine and free on this
+       shelf. */
+    readerEditions.find((book) => book.hindi)
   ].filter(Boolean);
 
   /* A small bundled shelf used only when Gutendex cannot be reached and no
@@ -3396,6 +3401,10 @@
     }
   };
 
+  /* The English reader edition is also appended to the English quick shelf, so
+     the language filter and the catalog's first paint both include it. */
+  languageShelves.en.books.push(...readerEditions.filter((book) => !book.hindi));
+
   const users = [
     {
       id: "student-maya",
@@ -3571,6 +3580,8 @@
     PREMIUM_BOOKS: premiumBooks,
     PREMIUM_SPOTLIGHT: premiumSpotlight,
     HINDI_BOOKS: hindiBooks,
+    READER_EDITIONS: readerEditions,
+    CATALOG_EXTRA_BOOKS: readerEditions.filter((book) => !book.hindi),
     LANGUAGE_SHELVES: languageShelves,
     hindiBooks,
     languageShelves,

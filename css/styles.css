@@ -7023,6 +7023,16 @@ button.milestone-card:hover {
   object-fit: cover;
 }
 
+/* Supplied PDF jackets are portrait; the Archive thumbnails are not. Match the
+   jacket's own ratio instead of cropping its title in half. */
+.hindi-cover-stage.is-portrait {
+  aspect-ratio: 512 / 760;
+}
+
+.hindi-cover-stage.is-portrait .hindi-cover-image {
+  object-fit: cover;
+}
+
 .hindi-cover-stage .live-cover-fallback {
   display: grid;
   place-items: center;
