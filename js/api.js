@@ -209,7 +209,7 @@
         subjects: Array.isArray(rawBook.subjects) ? rawBook.subjects.slice(0, 8) : [],
         languages: Array.isArray(rawBook.languages) ? rawBook.languages : [],
         summary,
-        coverUrl: httpsUrl(formats["image/jpeg"]),
+        coverUrl: httpsUrl(formats["image/jpeg"]) || this.coverFallbackUrl(rawBook.id),
         sourceUrl: `https://www.gutenberg.org/ebooks/${rawBook.id}`,
         downloadCount: Number(rawBook.download_count) || 0,
         copyright: Boolean(rawBook.copyright),
@@ -219,6 +219,13 @@
           mimeType: selectedReader[0]
         } : null
       };
+    }
+
+    coverFallbackUrl(id) {
+      const bookId = Number(id);
+      return Number.isInteger(bookId) && bookId > 0
+        ? `https://gutenberg.pglaf.org/cache/epub/${bookId}/pg${bookId}.cover.medium.jpg`
+        : null;
     }
   }
 

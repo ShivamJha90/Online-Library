@@ -8639,3 +8639,449 @@ button.milestone-card:hover {
     font-size: 0.58rem;
   }
 }
+
+
+/* ------------------------------------------------------------------
+   Reading tracks, search no-results and optional feedback
+   ------------------------------------------------------------------ */
+
+.reading-track-section {
+  margin: 0 0 34px;
+}
+
+.reading-track-heading,
+.track-shelf-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.reading-track-heading h2,
+.track-shelf-heading h2 {
+  margin: 3px 0 5px;
+  font-family: "Merriweather", Georgia, serif;
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+}
+
+.reading-track-heading p,
+.track-shelf-heading p {
+  max-width: 660px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.reading-track-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.reading-track-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 206px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 88% 4%, rgba(242, 201, 76, 0.12), transparent 46%),
+    linear-gradient(155deg, var(--panel-raised), var(--panel));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.reading-track-card:hover,
+.reading-track-card:focus-visible {
+  border-color: rgba(242, 201, 76, 0.45);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.26);
+  transform: translateY(-3px);
+}
+
+.reading-track-card.is-active {
+  border-color: var(--yellow);
+  background:
+    radial-gradient(circle at 88% 4%, rgba(242, 201, 76, 0.24), transparent 50%),
+    linear-gradient(155deg, var(--panel-raised), var(--panel));
+  box-shadow: inset 0 0 0 1px rgba(242, 201, 76, 0.28), 0 14px 30px rgba(0, 0, 0, 0.1);
+}
+
+.reading-track-card .track-kicker {
+  color: var(--yellow);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.reading-track-card strong {
+  font-family: "Merriweather", Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.reading-track-card .track-level {
+  color: var(--text-soft);
+  font-size: 0.67rem;
+  font-weight: 600;
+}
+
+.reading-track-card .track-blurb {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reading-track-card .track-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--text-soft);
+  font-size: 0.66rem;
+  font-weight: 650;
+}
+
+.reading-track-card .track-arrow {
+  color: var(--yellow);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.track-covers {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.track-covers img {
+  width: 34px;
+  height: 50px;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32);
+}
+
+.reading-track-shelf {
+  margin-top: 6px;
+}
+
+.track-count {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 0.66rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.catalog-shelf-label {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 26px 0 14px;
+}
+
+.catalog-shelf-label span {
+  color: var(--yellow);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.catalog-shelf-label h2 {
+  margin: 0;
+  font-family: "Merriweather", Georgia, serif;
+  font-size: 1.15rem;
+}
+
+.catalog-shelf-label p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.track-reading-list,
+.tracked-book-list {
+  display: grid;
+  gap: 24px;
+}
+
+.track-reading-group + .track-reading-group,
+.tracked-book-shelf + .tracked-book-shelf {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.track-reading-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.track-reading-label strong {
+  color: var(--yellow);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.track-reading-label span {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
+.track-mini-panel .track-mini-list {
+  display: grid;
+  gap: 7px;
+}
+
+.track-mini {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-mini:hover,
+.track-mini:focus-visible {
+  border-color: rgba(242, 201, 76, 0.45);
+  background: rgba(242, 201, 76, 0.06);
+}
+
+.track-mini span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.track-mini strong {
+  font-size: 0.72rem;
+}
+
+.track-mini small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.59rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-mini > span:last-child {
+  color: var(--yellow);
+}
+
+.no-results-card {
+  max-width: 780px;
+  margin: 8px auto 0;
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 82% 0%, rgba(242, 201, 76, 0.12), transparent 52%),
+    linear-gradient(160deg, var(--panel-raised), var(--panel));
+  text-align: center;
+}
+
+.no-results-art {
+  position: relative;
+  display: inline-grid;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 12px;
+  place-items: center;
+  border: 1px solid rgba(242, 201, 76, 0.24);
+  border-radius: 50%;
+  background: rgba(242, 201, 76, 0.08);
+  font-size: 1.9rem;
+}
+
+.no-results-spark {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  color: var(--yellow);
+  font-size: 0.9rem;
+}
+
+.no-results-card h2 {
+  max-width: 560px;
+  margin: 0 auto 10px;
+  font-family: "Merriweather", Georgia, serif;
+  font-size: clamp(1.2rem, 3vw, 1.65rem);
+  line-height: 1.35;
+}
+
+.no-results-lede {
+  max-width: 600px;
+  margin: 0 auto 22px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.no-results-lede strong {
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.search-feedback-form {
+  display: grid;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.feedback-kicker {
+  margin: 0;
+  color: var(--yellow);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.feedback-field {
+  display: grid;
+  gap: 7px;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.feedback-field textarea {
+  width: 100%;
+  min-height: 62px;
+  padding: 11px 13px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.feedback-field textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.feedback-field textarea:focus {
+  outline: 2px solid rgba(242, 201, 76, 0.5);
+  outline-offset: 1px;
+  border-color: var(--yellow);
+}
+
+.no-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.feedback-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.62rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .reading-track-heading,
+  .track-shelf-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .reading-track-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .reading-track-card {
+    min-height: 190px;
+    padding: 14px;
+  }
+
+  .reading-track-card strong {
+    font-size: 0.9rem;
+  }
+
+  .track-covers img {
+    width: 29px;
+    height: 43px;
+  }
+
+  .no-results-card {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+
+  .no-results-actions .button {
+    flex: 1 1 180px;
+  }
+}
+
+@media (max-width: 430px) {
+  .reading-track-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reading-track-card {
+    min-height: 166px;
+    padding: 12px;
+    gap: 4px;
+  }
+
+  .reading-track-card strong {
+    font-size: 0.82rem;
+  }
+
+  .reading-track-card .track-blurb {
+    display: none;
+  }
+
+  .track-covers img {
+    width: 26px;
+    height: 38px;
+  }
+
+  .reading-track-card .track-footer {
+    padding-top: 6px;
+  }
+}

@@ -1569,6 +1569,7 @@
         searchHasMore: false,
         searchLanguage: "",
         searchSort: "relevance",
+        readingTrack: "",
         lastQuery: "",
         browseResults: [],
         browseCount: 0,
@@ -2085,12 +2086,13 @@
       }
 
       this.elements.suggestions.innerHTML = this.autocompleteItems.map(({ book, source }, index) => {
-        const cover = safeUrl(book.coverUrl);
+        const covers = this.coverSources(book);
+        const cover = covers[0] || "";
         return `
           <li id="search-suggestion-${index}" role="option" aria-selected="false">
             <button type="button" data-action="select-suggestion" data-book-key="${escapeHTML(book.key)}">
               <span class="suggestion-cover">
-                ${cover ? `<img data-cover-image src="${escapeHTML(cover)}" alt="" loading="lazy">` : ""}
+                ${cover ? `<img data-cover-image data-cover-srcs="${escapeHTML(JSON.stringify(covers))}" src="${escapeHTML(cover)}" alt="" loading="lazy">` : ""}
                 <i data-cover-fallback ${cover ? "hidden" : ""}>${escapeHTML(book.title.charAt(0))}</i>
               </span>
               <span class="suggestion-copy"><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)}</small></span>
@@ -2277,13 +2279,16 @@
       const query = params.get("q") || "";
       const language = params.get("lang") || "";
       const sort = params.get("sort") || "relevance";
+      const track = params.get("track") || "";
       const changed = query !== this.store.state.preferences.searchQuery.trim()
         || language !== this.catalog.searchLanguage
-        || sort !== this.catalog.searchSort;
+        || sort !== this.catalog.searchSort
+        || track !== this.catalog.readingTrack;
       this.store.setSearchQuery(query);
       this.elements.search.value = query;
       this.catalog.searchLanguage = language;
       this.catalog.searchSort = sort;
+      this.catalog.readingTrack = track;
       if (!changed) return;
 
       this.searchController?.abort();
@@ -2611,6 +2616,163 @@
       ].join(" ").toLowerCase().includes(needle));
     }
 
+    /* ---- Reading tracks -------------------------------------------- */
+
+    readingTrackList() {
+      const tracks = Config.READING_TRACKS || [];
+      return tracks.filter((track) => this.booksForTrack(track.key).length > 0);
+    }
+
+    trackByKey(key) {
+      return this.readingTrackList().find((track) => track.key === key) || null;
+    }
+
+    booksForTrack(key) {
+      return (Config.READER_EDITIONS || [])
+        .filter((book) => (book.readingTracks || []).includes(key));
+    }
+
+    readingTrackForBook(book) {
+      const key = (book.readingTracks || [])[0];
+      return key ? this.trackByKey(key) : null;
+    }
+
+    /** Best-effort track for live catalog books that have no explicit track. */
+    trackKeyForGrouping(book) {
+      const explicit = (book.readingTracks || [])[0];
+      if (explicit && this.trackByKey(explicit)) return explicit;
+      const text = `${book.category || ""} ${book.title || ""} ${(book.subjects || []).join(" ")}`.toLowerCase();
+      if (/philosoph|stoic|self[- ]help|success|habit|strategy|leadership|business|money|wisdom/.test(text)) return "growth-ideas";
+      if (/history|histor|civilization|civilisation|politics|social science|india/.test(text)) return "history-ideas";
+      if (/fiction|novel|mystery|detective|adventure|romance|gothic|science fiction|fantasy|tales|stories|poetry/.test(text)) return "classic-fiction";
+      return "other";
+    }
+
+    filterReadingTrack(key) {
+      const trackKey = this.trackByKey(key)?.key || "";
+      if (this.router.current() !== "catalog") {
+        if (trackKey) this.router.navigate("catalog", false, new URLSearchParams({ track: trackKey }));
+        else this.router.navigate("catalog");
+        return;
+      }
+      this.catalog.readingTrack = trackKey;
+      this.updateCatalogUrl();
+      this.refreshView();
+      if (this.catalog.readingTrack) {
+        document.querySelector("#route-view")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    }
+
+    clearReadingTrack() {
+      this.catalog.readingTrack = "";
+      this.updateCatalogUrl();
+      this.refreshView();
+    }
+
+    /** Compact discovery grid: one card per reading pace, with sample jackets. */
+    readingTrackCards(activeKey = "") {
+      const tracks = this.readingTrackList();
+      if (!tracks.length) return "";
+      return `
+        <section class="reading-track-section" aria-labelledby="reading-tracks-title">
+          <header class="reading-track-heading">
+            <div><span class="page-kicker">Reading tracks</span><h2 id="reading-tracks-title">Choose a pace, then a book</h2><p>Short sittings, big stories or slow philosophy. Every track below is free to read.</p></div>
+          </header>
+          <div class="reading-track-grid">
+            ${tracks.map((track) => {
+              const books = this.booksForTrack(track.key);
+              const active = track.key === activeKey;
+              return `
+                <button class="reading-track-card ${active ? "is-active" : ""}" type="button" data-action="filter-track" data-track="${escapeHTML(track.key)}" aria-pressed="${active}">
+                  <span class="track-kicker">${escapeHTML(track.kicker)}</span>
+                  <strong>${escapeHTML(track.label)}</strong>
+                  <span class="track-level">${escapeHTML(track.level || "")}</span>
+                  <span class="track-blurb">${escapeHTML(track.blurb)}</span>
+                  <span class="track-footer"><span>${books.length} ${pluralize(books.length, "title")}</span><span class="track-arrow" aria-hidden="true">→</span></span>
+                  <span class="track-covers" aria-hidden="true">${books.slice(0, 3).map((book) => `<img src="${escapeHTML(book.coverUrl || "")}" alt="" loading="lazy" decoding="async">`).join("")}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    readingTrackShelf(track) {
+      if (!track) return "";
+      const books = this.booksForTrack(track.key);
+      return `
+        <section class="reading-track-shelf" aria-labelledby="track-${escapeHTML(track.key)}">
+          <header class="track-shelf-heading">
+            <div><span class="page-kicker">${escapeHTML(track.kicker)} · ${escapeHTML(track.level || "")}</span><h2 id="track-${escapeHTML(track.key)}">${escapeHTML(track.label)}</h2><p>${escapeHTML(track.blurb)}</p></div>
+            <span class="track-count">${books.length} ${pluralize(books.length, "title")}</span>
+          </header>
+          <div class="live-book-grid">${books.map((book) => this.liveBookCard(book)).join("")}</div>
+        </section>
+      `;
+    }
+
+    /** Group cards the reader already touched under their reading tracks. */
+    trackedReadingMarkup(previous) {
+      if (!previous.length) return this.emptyState("Start a book and it will appear here, grouped by reading pace.");
+      const groups = new Map();
+      previous.forEach((item) => {
+        const key = this.trackKeyForGrouping(item.book);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+      });
+      const ordered = [...this.readingTrackList(), { key: "other", label: "More from your library", blurb: "Your other saved and finished books." }]
+        .filter((track) => groups.has(track.key));
+      return ordered.map((track) => {
+        const items = groups.get(track.key);
+        return `
+          <div class="track-reading-group">
+            <div class="track-reading-label"><strong>${escapeHTML(track.label)}</strong><span>${items.length} ${pluralize(items.length, "title")}</span></div>
+            <div class="reading-row">${items.slice(0, 4).map((item) => this.previousReadingCard(item)).join("")}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /** Group saved cards under their reading tracks. */
+    trackedBookShelfMarkup(books) {
+      if (!books.length) return this.emptyState("Save books from the live catalog to find them here.");
+      const groups = new Map();
+      books.forEach((book) => {
+        const key = this.trackKeyForGrouping(book);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(book);
+      });
+      const ordered = [...this.readingTrackList(), { key: "other", label: "More from your library", blurb: "Other editions you have saved." }]
+        .filter((track) => groups.has(track.key));
+      return ordered.map((track) => {
+        const items = groups.get(track.key);
+        return `
+          <section class="tracked-book-shelf">
+            <header class="track-shelf-heading"><div><span class="page-kicker">${escapeHTML(track.kicker || "Saved")}</span><h2>${escapeHTML(track.label)}</h2><p>${escapeHTML(track.blurb || "")}</p></div><span class="track-count">${items.length} ${pluralize(items.length, "title")}</span></header>
+            <div class="live-book-grid">${items.map((book) => this.liveBookCard(book)).join("")}</div>
+          </section>
+        `;
+      }).join("");
+    }
+
+    /** Reading-track links shown inside My Library. */
+    readingTrackMiniList() {
+      const tracks = this.readingTrackList();
+      if (!tracks.length) return "";
+      return `
+        <section class="dashboard-section track-mini-panel">
+          <header class="section-heading"><h2>Browse by reading track</h2><a href="#catalog" data-route-link>Discover</a></header>
+          <div class="track-mini-list">
+            ${tracks.map((track) => {
+              const count = this.booksForTrack(track.key).length;
+              return `<button class="track-mini" type="button" data-action="browse-track" data-track="${escapeHTML(track.key)}"><span><strong>${escapeHTML(track.label)}</strong><small>${escapeHTML(track.level || track.kicker)} · ${count} ${pluralize(count, "title")}</small></span><span aria-hidden="true">→</span></button>`;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }
+
     sortBrowseBooks(books, sort = this.catalog.searchSort) {
       const sorted = [...books];
       if (sort === "ascending") sorted.sort((first, second) => Number(first.id) - Number(second.id));
@@ -2623,6 +2785,7 @@
       this.debouncedApiSearch.cancel();
       this.searchController?.abort();
       this.catalog.lastQuery = query.trim();
+      this.catalog.readingTrack = "";
       this.catalog.searchPage = 1;
       this.catalog.searchHasMore = false;
       if (!query.trim()) {
@@ -2777,6 +2940,7 @@
       if (query) params.set("q", query);
       if (this.catalog.searchLanguage) params.set("lang", this.catalog.searchLanguage);
       if (this.catalog.searchSort && this.catalog.searchSort !== "relevance") params.set("sort", this.catalog.searchSort);
+      if (this.catalog.readingTrack && !query && !params.has("lang") && !params.has("sort")) params.set("track", this.catalog.readingTrack);
       const hash = `#catalog${params.toString() ? `?${params.toString()}` : ""}`;
       if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
     }
@@ -2816,6 +2980,7 @@
       }
       const filter = event.target.closest("[data-catalog-filter]");
       if (!filter) return;
+      this.catalog.readingTrack = "";
       if (filter.dataset.catalogFilter === "language") this.catalog.searchLanguage = filter.value;
       if (filter.dataset.catalogFilter === "sort") this.catalog.searchSort = filter.value;
       // Keep the address bar in step with the filter immediately, not only
@@ -2893,6 +3058,9 @@
         "open-login": () => this.openLogin(),
         "open-register": () => this.openRegister(),
         "filter-hindi": () => this.filterHindi(trigger.dataset.category || "all"),
+        "filter-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
+        "clear-track": () => this.clearReadingTrack(),
+        "browse-track": () => this.router.navigate("catalog", false, new URLSearchParams({ track: trigger.dataset.track || "" })),
         "check-backend": () => this.checkBackend(true),
         "premium-backend-help": () => this.openPremiumBackendHelp(),
         "demo-login": () => this.demoLogin(trigger.dataset.role),
@@ -2949,6 +3117,40 @@
         event.preventDefault();
         await this.submitCheckout(form);
       }
+      if (form.dataset.form === "search-feedback") {
+        event.preventDefault();
+        this.submitSearchFeedback(form);
+      }
+    }
+
+    submitSearchFeedback(form) {
+      const data = new FormData(form);
+      const entry = {
+        id: `feedback-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        query: String(data.get("query") || "").trim().slice(0, 180),
+        book: String(data.get("book") || "").trim().slice(0, 1200),
+        idea: String(data.get("idea") || "").trim().slice(0, 1200),
+        createdAt: new Date().toISOString()
+      };
+      if (!entry.book && !entry.idea) {
+        this.toast.show("Add a book name or an idea first — both fields are optional, not both at once.", "info", 4200);
+        form.querySelector("textarea")?.focus();
+        return;
+      }
+      try {
+        const key = "scholarscroll-search-feedback-v1";
+        const stored = JSON.parse(window.localStorage.getItem(key) || "[]");
+        const list = Array.isArray(stored) ? stored : [];
+        list.push(entry);
+        window.localStorage.setItem(key, JSON.stringify(list.slice(-60)));
+      } catch {
+        this.toast.show("Your device blocked local storage, so the note could not be saved.", "error", 5000);
+        return;
+      }
+      form.reset();
+      const note = form.querySelector(".feedback-note");
+      if (note) note.textContent = "Saved on this device. Thank you — we will use it to shape the next shelf.";
+      this.toast.show("Thank you! Your feedback is saved.", "success", 5200);
     }
 
     resetCatalogFilters() {
@@ -3409,7 +3611,7 @@
       this.modal.open(`
         <div class="live-book-detail">
           <div class="detail-cover-wrap">${this.coverMarkup(book, "detail-live-cover")}</div>
-          <div><p class="page-kicker">${escapeHTML(book.category || "Public-domain collection")}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats"><span><strong>${compactNumber(book.downloadCount)}</strong> downloads</span><span><strong>${book.reader?.engine === "pdf" ? "PDF.js" : "Protected text"}</strong> reader</span></div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
+          <div><p class="page-kicker">${escapeHTML(book.category || "Public-domain collection")}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats"><span><strong>${book.pages ? Number(book.pages).toLocaleString() : compactNumber(book.downloadCount)}</strong> ${book.pages ? pluralize(Number(book.pages), "page") : "downloads"}</span><span><strong>${book.reader?.engine === "pdf" ? "PDF.js" : "Protected text"}</strong> reader</span></div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
         </div>
       `);
     }
@@ -3504,6 +3706,7 @@
           </div>
           ${this.catalogNoticeMarkup()}
           ${query ? this.renderSearchSection(query) : `
+            ${this.readingTrackCards()}
             ${this.liveSection("Most read this week", "Ranked by Project Gutenberg downloads", this.catalog.popular, this.catalog.loadingPopular, this.catalog.popularError, "popular")}
             ${this.shelfPulseMarkup()}
             ${this.hindiStorefrontTeaser()}
@@ -3614,6 +3817,8 @@
     renderCatalog() {
       const query = this.store.state.preferences.searchQuery.trim();
       const browsing = this.browseActive();
+      const activeTrack = this.trackByKey(this.catalog.readingTrack);
+      const showingTrack = Boolean(activeTrack && !query && !browsing);
       const languageLabel = this.catalogLanguageLabel();
       const sortLabel = this.catalogSortLabel();
       const customBooks = this.store.currentUser ? this.store.state.customBooks : [];
@@ -3625,22 +3830,31 @@
       ]);
       const heading = query
         ? `Search results for “${escapeHTML(query)}”`
-        : browsing
-          ? this.catalog.searchLanguage
-            ? `${languageLabel} books`
-            : `Books sorted by ${sortLabel}`
-          : "Browse public-domain books";
+        : showingTrack
+          ? activeTrack.label
+          : browsing
+            ? this.catalog.searchLanguage
+              ? `${languageLabel} books`
+              : `Books sorted by ${sortLabel}`
+            : "Browse public-domain books";
       const subtitle = query
         ? (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.")
-        : browsing
-          ? `${this.catalog.browseCount ? this.catalog.browseCount.toLocaleString() : "Live"} ${pluralize(this.catalog.browseCount, "record")} from Gutendex · ${sortLabel}.`
-          : (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.");
+        : showingTrack
+          ? `${activeTrack.level || activeTrack.kicker} · ${this.booksForTrack(activeTrack.key).length} free ${pluralize(this.booksForTrack(activeTrack.key).length, "edition")} in this track.`
+          : browsing
+            ? `${this.catalog.browseCount ? this.catalog.browseCount.toLocaleString() : "Live"} ${pluralize(this.catalog.browseCount, "record")} from Gutendex · ${sortLabel}.`
+            : (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.");
       return `
         <section class="content-page live-catalog-page">
-          <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : ""}</header>
+          <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : showingTrack ? '<button class="button button-secondary button-small" type="button" data-action="clear-track">All reading tracks</button>' : ""}</header>
           ${this.catalogNoticeMarkup()}
+          ${!query && !browsing ? this.readingTrackCards(activeTrack?.key || "") : ""}
           ${this.renderCatalogFilters(query)}
-          ${query || browsing ? this.renderCatalogResults() : `<div class="live-book-grid">${combined.length ? combined.map((book) => this.liveBookCard(book)).join("") : this.loadingCards(12)}</div>`}
+          ${query || browsing
+            ? this.renderCatalogResults()
+            : showingTrack
+              ? this.readingTrackShelf(activeTrack)
+              : `<div class="catalog-shelf-label"><span>All books</span><h2>Fresh from the live catalog</h2><p>Bundled editions appear first, then live Gutendex results.</p></div><div class="live-book-grid">${combined.length ? combined.map((book) => this.liveBookCard(book)).join("") : this.loadingCards(12)}</div>`}
         </section>
       `;
     }
@@ -3660,7 +3874,9 @@
         ? "Refine these results"
         : browsing
           ? `Browsing ${this.catalog.searchLanguage ? this.catalogLanguageLabel() : "all languages"} · ${this.catalogSortLabel()}`
-          : "Pick a language or sort order to browse the live catalog";
+          : this.catalog.readingTrack
+            ? "Pick a language or sort order to leave this reading track"
+            : "Pick a language or sort order to browse the live catalog";
       return `
         <div class="catalog-filter-bar" role="group" aria-label="Catalog filters">
           <span class="catalog-filter-hint">${hint}</span>
@@ -3718,10 +3934,38 @@
       }
       const results = this.uniqueBooks([...extras, ...this.catalog.searchResults]);
       const matchCount = Math.max(this.catalog.searchCount, results.length);
+      if (!results.length) return this.noResultsMarkup(query);
       return `
         <div class="search-summary"><span>${matchCount.toLocaleString()} matching ${pluralize(matchCount, "record")}</span><span>Showing ${results.length.toLocaleString()}</span></div>
-        <div class="live-book-grid">${results.length ? results.map((book) => this.liveBookCard(book)).join("") : this.emptyState("No books matched this search. Try a shorter title, an author, or a different language.")}</div>
-        ${this.catalog.searchHasMore ? `<div class="load-more-row"><button class="button button-secondary" type="button" data-action="load-more" ${this.catalog.loadingMore ? "disabled" : ""}>${this.catalog.loadingMore ? "Loading more…" : "Load more results"}</button></div>` : results.length ? '<p class="results-end">End of results for this search.</p>' : ""}
+        <div class="live-book-grid">${results.map((book) => this.liveBookCard(book)).join("")}</div>
+        ${this.catalog.searchHasMore ? `<div class="load-more-row"><button class="button button-secondary" type="button" data-action="load-more" ${this.catalog.loadingMore ? "disabled" : ""}>${this.catalog.loadingMore ? "Loading more…" : "Load more results"}</button></div>` : '<p class="results-end">End of results for this search.</p>'}
+      `;
+    }
+
+    noResultsMarkup(query) {
+      return `
+        <div class="no-results-card">
+          <div class="no-results-art" aria-hidden="true"><span>📚</span><span class="no-results-spark">✦</span></div>
+          <h2>Oops! It seems that the book you are searching for is not here</h2>
+          <p class="no-results-lede">We looked across Project Gutenberg and our bundled shelves for <strong>“${escapeHTML(query)}”</strong>, but nothing matched. Try a shorter title or the author's name.</p>
+          <form class="search-feedback-form" data-form="search-feedback" novalidate>
+            <input type="hidden" name="query" value="${escapeHTML(query)}">
+            <p class="feedback-kicker">Optional feedback · helps us stock the next shelf</p>
+            <label class="feedback-field">
+              <span>Tell us the book name (along with the author) you are searching for, and we will try to make it available for you for the next time.</span>
+              <textarea name="book" rows="2" placeholder="Book name — Author"></textarea>
+            </label>
+            <label class="feedback-field">
+              <span>Kindly share us any improvement ideas for the website.</span>
+              <textarea name="idea" rows="2" placeholder="What would make ScholarScroll better?"></textarea>
+            </label>
+            <div class="no-results-actions">
+              <button class="button" type="submit">Send feedback</button>
+              <button class="button button-secondary" type="button" data-action="clear-search">Try another search</button>
+            </div>
+            <p class="feedback-note">Both questions are optional. Feedback stays on this device until a library backend is connected.</p>
+          </form>
+        </div>
       `;
     }
 
@@ -3731,6 +3975,12 @@
 
     liveBookCard(book) {
       const saved = this.store.currentUser && this.store.isSaved(book.key);
+      const pages = Number(book.pages) > 0 ? `${Number(book.pages).toLocaleString()} pages` : "";
+      const editionLabel = book.source === "custom"
+        ? "Private upload"
+        : book.source === "bundled"
+          ? (book.premium ? "Premium PDF edition" : "Free PDF edition")
+          : `${compactNumber(book.downloadCount)} downloads`;
       return `
         <article class="live-book-card">
           <div class="live-cover-stage">
@@ -3738,7 +3988,7 @@
             ${this.store.currentUser ? `<button class="bookmark-button ${saved ? "active" : ""}" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}" aria-label="${saved ? "Remove" : "Save"} ${escapeHTML(book.title)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg></button>` : ""}
             <span class="reader-format ${book.reader ? "ready" : ""}">${book.reader?.engine === "pdf" ? "PDF" : book.reader ? "TEXT" : "METADATA"}</span>
           </div>
-          <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${book.source === "custom" ? "Private upload" : book.source === "bundled" ? (book.premium ? "Premium PDF edition" : "Free PDF edition") : `${compactNumber(book.downloadCount)} downloads`}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
+          <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${editionLabel}${pages ? ` · ${pages}` : ""}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
         </article>
       `;
     }
@@ -3774,19 +4024,29 @@
      */
     coverSources(book) {
       const raw = String(book.coverUrl || "").trim();
-      if (!raw) return [];
+      const sources = [];
       if (/^assets\//i.test(raw)) return [raw];
       const direct = safeUrl(raw);
-      if (!direct) return [];
-      // www.gutenberg.org answers most cover requests with 503 while the
-      // official pglaf mirror serves the same artwork, so try the mirror
-      // first for live catalog results and keep the origin as a backup.
-      const mirror = direct.replace(
-        /^https:\/\/(?:www\.)?gutenberg\.org\/cache\/epub\//i,
-        "https://gutenberg.pglaf.org/cache/epub/"
-      );
-      if (mirror !== direct) return [mirror, direct];
-      return [direct];
+      if (direct) {
+        // www.gutenberg.org answers many cover requests with 503 while the
+        // official pglaf mirror serves the same artwork, so try the mirror
+        // first for live catalog results and keep the origin as a backup.
+        const mirror = direct.replace(
+          /^https:\/\/(?:www\.)?gutenberg\.org\/cache\/epub\//i,
+          "https://gutenberg.pglaf.org/cache/epub/"
+        );
+        if (mirror !== direct) sources.push(mirror);
+        sources.push(direct);
+      }
+      // Gutendex omits image/jpeg for some records even though Gutenberg still
+      // publishes a cover for that ID. Deriving the mirror URL keeps covers on
+      // search results instead of falling back to the generated plate.
+      const id = Number(book.id);
+      if (book.source === "gutendex" && Number.isInteger(id) && id > 0) {
+        const derived = `https://gutenberg.pglaf.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
+        if (!sources.includes(derived)) sources.push(derived);
+      }
+      return sources;
     }
 
     renderDashboard() {
@@ -3823,7 +4083,7 @@
 
           <div class="dashboard-layout">
             <div class="primary-column">
-              <section class="dashboard-section"><header class="section-heading"><h2>Previous reading</h2><span>${previous.length} ${pluralize(previous.length, "title")}</span></header><div class="reading-row">${previous.length ? previous.slice(0, 4).map((item) => this.previousReadingCard(item)).join("") : this.emptyState("Start a book and it will appear here.")}</div></section>
+              <section class="dashboard-section"><header class="section-heading"><h2>Previous reading</h2><span>${previous.length} ${pluralize(previous.length, "title")} · grouped by reading track</span></header><div class="track-reading-list">${this.trackedReadingMarkup(previous)}</div></section>
               <section class="dashboard-section"><header class="section-heading"><h2>Streak badges</h2><span>${streak.badges.length} of ${Config.STREAK_MILESTONES.length} unlocked</span></header>${this.badgeShelf(streak)}</section>
               <section class="dashboard-section"><header class="section-heading"><h2>Certificates</h2><span>${achievements.length} ${pluralize(achievements.length, "certificate")}</span></header>${this.certificateShelf(achievements, challenge)}</section>
               ${query ? `<section class="dashboard-section"><header class="section-heading"><h2>Live search results</h2><span>${this.catalog.searchCount.toLocaleString()} matches</span></header>${this.renderSearchGrid()}</section>` : ""}
@@ -3832,6 +4092,7 @@
             <aside class="discovery-column">
               ${this.streakPanel(streak)}
               ${this.challengeCard(challenge)}
+              ${this.readingTrackMiniList()}
               <section class="dashboard-section"><header class="section-heading"><h2>New public-domain books</h2><span>Live</span></header><div class="special-list">${this.catalog.loadingNewest ? this.loadingCards(3) : this.catalog.newest.slice(0, 4).map((book) => this.listBookCard(book)).join("")}</div></section>
               <section class="dashboard-section premium-teaser"><header class="section-heading"><h2>Premium shelf</h2><a href="#premium" data-route-link>Open</a></header><p class="dashboard-note">${premiumTotal} curated ${pluralize(premiumTotal, "title")} · monthly, single-book or lifetime access.</p><a class="button button-secondary button-small" href="#premium" data-route-link>Visit premium books</a></section>
               <section class="dashboard-section hindi-teaser"><header class="section-heading"><h2>हिंदी पुस्तकालय</h2><a href="#hindi" data-route-link>खोलें</a></header><p class="dashboard-note">गीता, रामायण, महाभारत, पुराण, कबीर और प्रेमचंद — ${(Config.HINDI_BOOKS || []).length} मुफ़्त हिंदी कृतियाँ।</p><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी में पढ़ें</a></section>
@@ -3940,7 +4201,7 @@
 
     renderBookmarks() {
       const books = this.store.savedBookList();
-      return `<section class="content-page"><header class="page-intro"><div><p class="page-kicker">Personal collection</p><h1>Saved books</h1><p>Metadata and reading shortcuts stored for ${escapeHTML(this.store.currentUser.name)}. Saved details remain available when the live catalog is offline.</p></div></header><div class="live-book-grid">${books.length ? books.map((book) => this.liveBookCard(book)).join("") : this.emptyState("Save books from the live catalog to find them here.")}</div></section>`;
+      return `<section class="content-page"><header class="page-intro"><div><p class="page-kicker">Personal collection</p><h1>Saved books</h1><p>Metadata and reading shortcuts stored for ${escapeHTML(this.store.currentUser.name)}. Saved details remain available when the live catalog is offline.</p></div></header><div class="tracked-book-list">${this.trackedBookShelfMarkup(books)}</div></section>`;
     }
 
     renderHindi() {
@@ -3998,7 +4259,7 @@
           <div class="hindi-card-body">
             <span class="hindi-kicker">${escapeHTML(book.category)}${premium ? " · प्रीमियम" : ""}</span>
             <h2>${escapeHTML(book.title)}</h2>
-            <p class="hindi-author">${escapeHTML(book.author)}</p>
+            <p class="hindi-author">${escapeHTML(book.author)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} pages` : ""}</p>
             <p class="hindi-summary">${escapeHTML(book.summary)}</p>
             <div class="hindi-actions">
               ${canRead

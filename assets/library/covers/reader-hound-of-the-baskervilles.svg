@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of The Hound of the Baskervilles by Arthur Conan Doyle">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#191425"/>
+      <stop offset="0.55" stop-color="#352a47"/>
+      <stop offset="1" stop-color="#0c0913"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.38"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="760" fill="url(#bg)"/>
+  <rect width="512" height="760" fill="url(#sheen)"/>
+  <rect x="0" y="0" width="26" height="760" fill="#000000" opacity="0.34"/>
+  <rect x="26" y="0" width="6" height="760" fill="#000000" opacity="0.2"/>
+  <rect x="52" y="40" width="408" height="680" fill="none" stroke="#f6ecdc" stroke-opacity="0.4" stroke-width="1.4"/>
+  <rect x="60" y="48" width="392" height="664" fill="none" stroke="#f6ecdc" stroke-opacity="0.14" stroke-width="1"/>
+  <text x="256" y="108" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" letter-spacing="6" fill="#f6ecdc" fill-opacity="0.76">SCHOLARSCROLL</text>
+  <line x1="196" y1="132" x2="316" y2="132" stroke="#d9a35a" stroke-width="1.6" stroke-opacity="0.85"/>
+  <text x="256" y="176" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" letter-spacing="3.2" fill="#d9a35a">DETECTIVE FICTION</text>
+  <text x="256" y="292" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="48" font-weight="700" letter-spacing="1" fill="#f6ecdc">THE HOUND</text>
+  <text x="256" y="356" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700" letter-spacing="1" fill="#f6ecdc">OF THE</text>
+  <text x="256" y="434" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="700" letter-spacing="0.5" fill="#f6ecdc">BASKERVILLES</text>
+  <line x1="176" y1="480" x2="336" y2="480" stroke="#d9a35a" stroke-width="1.2" stroke-opacity="0.6"/>
+  <circle cx="256" cy="598" r="3.2" fill="#d9a35a"/>
+  <text x="256" y="638" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="16" letter-spacing="2.4" fill="#f6ecdc" fill-opacity="0.92">ARTHUR CONAN DOYLE</text>
+  <text x="256" y="678" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" letter-spacing="2.6" fill="#f6ecdc" fill-opacity="0.52">75 PAGES · SCHOLARSCROLL READER</text>
+</svg>

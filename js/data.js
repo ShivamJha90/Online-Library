@@ -652,6 +652,8 @@
       languages: ["en"],
       language: "en",
       summary: "Nehru's 1946 survey of India's past, from the Indus valley and the Vedas to the freedom movement, written during his imprisonment at Ahmednagar.",
+      pages: 581,
+      readingTracks: ["history-ideas"],
       coverUrl: "assets/library/covers/reader-discovery-of-india.svg",
       sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
       downloadCount: 0,
@@ -679,6 +681,8 @@
       language: "hi",
       hindi: true,
       summary: "नेहरू की 'डिस्कवरी ऑफ इंडिया' का हिंदी संक्षिप्त संस्करण: भारत के इतिहास, संस्कृति और स्वतंत्रता संग्राम की कहानी.",
+      pages: 399,
+      readingTracks: ["hindi-sahitya"],
       coverUrl: "assets/library/covers/reader-bharat-ki-khoj.svg",
       sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
       downloadCount: 0,
@@ -689,6 +693,237 @@
         sourceUrl: "assets/library/bharat-ki-khoj.pdf",
         mimeType: "application/pdf"
       }
+    },
+    {
+      key: "reader-time-machine",
+      id: "reader-time-machine",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Time Machine",
+      author: "H. G. Wells",
+      authors: ["H. G. Wells"],
+      category: "Classic science fiction",
+      subjects: ["Time travel", "Science fiction", "Victorian England"],
+      languages: ["en"],
+      language: "en",
+      summary: "A Victorian inventor travels far into the future and watches the human story unwind into something strange and beautiful.",
+      coverUrl: "assets/library/covers/reader-time-machine.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/35",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 73,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-time-machine.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-hound-of-the-baskervilles",
+      id: "reader-hound-of-the-baskervilles",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Hound of the Baskervilles",
+      author: "Arthur Conan Doyle",
+      authors: ["Arthur Conan Doyle"],
+      category: "Detective fiction",
+      subjects: ["Sherlock Holmes", "Dartmoor", "Mystery"],
+      languages: ["en"],
+      language: "en",
+      summary: "Holmes and Watson travel to Dartmoor to untangle a family curse, a phantom hound and one very human murderer.",
+      coverUrl: "assets/library/covers/reader-hound-of-the-baskervilles.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/2852",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 75,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-hound-of-the-baskervilles.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-journey-to-the-centre-of-the-earth",
+      id: "reader-journey-to-the-centre-of-the-earth",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Journey to the Centre of the Earth",
+      author: "Jules Verne",
+      authors: ["Jules Verne"],
+      category: "Science adventure",
+      subjects: ["Underground worlds", "Dinosaurs", "Expeditions"],
+      languages: ["en"],
+      language: "en",
+      summary: "A professor finds a cryptic manuscript that sends his party down a volcano and into a living world beneath the surface.",
+      coverUrl: "assets/library/covers/reader-journey-to-the-centre-of-the-earth.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/18857",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 155,
+      readingTracks: ["classic-fiction"],
+      readingTime: "About 5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/journey-to-the-centre-of-the-earth.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-war-of-the-worlds",
+      id: "reader-war-of-the-worlds",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The War of the Worlds",
+      author: "H. G. Wells",
+      authors: ["H. G. Wells"],
+      category: "Classic science fiction",
+      subjects: ["Alien invasion", "Mars", "Science fiction"],
+      languages: ["en"],
+      language: "en",
+      summary: "Cylinders fall across England and the Martians rise from them, turning the ordinary suburbs of London into a battlefield.",
+      coverUrl: "assets/library/covers/reader-war-of-the-worlds.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/36",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 293,
+      readingTracks: ["classic-fiction"],
+      readingTime: "About 8 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-war-of-the-worlds.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-art-of-war",
+      id: "reader-art-of-war",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Art of War",
+      author: "Sun Tzu",
+      authors: ["Sun Tzu"],
+      category: "Strategy & leadership",
+      subjects: ["Strategy", "Leadership", "Military science"],
+      languages: ["en"],
+      language: "en",
+      summary: "The short classic on strategy, preparation and knowing the ground, in Lionel Giles's public-domain translation.",
+      coverUrl: "assets/library/covers/reader-art-of-war.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/132",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 130,
+      readingTracks: ["quick-reads", "growth-ideas"],
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-art-of-war.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-meditations",
+      id: "reader-meditations",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Meditations",
+      author: "Marcus Aurelius",
+      authors: ["Marcus Aurelius"],
+      category: "Stoic philosophy",
+      subjects: ["Stoicism", "Ethics", "Self-discipline"],
+      languages: ["en"],
+      language: "en",
+      summary: "The private notebooks of a Roman emperor: short, direct reminders on focus, duty, patience and the life of the mind.",
+      coverUrl: "assets/library/covers/reader-meditations.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/2680",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 128,
+      readingTracks: ["quick-reads", "growth-ideas"],
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/meditations.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-letters-from-a-stoic",
+      id: "reader-letters-from-a-stoic",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Letters from a Stoic",
+      author: "Seneca",
+      authors: ["Seneca"],
+      category: "Stoic philosophy",
+      subjects: ["Stoicism", "Friendship", "Daily practice"],
+      languages: ["en"],
+      language: "en",
+      summary: "Seneca writes to a younger friend about time, ambition, grief and how to keep a steady mind in an unsteady world.",
+      coverUrl: "assets/library/covers/reader-letters-from-a-stoic.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/56075",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      pages: 586,
+      readingTracks: ["growth-ideas"],
+      readingTime: "A long read",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/letters-from-a-stoic.pdf",
+        mimeType: "application/pdf"
+      }
+    }
+  ];
+
+  /* Reading tracks are editorial groupings over the bundled free editions.
+     They are deliberately separate from catalogue categories: "Quick Reads"
+     is about how long a sitting takes, "Classic Fiction" about the kind of
+     story, and so on. */
+  const readingTracks = [
+    {
+      key: "quick-reads",
+      label: "Quick Reads",
+      kicker: "Under 150 pages",
+      level: "Easy · one or two sittings",
+      blurb: "Short classics you can finish in one or two sittings — perfect for a study break."
+    },
+    {
+      key: "classic-fiction",
+      label: "Classic Fiction",
+      kicker: "Story first",
+      level: "Medium · 150–300 pages",
+      blurb: "Adventure, mystery and early science fiction that still reads fast."
+    },
+    {
+      key: "growth-ideas",
+      label: "Student Growth & Ideas",
+      kicker: "Think slowly",
+      level: "Reflective · short passages",
+      blurb: "Stoic philosophy, strategy and focus for exams, work and the rest of life."
+    },
+    {
+      key: "history-ideas",
+      label: "History & Ideas",
+      kicker: "The long view",
+      level: "Long read · 300+ pages",
+      blurb: "Big histories and civilisational essays that put the present in perspective."
+    },
+    {
+      key: "hindi-sahitya",
+      label: "हिंदी साहित्य",
+      kicker: "हिंदी में पढ़ें",
+      level: "हिंदी · मुफ़्त",
+      blurb: "हिंदी की अमर कृतियाँ — मुफ़्त, बिना शुल्क, सीधे ब्राउज़र में।"
     }
   ];
 
@@ -3581,6 +3816,7 @@
     PREMIUM_SPOTLIGHT: premiumSpotlight,
     HINDI_BOOKS: hindiBooks,
     READER_EDITIONS: readerEditions,
+    READING_TRACKS: readingTracks,
     CATALOG_EXTRA_BOOKS: readerEditions.filter((book) => !book.hindi),
     LANGUAGE_SHELVES: languageShelves,
     hindiBooks,

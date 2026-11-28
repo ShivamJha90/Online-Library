@@ -9,7 +9,9 @@
 ### Live catalog
 - Search **79,000+ Project Gutenberg editions** through the public [Gutendex](https://gutendex.com/) API.
 - Predictive search suggestions blending local history and live catalog results.
-- Language and sorting filters that browse the catalog even without a search term, paginated results with “Load more”, and URL-synced `#catalog?lang=fr&sort=ascending` deep links.
+- Language and sorting filters that browse the catalog even without a search term, paginated results with "Load more", and URL-synced `#catalog?lang=fr&sort=ascending` deep links.
+- **Reading-track discovery.** Discover groups the bundled free editions into *Quick Reads*, *Classic Fiction*, *Student Growth & Ideas*, *History & Ideas* and *हिंदी साहित्य*, with URL-synced `#catalog?track=quick-reads` deep links. My Library groups previous reading and saved books by the same tracks.
+- **Graceful empty search.** A zero-result search shows a friendly message and an optional two-question feedback form instead of a bare “no results” line.
 - **Instant language shelves.** Ten bundled shelves (English, French, German, Spanish, Italian, Portuguese, Dutch, Finnish, Swedish, Latin) paint immediately, keep the filter usable when Gutendex is slow, and are replaced by live results when they arrive.
 - Shareable certificate links (`#verify/<token>`), cover fallbacks, loading skeletons, and graceful API error states. Book share links are intentionally not offered: books are personal to the signed-in account.
 - Saved books keep a metadata snapshot so the collection still renders while the API is offline.
@@ -81,11 +83,20 @@
 - Their jackets are bundled in `assets/premium/covers/`, so the shelf paints instantly and works offline instead of waiting on a third-party cover service.
 - Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
 
-### Free Nehru reader editions
-- Two supplied PDF editions are **free for every signed-in reader** and sit in the language shelves rather than the paid shelf:
+### Free reader editions and reading tracks
+- Nine supplied PDF editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
   - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
   - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
+  - **Journey to the Centre of the Earth** — Jules Verne, *Science adventure*, 155 pages.
+  - **The Hound of the Baskervilles** — Arthur Conan Doyle, *Detective fiction*, 75 pages.
+  - **The War of the Worlds** — H. G. Wells, *Classic science fiction*, 293 pages.
+  - **The Time Machine** — H. G. Wells, *Classic science fiction*, 73 pages.
+  - **Letters from a Stoic** — Seneca, *Stoic philosophy*, 586 pages.
+  - **The Art of War** — Sun Tzu, *Strategy & leadership*, 130 pages.
+  - **Meditations** — Marcus Aurelius, *Stoic philosophy*, 128 pages.
 - The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
+- **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
+- A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Modern bestsellers spotlight
 - The bottom of the premium page previews popular modern titles that still have no supplied reader copy: *Rich Dad Poor Dad*, *The 7 Habits of Highly Effective People* and *How to Win Friends and Influence People*.
@@ -228,6 +239,7 @@ server/app.py              Zero-dependency Python/SQLite backend (API + static h
 server/data/               Local SQLite database (git-ignored, created on first run)
 assets/                    Optimized logo, favicon, PWA icons
 assets/premium/            User-supplied premium PDF reader editions
+assets/library/            Free bundled reader editions (Nehru + seven classics) and their jackets
 assets/text/               Bundled gzipped Hindi texts + manifest.json (instant, offline)
 api/text.js                Same-origin Vercel text proxy for CORS-blocked book hosts
 sw.js                      Offline app-shell/runtime worker
