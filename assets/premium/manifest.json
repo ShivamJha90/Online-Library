@@ -1,12 +1,16 @@
 {
-  "generatedAt": "2026-11-18",
+  "generatedAt": "2026-11-29",
   "note": "Presence of this file tells the front end that the bundled premium PDFs are deployed on the current origin. When the folder is absent (for example a backend-only deployment) the premium cards fall back to a backend-required state instead of opening a broken reader.",
   "files": [
     "acres-of-diamonds.pdf",
     "as-a-man-thinketh.pdf",
     "atomic-habits.pdf",
+    "exploring-unseen-worlds.pdf",
+    "get-out-of-your-mind-and-into-your-life.pdf",
     "million-dollar-habits.pdf",
     "no-excuses-the-power-of-self-discipline.pdf",
+    "overcoming-impulse-control-problems.pdf",
+    "pragmatism-as-a-way-of-life.pdf",
     "the-4-hour-workweek.pdf",
     "the-almanack-of-naval-ravikant.pdf",
     "the-art-of-money-getting.pdf",
@@ -16,6 +20,7 @@
     "the-richest-man-in-babylon.pdf",
     "the-science-of-getting-rich.pdf",
     "think-and-grow-rich.pdf",
-    "wealth-emerson.pdf"
+    "wealth-emerson.pdf",
+    "william-james-metaphysics-of-experience.pdf"
   ]
 }

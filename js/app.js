@@ -1906,6 +1906,15 @@
 
     registerServiceWorker() {
       if (!("serviceWorker" in navigator) || !/^https?:$/.test(window.location.protocol)) return;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        // A new worker taking over means newer JS/CSS is available. Reload once
+        // so an update is never half-applied, but never interrupt an open book.
+        if (!hadController || refreshing || document.body.classList.contains("reader-mode")) return;
+        refreshing = true;
+        window.location.reload();
+      });
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch((error) => {
           console.warn("ScholarScroll offline worker could not register.", error);
@@ -2270,11 +2279,11 @@
       this.setNavigation(route);
       this.updateDocumentMeta(route);
       this.elements.routeAnnouncer.textContent = `${route.title} loaded.`;
-      window.scrollTo({ top: 0, behavior: "auto" });
+      this.jumpTo(0);
       if (this.pendingTrackScroll) {
         const scrollToShelf = routeName === "catalog" && Boolean(this.catalog.readingTrack);
         this.pendingTrackScroll = false;
-        if (scrollToShelf) this.scrollToTrackShelf({ smooth: false });
+        if (scrollToShelf) this.scrollToTrackShelf();
       }
       this.elements.main?.focus({ preventScroll: true });
       this.updateStorageStats();
@@ -2611,13 +2620,16 @@
         .filter((book) => !language || (book.languages || []).includes(language));
     }
 
-    /** Bundled free PDF editions whose title, author or subject matches a query. */
+    /** Bundled editions (free plus premium PDFs) whose text matches a query. */
     catalogExtrasMatching(query = "") {
       const needle = String(query || "").trim().toLowerCase();
-      const extras = Config.CATALOG_EXTRA_BOOKS || [];
+      const extras = [
+        ...(Config.CATALOG_EXTRA_BOOKS || []),
+        ...(Config.PREMIUM_BOOKS || []).filter((book) => book.collection === "Reader editions")
+      ];
       if (!needle) return extras;
       return extras.filter((book) => [
-        book.title, book.author, book.category, book.summary,
+        book.title, book.subtitle, book.author, book.category, book.summary,
         ...(book.subjects || [])
       ].join(" ").toLowerCase().includes(needle));
     }
@@ -2669,29 +2681,46 @@
     }
 
     /**
-     * Bring the chosen track shelf under the fixed header. Called after the
-     * catalog has re-rendered so the target exists and its offset is final.
+     * Bring the chosen track shelf under the fixed header. The jump is instant
+     * and retried once after layout settles, so late image/font work or a
+     * catalog refresh cannot cancel it mid-scroll.
      */
-    scrollToTrackShelf({ smooth = true } = {}) {
-      const target = document.querySelector(".reading-track-shelf");
-      if (!target) return;
-      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      const behavior = smooth && !reduceMotion ? "smooth" : "auto";
-      const header = document.querySelector(".top-header");
-      const offset = (header?.getBoundingClientRect().height || 0) + 18;
-      const run = () => {
+    scrollToTrackShelf() {
+      const apply = (force = false) => {
+        const target = document.querySelector(".reading-track-shelf");
+        if (!target) return;
+        const header = document.querySelector(".top-header");
+        const offset = (header?.getBoundingClientRect().height || 0) + 18;
         const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
-        window.scrollTo({ top, behavior });
+        if (!force && Math.abs(window.scrollY - top) < 4) return;
+        this.jumpTo(top);
       };
-      window.requestAnimationFrame(() => window.requestAnimationFrame(run));
+      apply(true);
+      window.requestAnimationFrame(() => apply());
+      window.setTimeout(() => {
+        apply();
+        const target = document.querySelector(".reading-track-shelf");
+        if (!target) return;
+        target.classList.remove("is-arrived");
+        void target.offsetWidth;
+        target.classList.add("is-arrived");
+        window.setTimeout(() => target.classList.remove("is-arrived"), 1400);
+      }, 180);
+    }
+
+    /** Scroll without letting the global smooth-scroll CSS animate or cancel it. */
+    jumpTo(top) {
+      const root = document.documentElement;
+      root.classList.add("instant-scroll");
+      window.scrollTo(0, top);
+      window.requestAnimationFrame(() => root.classList.remove("instant-scroll"));
     }
 
     clearReadingTrack() {
       this.catalog.readingTrack = "";
       this.updateCatalogUrl();
       this.refreshView();
-      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
+      this.jumpTo(0);
     }
 
     /** Compact discovery grid: one card per reading pace, with sample jackets. */
@@ -3942,14 +3971,27 @@
     }
 
     renderSearchGrid() {
-      if (this.catalog.loadingSearch) return this.loadingState("Searching the full Gutendex catalog…");
       const query = this.store.state.preferences.searchQuery.trim();
       const extras = this.catalogExtrasMatching(query);
+      const extrasGrid = extras.length
+        ? `<div class="live-book-grid">${extras.map((book) => this.liveBookCard(book)).join("")}</div>`
+        : "";
+      // Bundled editions are local, so paint them at once instead of hiding
+      // them behind a spinner while Gutendex is queried.
+      if (this.catalog.loadingSearch) {
+        if (extras.length) {
+          return `
+            <p class="browse-notice" role="status"><span aria-hidden="true">◌</span> Showing bundled editions while the live Gutendex catalog is searched…</p>
+            ${extrasGrid}
+          `;
+        }
+        return this.loadingState("Searching the full Gutendex catalog…");
+      }
       if (this.catalog.searchError) {
         if (extras.length) {
           return `
             <p class="browse-notice" role="status"><span aria-hidden="true">◌</span> Live search is unavailable. Showing bundled editions that match this query.</p>
-            <div class="live-book-grid">${extras.map((book) => this.liveBookCard(book)).join("")}</div>
+            ${extrasGrid}
           `;
         }
         return this.errorState(this.catalog.searchError, {
@@ -4477,7 +4519,7 @@
             <p class="premium-author">${escapeHTML(book.author)}</p>
             <p class="premium-summary">${escapeHTML(book.summary)}</p>
             <div class="premium-card-actions">
-              <small>${needsBackend ? "PDF served by the backend" : unlocked ? "Included in your access" : "Premium access required"}</small>
+              <small>${book.pages ? `${book.pages} pages · ` : ""}${needsBackend ? "PDF served by the backend" : unlocked ? "Included in your access" : "Premium access required"}</small>
               ${needsBackend
                 ? `<button class="button button-secondary" type="button" data-action="premium-backend-help">Connect backend</button>`
                 : unlocked

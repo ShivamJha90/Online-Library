@@ -78,13 +78,13 @@
 - With the local backend running, device sessions are enforced on the server and the evicted browser is signed out on its next heartbeat. Without it, the limit is enforced inside the local browser profile.
 
 ### Premium reader editions
-- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy).
+- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy), plus five philosophy and psychology editions: *William James & the Metaphysics of Experience* (David C. Lamberth), *Pragmatism as a Way of Life* (Hilary and Ruth Anna Putnam), *Exploring Unseen Worlds* (G. William Barnard), *Get Out of Your Mind and Into Your Life* (Steven C. Hayes with Spencer Smith) and *Overcoming Impulse Control Problems* (Grant, Donahue and Odlaug).
 - These PDFs live in `assets/premium/` and open in the same PDF.js reader as administrator uploads, with zoom, portrait/landscape layout and light/dark themes.
 - Their jackets are bundled in `assets/premium/covers/`, so the shelf paints instantly and works offline instead of waiting on a third-party cover service.
 - Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
 
 ### Free reader editions and reading tracks
-- Nine supplied PDF editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
+- Twelve supplied PDF editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
   - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
   - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
   - **Journey to the Centre of the Earth** — Jules Verne, *Science adventure*, 155 pages.
@@ -94,6 +94,9 @@
   - **Letters from a Stoic** — Seneca, *Stoic philosophy*, 586 pages.
   - **The Art of War** — Sun Tzu, *Strategy & leadership*, 130 pages.
   - **Meditations** — Marcus Aurelius, *Stoic philosophy*, 128 pages.
+  - **Crime and Punishment** — Fyodor Dostoevsky (Oliver Ready translation), *Psychological fiction*, 755 pages.
+  - **The 80/20 Principle** — Richard Koch, *Productivity*, 297 pages.
+  - **The Craving Mind** — Judson Brewer, *Mindfulness & habits*, 277 pages.
 - The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
 - **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.

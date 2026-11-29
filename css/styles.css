@@ -8789,6 +8789,24 @@ button.milestone-card:hover {
   scroll-margin-top: calc(var(--header-height) + 18px);
 }
 
+html.instant-scroll {
+  scroll-behavior: auto !important;
+}
+
+.reading-track-shelf.is-arrived .track-shelf-heading h2 {
+  animation: track-arrived 1.2s ease-out;
+}
+
+@keyframes track-arrived {
+  0% {
+    color: var(--yellow);
+  }
+
+  100% {
+    color: var(--text);
+  }
+}
+
 /* Give the selected track enough room below it to sit under the fixed header
    after the automatic jump, instead of being clamped by the page bottom. */
 .live-catalog-page.has-reading-track {
