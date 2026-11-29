@@ -8581,9 +8581,17 @@ button.milestone-card:hover {
 
   .live-book-copy small {
     font-size: 0.56rem;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .live-book-copy > div {
+    flex-wrap: wrap;
+    row-gap: 5px;
   }
 
   .live-book-copy > div button {
+    margin-left: auto;
     font-size: 0.6rem;
   }
 }
