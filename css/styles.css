@@ -8778,6 +8778,17 @@ button.milestone-card:hover {
 
 .reading-track-shelf {
   margin-top: 6px;
+  scroll-margin-top: calc(var(--header-height) + 18px);
+}
+
+/* Give the selected track enough room below it to sit under the fixed header
+   after the automatic jump, instead of being clamped by the page bottom. */
+.live-catalog-page.has-reading-track {
+  padding-bottom: max(280px, 28vh);
+}
+
+.reading-track-section {
+  scroll-margin-top: calc(var(--header-height) + 18px);
 }
 
 .track-count {
@@ -8789,6 +8800,13 @@ button.milestone-card:hover {
   font-size: 0.66rem;
   font-weight: 650;
   white-space: nowrap;
+}
+
+.track-shelf-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
 }
 
 .catalog-shelf-label {
@@ -9026,6 +9044,11 @@ button.milestone-card:hover {
     align-items: flex-start;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .track-shelf-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .reading-track-grid {

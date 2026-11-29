@@ -1559,6 +1559,7 @@
       this.catalogRetryTimer = null;
       this.catalogRetryCount = 0;
       this.catalogFallbackNotified = false;
+      this.pendingTrackScroll = false;
       this.catalog = {
         popular: [],
         newest: [],
@@ -2270,6 +2271,11 @@
       this.updateDocumentMeta(route);
       this.elements.routeAnnouncer.textContent = `${route.title} loaded.`;
       window.scrollTo({ top: 0, behavior: "auto" });
+      if (this.pendingTrackScroll) {
+        const scrollToShelf = routeName === "catalog" && Boolean(this.catalog.readingTrack);
+        this.pendingTrackScroll = false;
+        if (scrollToShelf) this.scrollToTrackShelf({ smooth: false });
+      }
       this.elements.main?.focus({ preventScroll: true });
       this.updateStorageStats();
     }
@@ -2651,6 +2657,7 @@
     filterReadingTrack(key) {
       const trackKey = this.trackByKey(key)?.key || "";
       if (this.router.current() !== "catalog") {
+        this.pendingTrackScroll = Boolean(trackKey);
         if (trackKey) this.router.navigate("catalog", false, new URLSearchParams({ track: trackKey }));
         else this.router.navigate("catalog");
         return;
@@ -2658,15 +2665,33 @@
       this.catalog.readingTrack = trackKey;
       this.updateCatalogUrl();
       this.refreshView();
-      if (this.catalog.readingTrack) {
-        document.querySelector("#route-view")?.scrollIntoView({ block: "start", behavior: "smooth" });
-      }
+      if (trackKey) this.scrollToTrackShelf();
+    }
+
+    /**
+     * Bring the chosen track shelf under the fixed header. Called after the
+     * catalog has re-rendered so the target exists and its offset is final.
+     */
+    scrollToTrackShelf({ smooth = true } = {}) {
+      const target = document.querySelector(".reading-track-shelf");
+      if (!target) return;
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const behavior = smooth && !reduceMotion ? "smooth" : "auto";
+      const header = document.querySelector(".top-header");
+      const offset = (header?.getBoundingClientRect().height || 0) + 18;
+      const run = () => {
+        const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+        window.scrollTo({ top, behavior });
+      };
+      window.requestAnimationFrame(() => window.requestAnimationFrame(run));
     }
 
     clearReadingTrack() {
       this.catalog.readingTrack = "";
       this.updateCatalogUrl();
       this.refreshView();
+      const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
     }
 
     /** Compact discovery grid: one card per reading pace, with sample jackets. */
@@ -2705,7 +2730,7 @@
         <section class="reading-track-shelf" aria-labelledby="track-${escapeHTML(track.key)}">
           <header class="track-shelf-heading">
             <div><span class="page-kicker">${escapeHTML(track.kicker)} · ${escapeHTML(track.level || "")}</span><h2 id="track-${escapeHTML(track.key)}">${escapeHTML(track.label)}</h2><p>${escapeHTML(track.blurb)}</p></div>
-            <span class="track-count">${books.length} ${pluralize(books.length, "title")}</span>
+            <div class="track-shelf-actions"><span class="track-count">${books.length} ${pluralize(books.length, "title")}</span><button class="button button-secondary button-small" type="button" data-action="clear-track">All tracks</button></div>
           </header>
           <div class="live-book-grid">${books.map((book) => this.liveBookCard(book)).join("")}</div>
         </section>
@@ -3060,7 +3085,7 @@
         "filter-hindi": () => this.filterHindi(trigger.dataset.category || "all"),
         "filter-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
         "clear-track": () => this.clearReadingTrack(),
-        "browse-track": () => this.router.navigate("catalog", false, new URLSearchParams({ track: trigger.dataset.track || "" })),
+        "browse-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
         "check-backend": () => this.checkBackend(true),
         "premium-backend-help": () => this.openPremiumBackendHelp(),
         "demo-login": () => this.demoLogin(trigger.dataset.role),
@@ -3845,7 +3870,7 @@
             ? `${this.catalog.browseCount ? this.catalog.browseCount.toLocaleString() : "Live"} ${pluralize(this.catalog.browseCount, "record")} from Gutendex · ${sortLabel}.`
             : (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.");
       return `
-        <section class="content-page live-catalog-page">
+        <section class="content-page live-catalog-page${showingTrack ? " has-reading-track" : ""}">
           <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : showingTrack ? '<button class="button button-secondary button-small" type="button" data-action="clear-track">All reading tracks</button>' : ""}</header>
           ${this.catalogNoticeMarkup()}
           ${!query && !browsing ? this.readingTrackCards(activeTrack?.key || "") : ""}
