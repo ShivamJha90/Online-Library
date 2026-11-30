@@ -2280,10 +2280,10 @@
       this.updateDocumentMeta(route);
       this.elements.routeAnnouncer.textContent = `${route.title} loaded.`;
       this.jumpTo(0);
-      if (this.pendingTrackScroll) {
-        const scrollToShelf = routeName === "catalog" && Boolean(this.catalog.readingTrack);
+      const activeTrack = routeName === "catalog" && Boolean(this.catalog.readingTrack);
+      if (this.pendingTrackScroll || activeTrack) {
         this.pendingTrackScroll = false;
-        if (scrollToShelf) this.scrollToTrackShelf();
+        if (activeTrack) this.scrollToTrackShelf();
       }
       this.elements.main?.focus({ preventScroll: true });
       this.updateStorageStats();
@@ -4042,7 +4042,7 @@
 
     liveBookCard(book) {
       const saved = this.store.currentUser && this.store.isSaved(book.key);
-      const pages = Number(book.pages) > 0 ? `${Number(book.pages).toLocaleString()} pages` : "";
+      const pages = Number(book.pages) > 0 ? `${Number(book.pages).toLocaleString()} ${Number(book.pages) === 1 ? "page" : "pages"}` : "";
       const editionLabel = book.source === "custom"
         ? "Private upload"
         : book.source === "bundled"

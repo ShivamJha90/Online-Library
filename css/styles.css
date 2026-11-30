@@ -3883,6 +3883,60 @@ body.reader-mode {
   color: rgba(201, 210, 220, 0.56);
 }
 
+/* Colophon: a small brand mark in the page margin. Text pages carry it in the
+   footer, PDF pages carry it on a plate beneath the sheet, so it never sits on
+   top of a line or a panel. */
+.reader-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(74, 63, 47, 0.52);
+}
+
+.reader-brand svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.reader-brand span {
+  font-size: 0.5rem;
+  letter-spacing: 0.18em;
+}
+
+.reader-shell[data-reader-theme="night"] .reader-brand {
+  color: rgba(201, 210, 220, 0.5);
+}
+
+.reader-pdf-brand {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  margin: 0 auto 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(9, 14, 21, 0.6);
+  color: rgba(246, 241, 223, 0.56);
+  font-family: var(--font);
+  font-size: 0.52rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+}
+
+.reader-pdf-brand svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.reader-pdf-brand[hidden] {
+  display: none;
+}
+
 /* Landscape shows two page sheets side by side, like an open book. */
 .reader-shell[data-reader-layout="landscape"] .text-reader-content {
   width: min(100%, 1440px);

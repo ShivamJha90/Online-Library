@@ -49,6 +49,18 @@
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+  /* The small ScholarScroll colophon that sits in the page margin of every
+     document. It is drawn outside the text flow (page footer or a running-head
+     plate above the PDF sheet) so it never covers a line of the book. */
+  const BRAND_MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.4C9.9 4.9 7.2 4.3 4 4.7v13.1c3.1-.4 5.8.2 8 1.6 2.2-1.4 4.9-2 8-1.6V4.7c-3.2-.4-5.9.2-8 1.7Z"/><path d="M12 6.4v13"/><path d="M8.4 13.2h1.8M13.8 13.2h1.8"/></svg>`;
+  const brandColophon = () => {
+    const brand = document.createElement("span");
+    brand.className = "reader-brand";
+    brand.setAttribute("aria-hidden", "true");
+    brand.innerHTML = `${BRAND_MARK}<span>ScholarScroll</span>`;
+    return brand;
+  };
+
   /**
    * Wait for a paint, but never hang. Chromium can pause
    * requestAnimationFrame for occluded or background tabs, so a timeout is a
@@ -764,7 +776,7 @@
         footer.className = "reader-page-footer";
         const label = document.createElement("span");
         label.textContent = `Page ${index + 1} of ${total}`;
-        footer.append(label);
+        footer.append(brandColophon(), label);
 
         section.append(body, footer);
         fragment.append(section);
@@ -1079,6 +1091,7 @@
           this.locationLabel.textContent = "Page";
           this.pageBookmarkLabel.textContent = "Bookmark page";
           this.chaptersSection.hidden = true;
+          if (this.pdfBrand) this.pdfBrand.hidden = false;
           this.engine = new PdfCanvasEngine({
             viewport: this.viewport,
             canvas: this.canvas,
@@ -1095,6 +1108,7 @@
           this.engineLabel.textContent = "Protected Text";
           this.locationLabel.textContent = "Page";
           this.pageBookmarkLabel.textContent = "Bookmark position";
+          if (this.pdfBrand) this.pdfBrand.hidden = true;
           const content = this.prepareTextContent(source.bytes, source.mimeType);
           this.engine = new ProtectedTextEngine({
             viewport: this.viewport,
@@ -1163,6 +1177,7 @@
           <div class="reader-workspace">
             <main class="reader-stage" id="reader-stage">
               <div class="reader-loading" id="reader-loading" role="status"><span class="reader-spinner" aria-hidden="true"></span><p id="reader-loading-text">Checking browser storage…</p></div>
+              <div class="reader-pdf-brand" id="reader-pdf-brand" hidden aria-hidden="true">${BRAND_MARK}<span>ScholarScroll</span></div>
               <canvas id="pdf-canvas" tabindex="0" hidden aria-label="PDF page canvas"></canvas>
               <article class="text-reader-content" id="text-reader-content" tabindex="0" hidden aria-label="Protected book text"></article>
               <p class="reader-security-note">Protected in-app view · every page is watermarked to your account · swipe or scroll sideways to turn pages</p>
@@ -1210,6 +1225,7 @@
       this.root = document.querySelector("#reader-root");
       this.viewport = document.querySelector("#reader-stage");
       this.canvas = document.querySelector("#pdf-canvas");
+      this.pdfBrand = document.querySelector("#reader-pdf-brand");
       this.textSurface = document.querySelector("#text-reader-content");
       this.loading = document.querySelector("#reader-loading");
       this.loadingText = document.querySelector("#reader-loading-text");
