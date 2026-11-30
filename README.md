@@ -84,7 +84,7 @@
 - Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
 
 ### Free reader editions and reading tracks
-- Twelve supplied PDF editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
+- Twenty-seven supplied editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
   - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
   - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
   - **Journey to the Centre of the Earth** — Jules Verne, *Science adventure*, 155 pages.
@@ -97,8 +97,23 @@
   - **Crime and Punishment** — Fyodor Dostoevsky (Oliver Ready translation), *Psychological fiction*, 755 pages.
   - **The 80/20 Principle** — Richard Koch, *Productivity*, 297 pages.
   - **The Craving Mind** — Judson Brewer, *Mindfulness & habits*, 277 pages.
+  - **The Adventures of Sherlock Holmes** — Arthur Conan Doyle, *Detective fiction*, 307 pages. Bundled as a Gutenberg text edition rather than a PDF.
+  - **The Mysterious Affair at Styles** — Agatha Christie, *Detective fiction*, 177 pages.
+  - **The Murder on the Links** — Agatha Christie, *Detective fiction*, 204 pages.
+  - **The Innocence of Father Brown** — G. K. Chesterton, *Detective fiction*, 376 pages.
+  - **The Maltese Falcon** — Dashiell Hammett, *Hard-boiled detective*, 284 pages.
+  - **The Thirty-Nine Steps** — John Buchan, *Spy fiction*, 184 pages.
+  - **Greenmantle** — John Buchan, *Spy fiction*, 232 pages.
+  - **The Secret Agent** — Joseph Conrad, *Spy fiction*, 350 pages.
+  - **The Riddle of the Sands** — Erskine Childers, *Spy fiction*, 181 pages.
+  - **Ashenden: Or the British Agent** — W. Somerset Maugham, *Spy fiction*, 159 pages.
+  - **The Moonstone** — Wilkie Collins, *Mystery fiction*, 529 pages.
+  - **The Murders in the Rue Morgue** — Edgar Allan Poe, *Mystery fiction*, 32 pages.
+  - **The Mystery of the Yellow Room** — Gaston Leroux, *Mystery fiction*, 230 pages.
+  - **Whose Body?** — Dorothy L. Sayers, *Detective fiction*, 184 pages.
+  - **The Sign of the Four** — Arthur Conan Doyle, *Detective fiction*, 53 pages.
 - The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
-- **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
+- **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Detective, Spy & Mystery* (crime, locked rooms and secret agents), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Modern bestsellers spotlight

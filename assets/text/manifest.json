@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-19",
-  "note": "Bundled public-domain Hindi editions served from this origin so the reader opens instantly and works offline. Keys listed here are gzipped UTF-8 text files; the reader decompresses them in the browser.",
+  "generatedAt": "2026-11-30",
+  "note": "Bundled public-domain texts served from this origin so the reader opens instantly and works offline. Keys listed here are gzipped UTF-8 text files; the reader decompresses them in the browser.",
   "files": [
     "hindi-andher-nagari",
     "hindi-bhagavad-gita",

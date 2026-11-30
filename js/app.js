@@ -4046,7 +4046,7 @@
       const editionLabel = book.source === "custom"
         ? "Private upload"
         : book.source === "bundled"
-          ? (book.premium ? "Premium PDF edition" : "Free PDF edition")
+          ? (book.premium ? "Premium PDF edition" : book.reader?.engine === "text" ? "Free text edition" : "Free PDF edition")
           : `${compactNumber(book.downloadCount)} downloads`;
       return `
         <article class="live-book-card">
