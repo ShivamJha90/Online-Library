@@ -52,7 +52,7 @@
   /* The small ScholarScroll colophon that sits in the page margin of every
      document. It is drawn outside the text flow (page footer or a running-head
      plate above the PDF sheet) so it never covers a line of the book. */
-  const BRAND_MARK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.4C9.9 4.9 7.2 4.3 4 4.7v13.1c3.1-.4 5.8.2 8 1.6 2.2-1.4 4.9-2 8-1.6V4.7c-3.2-.4-5.9.2-8 1.7Z"/><path d="M12 6.4v13"/><path d="M8.4 13.2h1.8M13.8 13.2h1.8"/></svg>`;
+  const BRAND_MARK = `<img class="reader-brand-mark" src="./assets/logo-emblem-96.png" alt="" width="26" height="26" decoding="async" aria-hidden="true" focusable="false">`;
   const brandColophon = () => {
     const brand = document.createElement("span");
     brand.className = "reader-brand";
@@ -483,7 +483,15 @@
     }
   }
 
-  /** Canvas-only PDF.js engine for browser-cached administrator uploads. */
+  /**
+   * Canvas-only PDF.js engine for browser-cached administrator uploads.
+   *
+   * Pages live in a continuous vertical stack: the current sheet sits in the
+   * middle with the previous and next pages above and below it. The stage
+   * scrolls natively, so the next page enters while the current one leaves
+   * instead of the whole screen snapping to a new canvas. Crossing a boundary
+   * rotates the three canvases, so a turn only rasterises one page.
+   */
   class PdfCanvasEngine {
     constructor({ viewport, canvas, onLocation, onProgress, getPdfJs, getViewOptions }) {
       this.type = "pdf";
@@ -495,7 +503,6 @@
       this.getViewOptions = getViewOptions;
       this.document = null;
       this.loadingTask = null;
-      this.renderTask = null;
       this.currentPage = 1;
       this.totalPages = 1;
       this.renderSequence = 0;
@@ -503,7 +510,12 @@
       this.lastViewSignature = "";
       this.renderActive = false;
       this.resizeFrame = null;
+      this.scrollFrame = null;
+      this.ignoreScrollUntil = 0;
       this.destroyed = false;
+      this.stack = null;
+      this.sheets = [];
+      this.handleScroll = this.handleScroll.bind(this);
     }
 
     async load(source, record) {
@@ -543,22 +555,52 @@
       this.totalPages = this.document.numPages;
       this.onProgress?.(`Rendering page 1 of ${this.totalPages}…`);
       this.currentPage = Math.min(Math.max(1, Number(record.lastVisitedPage) || 1), this.totalPages);
-      await this.render(this.currentPage);
+      this.ensureStack();
+      this.viewport.addEventListener("scroll", this.handleScroll, { passive: true });
+      await this.render(this.currentPage, { instant: true });
     }
 
-    async render(pageNumber) {
-      const signature = this.viewSignature(pageNumber);
-      if (signature === this.lastViewSignature && !this.renderActive) return;
-      const sequence = ++this.renderSequence;
-      this.targetPage = pageNumber;
-      this.renderActive = true;
-      if (this.renderTask) {
-        try { this.renderTask.cancel(); } catch { /* previous render already ended */ }
-      }
+    /**
+     * Wrap the single shell canvas in a three-sheet stack. Each sheet carries
+     * its own colophon plate, so every PDF page has the emblem above it and no
+     * mark ever sits on top of the page content.
+     */
+    ensureStack() {
+      if (this.stack) return;
+      const parent = this.canvas.parentNode;
+      if (!parent) return;
+      const stack = document.createElement("div");
+      stack.className = "pdf-pages";
+      stack.id = "pdf-pages";
+      parent.insertBefore(stack, this.canvas);
+      const sheets = [0, 1, 2].map(() => {
+        const element = document.createElement("section");
+        element.className = "pdf-sheet";
+        const brand = document.createElement("div");
+        brand.className = "reader-pdf-brand";
+        brand.setAttribute("aria-hidden", "true");
+        brand.innerHTML = `${BRAND_MARK}<span>ScholarScroll</span>`;
+        const canvas = document.createElement("canvas");
+        canvas.className = "pdf-canvas";
+        canvas.tabIndex = -1;
+        canvas.hidden = true;
+        element.append(brand, canvas);
+        stack.append(element);
+        return { element, brand, canvas, page: 0 };
+      });
+      const active = sheets[1];
+      const original = this.canvas;
+      original.className = "pdf-canvas";
+      original.id = "pdf-canvas";
+      original.hidden = true;
+      active.canvas.replaceWith(original);
+      active.canvas = original;
+      active.brand.id = "reader-pdf-brand";
+      this.stack = stack;
+      this.sheets = sheets;
+    }
 
-      const page = await this.document.getPage(pageNumber);
-      if (this.destroyed || sequence !== this.renderSequence) return;
-      const baseViewport = page.getViewport({ scale: 1 });
+    pageLayout(page) {
       const options = this.getViewOptions?.() || {};
       const zoom = clamp(Number(options.zoom) || 1, 0.5, 2.5);
       const mode = ["auto", "portrait", "landscape"].includes(options.layout) ? options.layout : "auto";
@@ -569,56 +611,20 @@
         widthCap
       ));
       const availableHeight = Math.max(280, this.viewport.clientHeight - (window.innerWidth <= 760 ? 24 : 48));
+      const base = page.getViewport({ scale: 1 });
       // Auto and portrait fit the reading width, so a phone held sideways uses
       // the whole landscape screen; the page then scrolls vertically and its
-      // end becomes the next-page gesture. Landscape fits the whole page.
+      // end flows straight into the next page. Landscape fits the whole page.
       const fitScale = wholePage
-        ? Math.min(availableHeight / baseViewport.height, availableWidth / baseViewport.width)
-        : availableWidth / baseViewport.width;
-      const viewport = page.getViewport({ scale: fitScale * zoom });
-      const outputScale = Math.min(window.devicePixelRatio || 1, 2);
-      const context = this.canvas.getContext("2d", { alpha: false });
-      if (!context) throw new Error("Canvas rendering is unavailable.");
-
-      this.canvas.dataset.layout = mode;
-
-      this.canvas.width = Math.floor(viewport.width * outputScale);
-      this.canvas.height = Math.floor(viewport.height * outputScale);
-      this.canvas.style.width = `${Math.floor(viewport.width)}px`;
-      this.canvas.style.height = `${Math.floor(viewport.height)}px`;
-      this.canvas.hidden = false;
-      this.renderTask = page.render({
-        canvasContext: context,
-        viewport,
-        transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0]
-      });
-      try {
-        await this.renderTask.promise;
-      } catch (error) {
-        if (error?.name !== "RenderingCancelledException") {
-          if (sequence === this.renderSequence) this.renderActive = false;
-          throw error;
-        }
-        return;
-      }
-      if (this.destroyed || sequence !== this.renderSequence) return;
-
-      this.currentPage = pageNumber;
-      this.lastViewSignature = signature;
-      this.renderActive = false;
-      this.canvas.setAttribute("aria-label", `PDF page ${pageNumber} of ${this.totalPages}`);
-      this.onLocation({ page: pageNumber, totalPages: this.totalPages, scrollPercent: null, engine: this.type });
+        ? Math.min(availableHeight / base.height, availableWidth / base.width)
+        : availableWidth / base.width;
+      return {
+        mode,
+        viewport: page.getViewport({ scale: fitScale * zoom }),
+        outputScale: Math.min(window.devicePixelRatio || 1, 2)
+      };
     }
 
-    goTo(pageNumber) {
-      const page = Math.min(this.totalPages, Math.max(1, Number.parseInt(pageNumber, 10) || this.currentPage));
-      return this.render(page);
-    }
-
-    previous() { return this.goTo(this.currentPage - 1); }
-    next() { return this.goTo(this.currentPage + 1); }
-
-    /** A render is only worth repeating when page, size, zoom or layout changed. */
     viewSignature(pageNumber, options = this.getViewOptions?.() || {}) {
       return [
         Math.floor(this.viewport.clientWidth),
@@ -628,6 +634,275 @@
         pageNumber
       ].join(":");
     }
+
+    /** Top of a sheet in stage-content coordinates, independent of scrolling. */
+    sheetTop(sheet) {
+      if (!sheet) return 0;
+      return sheet.element.offsetTop;
+    }
+
+    /**
+     * Rasterise one page into one sheet, cancelling any older paint on it.
+     *
+     * The reader's place is anchored to the active canvas with offsetTop, so a
+     * neighbour that changes height can never drag the page the reader is
+     * looking at, even if they keep scrolling while it renders.
+     */
+    async paint(sheet, pageNumber) {
+      if (!sheet) return false;
+      const canvas = sheet.canvas;
+      const token = (canvas._paintToken || 0) + 1;
+      canvas._paintToken = token;
+      try { canvas._renderTask?.cancel(); } catch { /* already complete */ }
+      canvas._renderTask = null;
+      const activeSheet = this.sheets[1];
+      const isActive = sheet === activeSheet;
+      if (!this.document || pageNumber < 1 || pageNumber > this.totalPages) {
+        // Dropping a sheet above the reader shortens the stack; keep the active
+        // page where it was on screen.
+        const wasVisible = !sheet.element.hidden;
+        const anchorCanvas = isActive ? null : this.sheets[1]?.canvas;
+        const anchorOffset = anchorCanvas?.isConnected ? anchorCanvas.offsetTop : null;
+        sheet.page = 0;
+        sheet.element.hidden = true;
+        canvas.hidden = true;
+        canvas.removeAttribute("aria-label");
+        if (wasVisible && anchorOffset != null && anchorCanvas?.isConnected) {
+          const delta = anchorCanvas.offsetTop - anchorOffset;
+          if (Math.abs(delta) > 0.5) this.viewport.scrollTop += delta;
+        }
+        return false;
+      }
+
+      // A neighbour that already holds a page keeps its box while it is
+      // repainted, so the stack never collapses under the reader's thumb.
+      const keepBox = !isActive && sheet.page >= 1 && !sheet.element.hidden;
+      if (!isActive && !keepBox) {
+        sheet.element.hidden = true;
+        canvas.hidden = true;
+      }
+      const page = await this.document.getPage(pageNumber);
+      if (this.destroyed || token !== canvas._paintToken) return false;
+      const { viewport, outputScale, mode } = this.pageLayout(page);
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Canvas rendering is unavailable.");
+      canvas.dataset.layout = mode;
+      // Measure, resize and reveal in one synchronous block so a concurrent
+      // neighbour paint cannot shift the anchor between the two readings.
+      const anchorCanvas = isActive ? null : this.sheets[1]?.canvas;
+      const anchorOffset = anchorCanvas?.isConnected ? anchorCanvas.offsetTop : null;
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      canvas.setAttribute("aria-label", `PDF page ${pageNumber} of ${this.totalPages}`);
+      if (!isActive) {
+        canvas.hidden = false;
+        sheet.element.hidden = false;
+        if (anchorOffset != null && anchorCanvas?.isConnected) {
+          const delta = anchorCanvas.offsetTop - anchorOffset;
+          if (Math.abs(delta) > 0.5) this.viewport.scrollTop += delta;
+        }
+      }
+      const task = page.render({
+        canvasContext: context,
+        viewport,
+        transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0]
+      });
+      canvas._renderTask = task;
+      try {
+        await task.promise;
+      } catch (error) {
+        if (error?.name !== "RenderingCancelledException") throw error;
+        return false;
+      }
+      if (this.destroyed || token !== canvas._paintToken) return false;
+      canvas._renderTask = null;
+      sheet.page = pageNumber;
+      if (isActive) {
+        canvas.hidden = false;
+        sheet.element.hidden = false;
+      }
+      return true;
+    }
+
+    /** Reading position relative to the active sheet's top, minus stage padding. */
+    currentOffset() {
+      const sheet = this.sheets[1];
+      if (!sheet || sheet.page !== this.currentPage || sheet.element.hidden) return 0;
+      const pad = parseFloat(window.getComputedStyle(this.viewport).paddingTop) || 0;
+      return this.viewport.scrollTop - (this.sheetTop(sheet) - pad);
+    }
+
+    positionAfterRender(sheet, offset, instant) {
+      if (!sheet) return;
+      const pad = parseFloat(window.getComputedStyle(this.viewport).paddingTop) || 0;
+      const target = Math.max(0, this.sheetTop(sheet) - pad + (Number(offset) || 0));
+      this.ignoreScrollUntil = performance.now() + (instant ? 220 : 700);
+      this.viewport.scrollTo({ top: target, behavior: instant ? "auto" : "smooth" });
+    }
+
+    /**
+     * Build a fresh three-page window around `page`. The current page paints
+     * first so the reader sees it immediately; the neighbours fill in after.
+     */
+    async render(pageNumber, { instant = false, preserveOffset = null } = {}) {
+      if (!this.document) return;
+      const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
+      const signature = this.viewSignature(page);
+      if (signature === this.lastViewSignature && !this.renderActive && this.currentPage === page) return;
+      const sequence = ++this.renderSequence;
+      this.targetPage = page;
+      this.renderActive = true;
+      this.ensureStack();
+      const offset = preserveOffset ?? (this.currentPage === page ? this.currentOffset() : 0);
+      const wanted = [page - 1, page, page + 1];
+      const free = this.sheets.slice();
+      const assigned = [null, null, null];
+      wanted.forEach((wantedPage, index) => {
+        const match = free.find((sheet) => sheet.page === wantedPage && !sheet.element.hidden);
+        if (!match) return;
+        assigned[index] = match;
+        free.splice(free.indexOf(match), 1);
+      });
+      wanted.forEach((_, index) => {
+        if (!assigned[index]) assigned[index] = free.shift() || null;
+      });
+      assigned.forEach((sheet) => { if (sheet) this.stack.append(sheet.element); });
+      this.sheets = assigned.filter(Boolean);
+      assigned.forEach((sheet) => {
+        if (!sheet) return;
+        sheet.canvas.removeAttribute("id");
+        sheet.brand.removeAttribute("id");
+      });
+      const activeSheet = assigned[1];
+      if (activeSheet) {
+        activeSheet.canvas.id = "pdf-canvas";
+        activeSheet.brand.id = "reader-pdf-brand";
+        this.canvas = activeSheet.canvas;
+      }
+      // Only the page being positioned is visible while the new window is
+      // measured; the neighbours reveal themselves once their pixels exist.
+      assigned.forEach((sheet, index) => {
+        if (!sheet || index === 1) return;
+        sheet.element.hidden = true;
+        sheet.canvas.hidden = true;
+      });
+      let painted = false;
+      try {
+        painted = await this.paint(activeSheet, page);
+        if (!this.destroyed && sequence === this.renderSequence && painted) {
+          this.currentPage = page;
+          this.lastViewSignature = signature;
+          // Both neighbours have to exist before the window is positioned:
+          // with either one hidden the stack is a page short, and the target
+          // scroll position would clamp to that shorter height.
+          if (assigned[0]) await this.paint(assigned[0], wanted[0]);
+          if (!this.destroyed && sequence === this.renderSequence && assigned[2]) {
+            await this.paint(assigned[2], wanted[2]);
+          }
+          if (!this.destroyed && sequence === this.renderSequence) {
+            this.positionAfterRender(activeSheet, offset, instant);
+            this.reportLocation();
+          }
+        }
+      } finally {
+        if (sequence === this.renderSequence) this.renderActive = false;
+      }
+    }
+
+    /**
+     * Rotate the window one page down. The already-painted next sheet becomes
+     * current, and the sheet that left the top is repainted below. The scroll
+     * position is nudged by the active sheet's movement so the text under the
+     * reader does not jump.
+     */
+    promote() {
+      const [prevSheet, currentSheet, nextSheet] = this.sheets;
+      if (!prevSheet || !currentSheet || !nextSheet) return false;
+      if (nextSheet.page > this.totalPages || nextSheet.page !== currentSheet.page + 1) return false;
+      const beforeTop = nextSheet.element.offsetTop;
+      this.stack.append(currentSheet.element, nextSheet.element, prevSheet.element);
+      this.sheets = [currentSheet, nextSheet, prevSheet];
+      currentSheet.canvas.removeAttribute("id");
+      currentSheet.brand.removeAttribute("id");
+      nextSheet.canvas.id = "pdf-canvas";
+      nextSheet.brand.id = "reader-pdf-brand";
+      this.canvas = nextSheet.canvas;
+      this.currentPage = nextSheet.page;
+      this.targetPage = this.currentPage;
+      this.lastViewSignature = this.viewSignature(this.currentPage);
+      this.paint(prevSheet, this.currentPage + 1).catch(() => {});
+      this.viewport.scrollTop += nextSheet.element.offsetTop - beforeTop;
+      this.reportLocation();
+      return true;
+    }
+
+    /** Mirror of promote() for scrolling upwards. */
+    demote() {
+      const [prevSheet, currentSheet, nextSheet] = this.sheets;
+      if (!prevSheet || !currentSheet || !nextSheet) return false;
+      if (prevSheet.page < 1 || prevSheet.page !== currentSheet.page - 1) return false;
+      const beforeTop = prevSheet.element.offsetTop;
+      this.stack.append(nextSheet.element, prevSheet.element, currentSheet.element);
+      this.sheets = [nextSheet, prevSheet, currentSheet];
+      currentSheet.canvas.removeAttribute("id");
+      currentSheet.brand.removeAttribute("id");
+      prevSheet.canvas.id = "pdf-canvas";
+      prevSheet.brand.id = "reader-pdf-brand";
+      this.canvas = prevSheet.canvas;
+      this.currentPage = prevSheet.page;
+      this.targetPage = this.currentPage;
+      this.lastViewSignature = this.viewSignature(this.currentPage);
+      this.paint(nextSheet, this.currentPage - 1).catch(() => {});
+      this.viewport.scrollTop += prevSheet.element.offsetTop - beforeTop;
+      this.reportLocation();
+      return true;
+    }
+
+    handleScroll() {
+      if (this.destroyed || this.scrollFrame) return;
+      this.scrollFrame = window.requestAnimationFrame(() => {
+        this.scrollFrame = null;
+        if (this.destroyed || this.renderActive || performance.now() < this.ignoreScrollUntil) return;
+        const band = this.viewport.scrollTop + this.viewport.clientHeight * 0.12;
+        let role = -1;
+        this.sheets.forEach((sheet, index) => {
+          if (role !== -1 || !sheet || sheet.element.hidden) return;
+          const top = sheet.element.offsetTop;
+          if (top <= band && top + sheet.element.offsetHeight > band) role = index;
+        });
+        if (role === 2) this.promote();
+        else if (role === 0) this.demote();
+      });
+    }
+
+    reportLocation() {
+      this.onLocation({
+        page: this.currentPage,
+        totalPages: this.totalPages,
+        scrollPercent: null,
+        engine: this.type
+      });
+    }
+
+    goTo(pageNumber) {
+      if (!this.document) return;
+      const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
+      const visible = this.sheets.find((sheet) => sheet.page === page && !sheet.element.hidden);
+      if (visible) {
+        while (this.currentPage < page && this.promote()) { /* rotate down */ }
+        while (this.currentPage > page && this.demote()) { /* rotate up */ }
+        if (this.currentPage === page) {
+          this.positionAfterRender(this.sheets[1], 0, false);
+          return;
+        }
+      }
+      this.render(page, { instant: true });
+    }
+
+    previous() { this.goTo(this.currentPage - 1); }
+    next() { this.goTo(this.currentPage + 1); }
 
     /**
      * Fullscreen fires a window resize and a fullscreenchange event back to
@@ -642,14 +917,18 @@
         this.resizeFrame = null;
         const page = this.targetPage || this.currentPage;
         if (this.viewSignature(page) === this.lastViewSignature && !this.renderActive) return;
-        this.render(page);
+        this.render(page, { instant: true, preserveOffset: this.currentOffset() });
       });
     }
 
     destroy() {
       this.destroyed = true;
       if (this.resizeFrame) window.cancelAnimationFrame(this.resizeFrame);
-      try { this.renderTask?.cancel(); } catch { /* already complete */ }
+      if (this.scrollFrame) window.cancelAnimationFrame(this.scrollFrame);
+      this.viewport.removeEventListener("scroll", this.handleScroll);
+      this.sheets.forEach((sheet) => {
+        try { sheet.canvas._renderTask?.cancel(); } catch { /* already complete */ }
+      });
       this.loadingTask?.destroy?.();
       this.document?.destroy?.();
     }
@@ -1065,7 +1344,9 @@
       this.watermarkTimer = window.setInterval(() => this.renderWatermark(), 60000);
       this.startLoadingClock();
       this.applyPreferences();
-      if (window.matchMedia?.("(max-width: 900px), (max-height: 560px)").matches) this.root.classList.add("notes-closed");
+      // The notes column is an explicit choice on phones: it starts closed and
+      // only the pencil button can open it. On a wide screen it starts open.
+      this.setNotesClosed(this.isNarrowReader());
 
       try {
         const source = await this.loadSource(book);
@@ -1091,7 +1372,6 @@
           this.locationLabel.textContent = "Page";
           this.pageBookmarkLabel.textContent = "Bookmark page";
           this.chaptersSection.hidden = true;
-          if (this.pdfBrand) this.pdfBrand.hidden = false;
           this.engine = new PdfCanvasEngine({
             viewport: this.viewport,
             canvas: this.canvas,
@@ -1108,7 +1388,6 @@
           this.engineLabel.textContent = "Protected Text";
           this.locationLabel.textContent = "Page";
           this.pageBookmarkLabel.textContent = "Bookmark position";
-          if (this.pdfBrand) this.pdfBrand.hidden = true;
           const content = this.prepareTextContent(source.bytes, source.mimeType);
           this.engine = new ProtectedTextEngine({
             viewport: this.viewport,
@@ -1158,7 +1437,7 @@
               <button class="reader-icon-button" id="reader-theme-toggle" type="button" aria-label="Switch to dark reading theme" title="Toggle light and dark reading theme">☾</button>
               <button class="reader-icon-button" id="reader-fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false" title="Toggle full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"></path></svg></button>
               <button class="reader-icon-button" id="reader-settings-toggle" type="button" aria-controls="reader-settings" aria-expanded="false" aria-label="Reading appearance settings">Aa</button>
-              <button class="reader-icon-button notes-toggle" id="reader-notes-toggle" type="button" aria-controls="reader-notes" aria-expanded="true" aria-label="Toggle notes sidebar">✎</button>
+              <button class="reader-icon-button notes-toggle" id="reader-notes-toggle" type="button" aria-controls="reader-notes" aria-expanded="false" aria-label="Toggle notes sidebar">✎</button>
             </div>
             <div class="reader-settings-popover" id="reader-settings" hidden>
               <div class="reader-setting"><span>Text size</span><div class="reader-setting-buttons"><button type="button" data-reader-font="down" aria-label="Decrease text size">A−</button><button type="button" data-reader-font="up" aria-label="Increase text size">A+</button></div></div>
@@ -1177,10 +1456,9 @@
           <div class="reader-workspace">
             <main class="reader-stage" id="reader-stage">
               <div class="reader-loading" id="reader-loading" role="status"><span class="reader-spinner" aria-hidden="true"></span><p id="reader-loading-text">Checking browser storage…</p></div>
-              <div class="reader-pdf-brand" id="reader-pdf-brand" hidden aria-hidden="true">${BRAND_MARK}<span>ScholarScroll</span></div>
               <canvas id="pdf-canvas" tabindex="0" hidden aria-label="PDF page canvas"></canvas>
               <article class="text-reader-content" id="text-reader-content" tabindex="0" hidden aria-label="Protected book text"></article>
-              <p class="reader-security-note">Protected in-app view · every page is watermarked to your account · swipe or scroll sideways to turn pages</p>
+              <p class="reader-security-note">Protected in-app view · every page is watermarked to your account · scroll to read, swipe sideways to turn pages</p>
             </main>
             <aside class="reader-notes" id="reader-notes" aria-label="Page notes">
               <header><div><span>Reading notes</span><h2 id="reader-note-title">Notes</h2></div><span class="reader-note-status" id="reader-note-status">No note here</span></header>
@@ -1225,7 +1503,7 @@
       this.root = document.querySelector("#reader-root");
       this.viewport = document.querySelector("#reader-stage");
       this.canvas = document.querySelector("#pdf-canvas");
-      this.pdfBrand = document.querySelector("#reader-pdf-brand");
+      this.notesPanel = document.querySelector("#reader-notes");
       this.textSurface = document.querySelector("#text-reader-content");
       this.loading = document.querySelector("#reader-loading");
       this.loadingText = document.querySelector("#reader-loading-text");
@@ -1256,6 +1534,32 @@
       this.lineHeightInput = document.querySelector("#reader-line-height");
     }
 
+    isNarrowReader() {
+      return Boolean(window.matchMedia?.("(max-width: 900px), (max-height: 560px)").matches);
+    }
+
+    /**
+     * Keep the notes column under explicit control. Marking it inert when
+     * closed also stops the browser from scrolling an off-screen textarea into
+     * view after a page jump, which made the panel look as if it opened itself.
+     */
+    setNotesClosed(closed) {
+      if (!this.root) return;
+      this.root.classList.toggle("notes-closed", closed);
+      this.notesToggle?.setAttribute("aria-expanded", String(!closed));
+      if (this.notesPanel) {
+        if (closed) this.notesPanel.setAttribute("inert", "");
+        else this.notesPanel.removeAttribute("inert");
+      }
+      if (closed && this.notesPanel?.contains(document.activeElement)) {
+        this.notesToggle?.focus({ preventScroll: true });
+      }
+    }
+
+    closeNotesForJump() {
+      if (this.isNarrowReader()) this.setNotesClosed(true);
+    }
+
     bindControls() {
       document.querySelector("#reader-exit").addEventListener("click", () => this.onClose());
       this.previousButton.addEventListener("click", () => this.changeLocation("previous"));
@@ -1277,12 +1581,14 @@
       });
       this.chaptersList.addEventListener("click", (event) => {
         const chapter = event.target.closest("[data-reader-chapter]");
-        if (chapter) this.engine?.scrollToChapter?.(Number(chapter.dataset.readerChapter));
+        if (chapter) {
+          this.closeNotesForJump();
+          this.engine?.scrollToChapter?.(Number(chapter.dataset.readerChapter));
+        }
       });
       this.offlineInput.addEventListener("change", () => this.toggleOffline(this.offlineInput.checked));
       this.notesToggle.addEventListener("click", () => {
-        const closed = this.root.classList.toggle("notes-closed");
-        this.notesToggle.setAttribute("aria-expanded", String(!closed));
+        this.setNotesClosed(!this.root.classList.contains("notes-closed"));
       });
       this.settingsToggle.addEventListener("click", () => {
         const opening = this.settingsPanel.hidden;
@@ -1316,10 +1622,9 @@
     }
 
     /**
-     * Page turning by touch and trackpad. Horizontal swipes or sideways
-     * scrolling always change the page. PDF pages that are taller than the
-     * screen keep native vertical scrolling; once the page is at its bottom a
-     * further upward swipe (or downward wheel) opens the next page.
+     * Page turning by touch and trackpad. Vertical panning and wheel scrolling
+     * stay native so pages flow into one another; horizontal swipes or
+     * sideways scrolling always change the page.
      */
     bindPageGestures() {
       const stage = this.viewport;
@@ -1331,12 +1636,7 @@
           return;
         }
         const point = event.touches[0];
-        touch = {
-          x: point.clientX,
-          y: point.clientY,
-          atTop: stage.scrollTop <= 2,
-          atBottom: stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2
-        };
+        touch = { x: point.clientX, y: point.clientY };
       }, { passive: true });
 
       stage.addEventListener("touchend", (event) => {
@@ -1344,24 +1644,17 @@
         const point = event.changedTouches[0];
         const started = touch;
         touch = null;
-        this.handlePageGesture(point.clientX - started.x, point.clientY - started.y, started);
+        this.handlePageGesture(point.clientX - started.x, point.clientY - started.y);
       }, { passive: true });
 
       stage.addEventListener("wheel", (event) => this.handleWheelNavigation(event), { passive: false });
     }
 
-    handlePageGesture(dx, dy, started) {
+    handlePageGesture(dx, dy) {
       if (performance.now() < this.gestureCooldownUntil) return;
       const horizontallyScrollable = this.viewport.scrollWidth > this.viewport.clientWidth + 4;
       const horizontal = Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.2;
-      if (horizontal && !horizontallyScrollable) {
-        this.turnPage(dx < 0 ? 1 : -1);
-        return;
-      }
-      if (this.engine?.type !== "pdf") return;
-      if (Math.abs(dy) < 64 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
-      if (dy < 0 && started.atBottom) this.turnPage(1);
-      else if (dy > 0 && started.atTop) this.turnPage(-1);
+      if (horizontal && !horizontallyScrollable) this.turnPage(dx < 0 ? 1 : -1);
     }
 
     handleWheelNavigation(event) {
@@ -1380,16 +1673,7 @@
         const direction = this.wheelAccumulator > 0 ? 1 : -1;
         this.wheelAccumulator = 0;
         this.turnPage(direction);
-        return;
       }
-
-      if (this.engine?.type !== "pdf" || Math.abs(event.deltaY) < 8) return;
-      const stage = this.viewport;
-      const atBottom = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 2;
-      const atTop = stage.scrollTop <= 2;
-      if (event.deltaY > 0 ? !atBottom : !atTop) return;
-      event.preventDefault();
-      this.turnPage(event.deltaY > 0 ? 1 : -1);
     }
 
     turnPage(direction) {
@@ -1662,6 +1946,7 @@
 
     changeLocation(direction) {
       this.saveNoteNow();
+      this.closeNotesForJump();
       if (direction === "first" || direction === "last") {
         const total = Number(this.engine?.totalPages) || Number(this.lastLocation?.totalPages) || 1;
         if (direction === "first") this.engine?.goTo?.(1);
@@ -1673,6 +1958,7 @@
 
     goTo(page) {
       this.saveNoteNow();
+      this.closeNotesForJump();
       this.engine?.goTo(page);
     }
 
@@ -1681,6 +1967,7 @@
       const bookmark = record.bookmarks?.[index];
       if (!bookmark) return;
       this.saveNoteNow();
+      this.closeNotesForJump();
       if (this.engine?.type === "text" && Number.isFinite(bookmark.percent)) this.engine.goToPercent(bookmark.percent);
       else this.engine?.goTo(bookmark.page);
     }
@@ -1763,9 +2050,7 @@
       window.clearTimeout(this.resizeTimer);
       this.resizeTimer = window.setTimeout(() => {
         // A phone rotated to landscape has no room for the notes column.
-        if (window.matchMedia?.("(max-height: 560px), (max-width: 900px)").matches) {
-          this.root?.classList.add("notes-closed");
-        }
+        if (this.isNarrowReader()) this.setNotesClosed(true);
         this.saveNoteNow();
         this.engine?.resize?.();
         if (this.engine?.type === "text") this.buildChapters();

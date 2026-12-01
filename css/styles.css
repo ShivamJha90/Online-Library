@@ -2437,12 +2437,47 @@ body.reader-mode {
     #090e15;
   text-align: center;
   overscroll-behavior: contain;
+  /* The PDF stack rotates its three sheets itself, so the browser must not
+     re-anchor the scroll position while those heights change. */
+  overflow-anchor: none;
   /* Vertical panning stays native; sideways swipes are page turns handled by
      the reader, and must not trigger browser back/forward gestures. */
   touch-action: pan-y;
 }
 
-#pdf-canvas {
+/* Continuous PDF pages: the current sheet sits between the previous and next
+   pages, so vertical scrolling flows across a boundary instead of snapping. */
+.pdf-pages {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.pdf-sheet {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdf-sheet[hidden] {
+  display: none;
+}
+
+.pdf-sheet .reader-pdf-brand {
+  margin: 0;
+}
+
+#pdf-canvas[hidden],
+.pdf-canvas[hidden] {
+  display: none;
+}
+
+#pdf-canvas,
+.pdf-canvas {
   display: block;
   max-width: none;
   margin: 0 auto;
@@ -2456,7 +2491,8 @@ body.reader-mode {
 
 /* In the automatic landscape fit the whole page is visible, so remove the
    stage gutters that would otherwise force a needless scrollbar. */
-#pdf-canvas[data-layout="landscape"] {
+#pdf-canvas[data-layout="landscape"],
+.pdf-canvas[data-layout="landscape"] {
   margin: 0 auto;
 }
 
@@ -2465,14 +2501,16 @@ body.reader-mode {
     padding: 18px 8px 52px;
   }
 
-  #pdf-canvas[data-layout="landscape"] {
+  #pdf-canvas[data-layout="landscape"],
+  .pdf-canvas[data-layout="landscape"] {
     border-radius: 0;
   }
 }
 
 /* PDF pages are raster images, so dark mode inverts the canvas to keep the
    page readable at night. The hue rotation preserves coloured illustrations. */
-.reader-shell[data-reader-theme="night"] #pdf-canvas {
+.reader-shell[data-reader-theme="night"] #pdf-canvas,
+.reader-shell[data-reader-theme="night"] .pdf-canvas {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(1.05);
 }
 
@@ -2732,10 +2770,10 @@ body.reader-mode {
   }
 
   .reader-shell.notes-closed .reader-notes {
-    visibility: visible;
+    visibility: hidden;
     padding: 20px;
     border-left: 1px solid var(--line);
-    opacity: 1;
+    opacity: 0;
     pointer-events: none;
     transform: translateX(105%);
   }
@@ -3893,15 +3931,17 @@ body.reader-mode {
   color: rgba(74, 63, 47, 0.52);
 }
 
+.reader-brand img,
 .reader-brand svg {
-  width: 13px;
-  height: 13px;
+  width: 26px;
+  height: 26px;
   flex: none;
+  border-radius: 50%;
 }
 
 .reader-brand span {
-  font-size: 0.5rem;
-  letter-spacing: 0.18em;
+  font-size: 0.52rem;
+  letter-spacing: 0.16em;
 }
 
 .reader-shell[data-reader-theme="night"] .reader-brand {
@@ -3927,10 +3967,12 @@ body.reader-mode {
   user-select: none;
 }
 
+.reader-pdf-brand img,
 .reader-pdf-brand svg {
-  width: 14px;
-  height: 14px;
+  width: 26px;
+  height: 26px;
   flex: none;
+  border-radius: 50%;
 }
 
 .reader-pdf-brand[hidden] {
