@@ -6892,39 +6892,6 @@ button.milestone-card:hover {
   text-transform: uppercase;
 }
 
-/* Content protection shield */
-.content-shield {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: #000;
-  color: #f5f7fa;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 90ms ease;
-}
-
-.content-shield.is-active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.content-shield-card {
-  display: grid;
-  justify-items: center;
-  max-width: 360px;
-  text-align: center;
-}
-
-.content-shield-card strong {
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
 /* Printing a reader page must never reveal book text */
 @media print {
   body.reader-mode,

@@ -2144,21 +2144,14 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
           this.store.flush();
-          this.setShield(true);
           return;
         }
-        this.setShield(false);
         this.ensureDeviceSession();
         this.retryCatalogIfNeeded();
       });
       window.addEventListener("focus", () => {
-        this.setShield(false);
         this.ensureDeviceSession();
       });
-      window.addEventListener("blur", () => this.setShield(true));
-      // Android/iOS freeze a backgrounded page without always firing blur.
-      window.addEventListener("freeze", () => this.setShield(true));
-      window.addEventListener("resume", () => this.setShield(false));
       window.addEventListener("unhandledrejection", (event) => {
         console.error("Unhandled ScholarScroll promise rejection.", event.reason);
       });
@@ -2470,18 +2463,14 @@
 
     /**
      * Best-effort content protection. A static site cannot stop an operating
-     * system screenshot tool, but it can black the reading surface on window
-     * blur, react to capture shortcuts, block the browser print dialog, and
-     * stop copy/cut from the reader.
+     * system screenshot tool, but it can warn on capture shortcuts, block the
+     * browser print dialog, and stop copy/cut from the reader.
      */
     initContentProtection() {
-      this.shield = document.querySelector("#content-shield");
-      this.shield?.addEventListener("click", () => this.setShield(false));
-
       // PrintScreen reaches the page on keydown in some browsers and only on
       // keyup in others, so both events are watched. Windows puts the capture
-      // on the clipboard before any script runs, which is why the shield and
-      // the watermark - not a blocked image - are the real deterrents.
+      // on the clipboard before any script runs, which is why the watermark -
+      // not a blocked image - is the real deterrent.
       const captureAttempt = (event) => {
         const key = String(event.key || "").toLowerCase();
         const captureKey = event.key === "PrintScreen" || event.code === "PrintScreen" || key === "snapshot";
@@ -2494,7 +2483,6 @@
         if (now - (this.lastCaptureWarning || 0) < 900) return;
         this.lastCaptureWarning = now;
         event.preventDefault();
-        this.setShield(true);
         if (document.body.classList.contains("reader-mode")) {
           // Overwriting the clipboard only works in browsers that deliver the
           // key event and grant clipboard write access; failure is harmless.
@@ -2511,7 +2499,6 @@
           "warning",
           6000
         );
-        window.setTimeout(() => this.setShield(false), 2200);
       };
       document.addEventListener("keydown", captureAttempt, true);
       document.addEventListener("keyup", captureAttempt, true);
@@ -2531,16 +2518,6 @@
         this.toast.show("The reader context menu is disabled.", "info", 2600);
       });
 
-      window.addEventListener("beforeprint", () => {
-        if (document.body.classList.contains("reader-mode")) this.setShield(true);
-      });
-      window.addEventListener("afterprint", () => this.setShield(false));
-    }
-
-    setShield(active) {
-      if (!this.shield) return;
-      this.shield.classList.toggle("is-active", Boolean(active));
-      this.shield.setAttribute("aria-hidden", active ? "false" : "true");
     }
 
     updateNetworkState(online = navigator.onLine) {
