@@ -124,7 +124,7 @@
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Academic library & circulation desk
-- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML and IoT** with four titles per subject.
+- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML and IoT** with six titles per subject.
 - Every record carries a real shelf code, edition, ISBN, copy count, loan period and per-day fine. Bundled jackets live in `assets/academic/covers/` so the shelf works offline.
 - Students request a copy with their **ERP ID and email**. The request form checks the library's configurable ERP regular expression, the email, the pickup window, the maximum loan length, the copy count, duplicate loans and the per-reader loan limit before the request reaches the desk.
 - A librarian can publish titles, adjust the library identity/policy, approve or decline requests, issue physical or digital copies for a fixed period, record returns, renew loans and export the loan register as CSV.
@@ -275,7 +275,7 @@ SQLite is suitable for a small single-instance deployment. If you need multiple 
 index.html                 Application shell, metadata, footer
 css/styles.css             Daylight/Midnight interface themes, paginated reader, certificate styles
 js/data.js                 Config, demo identities, schema v8 seed state, premium + Hindi catalog
-js/academic.js             Academic subjects, 24 course records, join/resource/reminder validation and circulation helpers
+js/academic.js             Academic subjects, 36 course records, join/resource/reminder validation and circulation helpers
 js/api.js                  Gutendex client and normalization
 js/backend.js              Backend client: probe, token, auth, devices, purchases, vouchers, Hindi URLs, academic circulation
 js/reader.js               Text/PDF engines, IndexedDB cache, reader UI

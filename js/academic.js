@@ -27,8 +27,8 @@
     name: "ScholarScroll Academic Library",
     kind: "College library",
     code: "SC-ACAD",
-    erpPattern: "^0261CYS\\d{3}$",
-    erpHint: "0261CYS followed by three digits, for example 0261CYS009",
+    erpPattern: "^[A-Z0-9][A-Z0-9-]{3,31}$",
+    erpHint: "Your institution's ERP or student ID (4-32 letters, digits or dashes)",
     defaultLoanDays: 14,
     finePerDay: 5,
     contactEmail: "library@scholarscroll.local",
@@ -146,6 +146,46 @@
       summary: "Relational modelling, SQL, transactions, storage and query processing. The library keeps this edition for in-room reference because the print run is out of stock.",
       subjects: ["Databases", "SQL", "Transactions"]
     }),
+    book({
+      key: "academic-sicp",
+      id: "academic-sicp",
+      title: "Structure and Interpretation of Computer Programs",
+      author: "Harold Abelson & Gerald Jay Sussman",
+      authors: ["Harold Abelson", "Gerald Jay Sussman"],
+      edition: "2nd edition",
+      isbn: "978-0-262-51087-5",
+      category: "CSE",
+      subject: "Programming foundations",
+      shelf: "CSE-A5",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://sicp.sourceacademy.org/",
+      digitalLabel: "Read the free SICP text",
+      pages: 657,
+      summary: "A classic introduction to computation: abstraction, recursion, higher-order functions, interpreters and the design of programs that stay readable as they grow.",
+      subjects: ["Programming", "Abstraction", "Interpreters"]
+    }),
+    book({
+      key: "academic-computer-systems-programmers-perspective",
+      id: "academic-computer-systems-programmers-perspective",
+      title: "Computer Systems: A Programmer's Perspective",
+      author: "Randal E. Bryant & David R. O'Hallaron",
+      authors: ["Randal E. Bryant", "David R. O'Hallaron"],
+      edition: "3rd edition",
+      isbn: "978-0-13-409266-9",
+      category: "CSE",
+      subject: "Computer systems",
+      shelf: "CSE-A6",
+      copies: 5,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      pages: 1080,
+      summary: "How programs actually run: machine-level code, processor architecture, memory hierarchy, linking, virtual memory, concurrency and performance measurement.",
+      subjects: ["Computer architecture", "Memory", "Concurrency"]
+    }),
 
     book({
       key: "academic-computer-security",
@@ -225,6 +265,45 @@
       pages: 800,
       summary: "Hands-on static and dynamic analysis of malicious software, from disassembly and debugging to anti-analysis tricks and unpacking.",
       subjects: ["Malware analysis", "Reverse engineering", "Forensics"]
+    }),
+    book({
+      key: "academic-serious-cryptography",
+      id: "academic-serious-cryptography",
+      title: "Serious Cryptography",
+      author: "Jean-Philippe Aumasson",
+      authors: ["Jean-Philippe Aumasson"],
+      edition: "2nd edition",
+      isbn: "978-1-718-50184-7",
+      category: "Cyber Security",
+      subject: "Applied cryptography",
+      shelf: "CYS-B5",
+      copies: 3,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      pages: 312,
+      summary: "A practical tour of modern cryptography: block and stream ciphers, hash functions, message authentication, key exchange, TLS and the mistakes that break real systems.",
+      subjects: ["Cryptography", "TLS", "Key exchange"]
+    }),
+    book({
+      key: "academic-tangled-web",
+      id: "academic-tangled-web",
+      title: "The Tangled Web",
+      author: "Michal Zalewski",
+      authors: ["Michal Zalewski"],
+      edition: "1st edition",
+      isbn: "978-1-59327-388-0",
+      category: "Cyber Security",
+      subject: "Web platform security",
+      shelf: "CYS-B6",
+      copies: 2,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      referenceOnly: true,
+      pages: 320,
+      summary: "A guide to the browser security model: origins, cookies, content isolation, scripting boundaries and the historical quirks that still shape web attacks.",
+      subjects: ["Web security", "Browser model", "Same-origin policy"]
     }),
 
     book({
@@ -307,6 +386,46 @@
       summary: "Build the standard data-science toolkit from first principles in Python: statistics, probability, linear algebra, visualisation and a first machine-learning model.",
       subjects: ["Python", "Statistics", "Machine learning"]
     }),
+    book({
+      key: "academic-r-for-data-science",
+      id: "academic-r-for-data-science",
+      title: "R for Data Science",
+      author: "Hadley Wickham, Mine Çetinkaya-Rundel & Garrett Grolemund",
+      authors: ["Hadley Wickham", "Mine Çetinkaya-Rundel", "Garrett Grolemund"],
+      edition: "2nd edition",
+      isbn: "978-1-492-09740-2",
+      category: "Data Science",
+      subject: "Data analysis with R",
+      shelf: "DS-C5",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://r4ds.hadley.nz/",
+      digitalLabel: "Read the free online edition",
+      pages: 582,
+      summary: "A practical workflow for importing, tidying, transforming and visualising data in R, built around reproducible analysis and clear communication.",
+      subjects: ["R", "Tidy data", "Visualisation"]
+    }),
+    book({
+      key: "academic-doing-data-science",
+      id: "academic-doing-data-science",
+      title: "Doing Data Science",
+      author: "Cathy O'Neil & Rachel Schutt",
+      authors: ["Cathy O'Neil", "Rachel Schutt"],
+      edition: "1st edition",
+      isbn: "978-1-449-35865-5",
+      category: "Data Science",
+      subject: "Data science practice",
+      shelf: "DS-C6",
+      copies: 3,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      pages: 406,
+      summary: "A case-study view of the data-science process: framing questions, cleaning data, building models, communicating uncertainty and judging whether an answer is useful.",
+      subjects: ["Data science", "Case studies", "Modelling"]
+    }),
 
     book({
       key: "academic-artificial-intelligence",
@@ -386,6 +505,46 @@
       pages: 920,
       summary: "Coordination, negotiation, mechanism design and collective decision-making when intelligent systems share an environment.",
       subjects: ["Multiagent systems", "Game theory", "Coordination"]
+    }),
+    book({
+      key: "academic-reinforcement-learning",
+      id: "academic-reinforcement-learning",
+      title: "Reinforcement Learning: An Introduction",
+      author: "Richard S. Sutton & Andrew G. Barto",
+      authors: ["Richard S. Sutton", "Andrew G. Barto"],
+      edition: "2nd edition",
+      isbn: "978-0-262-03924-6",
+      category: "AI",
+      subject: "Reinforcement learning",
+      shelf: "AI-D5",
+      copies: 5,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "physical",
+      pages: 552,
+      summary: "The foundational text on learning from interaction: bandits, Markov decision processes, temporal-difference learning, function approximation and policy gradients.",
+      subjects: ["Reinforcement learning", "MDPs", "Policy gradients"]
+    }),
+    book({
+      key: "academic-planning-algorithms",
+      id: "academic-planning-algorithms",
+      title: "Planning Algorithms",
+      author: "Steven M. LaValle",
+      authors: ["Steven M. LaValle"],
+      edition: "1st edition",
+      isbn: "978-0-521-86205-9",
+      category: "AI",
+      subject: "Planning & robotics",
+      shelf: "AI-D6",
+      copies: 2,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://lavalle.pl/planning/book.pdf",
+      digitalLabel: "Open the free Planning Algorithms PDF",
+      pages: 826,
+      summary: "A unified treatment of planning under uncertainty, from discrete search and motion planning to decision processes and multi-robot coordination.",
+      subjects: ["Planning", "Robotics", "Decision processes"]
     }),
 
     book({
@@ -468,6 +627,48 @@
       summary: "A project-led path from regression and decision trees to deep networks with Scikit-Learn, Keras and TensorFlow.",
       subjects: ["Scikit-Learn", "TensorFlow", "Projects"]
     }),
+    book({
+      key: "academic-probabilistic-machine-learning",
+      id: "academic-probabilistic-machine-learning",
+      title: "Probabilistic Machine Learning: An Introduction",
+      author: "Kevin P. Murphy",
+      authors: ["Kevin P. Murphy"],
+      edition: "1st edition",
+      isbn: "978-0-262-04630-5",
+      category: "ML",
+      subject: "Probabilistic modelling",
+      shelf: "ML-E5",
+      copies: 3,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://probml.github.io/pml-book/book1.html",
+      digitalLabel: "Read the free online edition",
+      pages: 826,
+      summary: "A modern probabilistic approach to machine learning: Bayesian inference, regression, classification, graphical models, latent-variable models and deep learning.",
+      subjects: ["Probabilistic ML", "Bayesian inference", "Latent variables"]
+    }),
+    book({
+      key: "academic-gaussian-processes",
+      id: "academic-gaussian-processes",
+      title: "Gaussian Processes for Machine Learning",
+      author: "Carl Edward Rasmussen & Christopher K. I. Williams",
+      authors: ["Carl Edward Rasmussen", "Christopher K. I. Williams"],
+      edition: "1st edition",
+      isbn: "978-0-262-18253-9",
+      category: "ML",
+      subject: "Gaussian processes",
+      shelf: "ML-E6",
+      copies: 2,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://gaussianprocess.org/gpml/",
+      digitalLabel: "Read the free GPML chapters",
+      pages: 266,
+      summary: "A rigorous introduction to Gaussian-process regression and classification, covariance design, model selection and approximation for large datasets.",
+      subjects: ["Gaussian processes", "Kernel methods", "Bayesian models"]
+    }),
 
     book({
       key: "academic-internet-of-things",
@@ -545,6 +746,44 @@
       pages: 632,
       summary: "Architecture patterns for moving computation close to sensors: edge gateways, constrained networks, security boundaries and lifecycle management.",
       subjects: ["Edge computing", "IoT", "Systems architecture"]
+    }),
+    book({
+      key: "academic-programming-raspberry-pi",
+      id: "academic-programming-raspberry-pi",
+      title: "Programming the Raspberry Pi",
+      author: "Simon Monk",
+      authors: ["Simon Monk"],
+      edition: "3rd edition",
+      isbn: "978-1-260-42510-2",
+      category: "IoT",
+      subject: "Single-board computing",
+      shelf: "IOT-F5",
+      copies: 4,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      pages: 192,
+      summary: "A hands-on start with the Raspberry Pi: Python, GPIO, sensors, cameras and small connected projects that bridge software and the physical world.",
+      subjects: ["Raspberry Pi", "Python", "GPIO"]
+    }),
+    book({
+      key: "academic-iot-fundamentals",
+      id: "academic-iot-fundamentals",
+      title: "IoT Fundamentals",
+      author: "David Hanes, Gonzalo Salgueiro, Patrick Grossetete, Rob Barton & Jerome Henry",
+      authors: ["David Hanes", "Gonzalo Salgueiro", "Patrick Grossetete", "Rob Barton", "Jerome Henry"],
+      edition: "1st edition",
+      isbn: "978-1-58714-456-1",
+      category: "IoT",
+      subject: "Connected systems",
+      shelf: "IOT-F6",
+      copies: 3,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "physical",
+      pages: 576,
+      summary: "An end-to-end view of IoT systems: sensors and actuators, network stacks, fog and cloud services, security and the operational side of running connected deployments.",
+      subjects: ["IoT", "Networking", "Cloud"]
     })
   ];
 
@@ -651,7 +890,7 @@
     if (needsErp) {
       let pattern = null;
       try { pattern = new RegExp(profile.erpPattern); } catch { pattern = null; }
-      if (!pattern || !pattern.test(erpId)) errors.erpId = `Enter an ERP ID like ${profile.erpHint || "0261CYS009"}.`;
+      if (!pattern || !pattern.test(erpId)) errors.erpId = `Enter your institution's ERP ID. ${profile.erpHint || ""}`.trim();
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = "Enter a valid email address.";
     if (!pickup) errors.pickupDate = "Choose a pickup date.";
@@ -761,7 +1000,7 @@
       if (!/^[A-Z0-9]{1,3}$/.test(section)) errors.section = "Enter the section, for example A.";
       let pattern = null;
       try { pattern = new RegExp(profile.erpPattern); } catch { pattern = null; }
-      if (!pattern || !pattern.test(erpId)) errors.erpId = `Enter an ERP ID like ${profile.erpHint || "0261CYS009"}.`;
+      if (!pattern || !pattern.test(erpId)) errors.erpId = `Enter your institution's ERP ID. ${profile.erpHint || ""}`.trim();
     } else {
       if (!/^[A-Z0-9-]{4,24}$/.test(cardNumber)) errors.cardNumber = "Enter the library card or membership number (4–24 letters or digits).";
     }

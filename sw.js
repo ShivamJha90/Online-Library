@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v58";
+const VERSION = "v59";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=58",
-  "./js/academic.js?v=58",
-  "./js/data.js?v=58",
-  "./js/api.js?v=58",
-  "./js/backend.js?v=58",
-  "./js/reader.js?v=58",
-  "./js/app.js?v=58",
-  "./js/vendor/qrcode.js?v=58",
+  "./css/styles.css?v=59",
+  "./js/academic.js?v=59",
+  "./js/data.js?v=59",
+  "./js/api.js?v=59",
+  "./js/backend.js?v=59",
+  "./js/reader.js?v=59",
+  "./js/app.js?v=59",
+  "./js/vendor/qrcode.js?v=59",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-artificial-intelligence.svg",
   "./assets/academic/covers/academic-computer-networks.svg",
@@ -47,6 +47,18 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-practical-malware-analysis.svg",
   "./assets/academic/covers/academic-python-data-analysis.svg",
   "./assets/academic/covers/academic-web-app-hackers-handbook.svg",
+  "./assets/academic/covers/academic-computer-systems-programmers-perspective.svg",
+  "./assets/academic/covers/academic-doing-data-science.svg",
+  "./assets/academic/covers/academic-gaussian-processes.svg",
+  "./assets/academic/covers/academic-iot-fundamentals.svg",
+  "./assets/academic/covers/academic-planning-algorithms.svg",
+  "./assets/academic/covers/academic-probabilistic-machine-learning.svg",
+  "./assets/academic/covers/academic-programming-raspberry-pi.svg",
+  "./assets/academic/covers/academic-r-for-data-science.svg",
+  "./assets/academic/covers/academic-reinforcement-learning.svg",
+  "./assets/academic/covers/academic-serious-cryptography.svg",
+  "./assets/academic/covers/academic-sicp.svg",
+  "./assets/academic/covers/academic-tangled-web.svg",
   "./manifest.webmanifest",
   "./assets/logo-96.png",
   "./assets/logo-emblem-96.png",

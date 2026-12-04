@@ -679,8 +679,8 @@ DEFAULT_ACADEMIC_PROFILE = {
     "name": "ScholarScroll Academic Library",
     "kind": "College library",
     "code": "SC-ACAD",
-    "erp_pattern": r"^0261CYS\d{3}$",
-    "erp_hint": "0261CYS followed by three digits, for example 0261CYS009",
+    "erp_pattern": r"^[A-Z0-9][A-Z0-9-]{3,31}$",
+    "erp_hint": "Your institution's ERP or student ID (4-32 letters, digits or dashes)",
     "default_loan_days": 14,
     "fine_per_day": 5,
     "contact_email": "library@scholarscroll.local",
@@ -701,6 +701,26 @@ def init_db() -> None:
         conn.executescript(SCHEMA)
         ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
         ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
+        # Early demo seeds used an institution-shaped example ERP. Remove that
+        # example from demo records and reset an unchanged default pattern;
+        # real IDs and custom librarian patterns are left untouched.
+        legacy_erp = "0261CYS009"
+        legacy_pattern = r"^0261CYS\d{3}$"
+        legacy_hint = "0261CYS followed by three digits, for example 0261CYS009"
+        conn.execute(
+            "UPDATE academic_members SET erp_id = '' WHERE user_id = 'student-maya' AND erp_id = ?",
+            (legacy_erp,),
+        )
+        conn.execute(
+            "UPDATE academic_loans SET erp_id = '' WHERE user_id = 'student-maya' AND erp_id = ?",
+            (legacy_erp,),
+        )
+        conn.execute(
+            """UPDATE academic_profile SET erp_pattern = ?, erp_hint = ?
+               WHERE erp_pattern = ? OR erp_hint = ?""",
+            (DEFAULT_ACADEMIC_PROFILE["erp_pattern"], DEFAULT_ACADEMIC_PROFILE["erp_hint"],
+             legacy_pattern, legacy_hint),
+        )
         now = iso()
         for seed in SEED_USERS:
             row = conn.execute("SELECT id FROM users WHERE email = ?", (seed["email"],)).fetchone()

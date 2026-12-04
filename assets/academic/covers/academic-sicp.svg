@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Structure and Interpretation of Computer Programs by Harold Abelson &amp; Gerald Jay Sussman">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1f3a"/>
+      <stop offset="0.58" stop-color="#174a7a"/>
+      <stop offset="1" stop-color="#0b1f3a"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.36"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="760" fill="url(#bg)"/>
+  <rect width="512" height="760" fill="url(#sheen)"/>
+  <rect x="0" y="0" width="24" height="760" fill="#000000" opacity=".28"/>
+  <rect x="24" y="0" width="5" height="760" fill="#000000" opacity=".18"/>
+  <rect x="46" y="34" width="420" height="692" fill="none" stroke="#67d4ff" stroke-opacity=".3" stroke-width="1.5"/>
+  <rect x="54" y="52" width="152" height="24" rx="4" fill="#67d4ff" opacity=".18"/>
+  <text x="62" y="69" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" letter-spacing="2.4" fill="#67d4ff">SCHOLARSCROLL</text>
+  <text x="54" y="118" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2.8" fill="#67d4ff">ACADEMIC LIBRARY</text>
+  <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">CSE</text>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="252" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Structure and</text><text x="54" y="300" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Interpretation of</text><text x="54" y="348" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Computer Programs</text></g>
+  <rect x="54" y="566" width="72" height="4" rx="2" fill="#67d4ff"/>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">Harold Abelson &amp; Gerald Jay Sussman</text></g>
+  <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#67d4ff">2ND EDITION</text>
+  <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">CSE-A5</text>
+  <g transform="translate(0 0)" color="#67d4ff"><path d="M356 120h86v86h-86zM356 254h86v86h-86zM290 188h66M290 320h66" fill="none" stroke="currentColor" stroke-width="3" opacity=".45"/><circle cx="356" cy="120" r="5" fill="currentColor"/></g>
+</svg>

@@ -243,6 +243,7 @@
       }
       const initial = this.config.createInitialState();
       const validUser = this.config.users.some((user) => user.id === candidate.session?.currentUserId);
+      const demoUserId = "student-maya";
       this.persistenceAvailable = true;
       const normalized = {
         schemaVersion: this.config.SCHEMA_VERSION,
@@ -276,6 +277,7 @@
             .filter((member) => member && member.userId && member.libraryCode)
             .map((member) => ({
               ...member,
+              erpId: member.userId === demoUserId ? "" : member.erpId,
               role: ["school", "college", "public"].includes(member.role) ? member.role : "college",
               remindersEnabled: member.remindersEnabled !== false,
               verified: Boolean(member.verified),
@@ -298,6 +300,7 @@
             .filter((loan) => loan && loan.id && loan.bookKey && loan.userId)
             .map((loan) => ({
               ...loan,
+              erpId: loan.userId === demoUserId ? "" : loan.erpId,
               status: ["requested", "active", "returned", "rejected", "cancelled"].includes(loan.status) ? loan.status : "requested"
             }))
           : [],
@@ -481,7 +484,12 @@
     normalizeLibraryProfile(value, fallback) {
       const source = value && typeof value === "object" ? value : fallback || {};
       const defaults = window.LibraryAcademic?.defaultProfile || fallback || {};
-      const pattern = String(source.erpPattern || defaults.erpPattern || "^[A-Za-z0-9-]{4,24}$");
+      // An unsaved profile still carries the built-in defaults. Use the
+      // current defaults for it, and keep a librarian's saved policy as-is.
+      const customized = Boolean(source.updatedAt);
+      const pattern = String(
+        (customized && source.erpPattern) || defaults.erpPattern || "^[A-Za-z0-9-]{4,24}$"
+      );
       let validPattern = true;
       try { new RegExp(pattern); } catch { validPattern = false; }
       const normaliseCode = window.LibraryAcademic?.normalizeCode || ((value) => String(value || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 30));
@@ -490,7 +498,7 @@
         kind: String(source.kind || defaults.kind || "College library").slice(0, 60),
         code: normaliseCode(source.code || defaults.code || "LIB-01") || "LIB-01",
         erpPattern: validPattern ? pattern : defaults.erpPattern,
-        erpHint: String(source.erpHint || defaults.erpHint || "Your institution ERP ID").slice(0, 120),
+        erpHint: String((customized && source.erpHint) || defaults.erpHint || "Your institution ERP ID").slice(0, 120),
         defaultLoanDays: Math.max(1, Math.min(90, Number(source.defaultLoanDays) || Number(defaults.defaultLoanDays) || 14)),
         finePerDay: Math.max(0, Math.min(100, Number(source.finePerDay) || Number(defaults.finePerDay) || 0)),
         contactEmail: String(source.contactEmail || defaults.contactEmail || "").slice(0, 160),
@@ -5377,7 +5385,7 @@
         return `Class ${member.className || "—"}${member.section ? ` · Section ${member.section}` : ""}`;
       }
       if (member.role === "college") {
-        return [member.branch || "College", member.section ? `Sec ${member.section}` : "", member.erpId ? `ERP ${member.erpId}` : ""]
+        return [member.branch || "College member", member.section ? `Sec ${member.section}` : "", member.erpId ? `ERP ${member.erpId}` : ""]
           .filter(Boolean)
           .join(" · ");
       }
@@ -5838,7 +5846,7 @@
       const canChoosePhysical = ["physical", "both"].includes(book.format);
       const needsErp = !member.role || member.role === "college";
       const identityField = needsErp
-        ? `<label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${escapeHTML(member.erpId || last?.erpId || "")}" placeholder="0261CYS009" required><small>${escapeHTML(profile.erpHint)}</small></label>`
+        ? `<label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${escapeHTML(member.erpId || last?.erpId || "")}" placeholder="Your ERP ID" required><small>${escapeHTML(profile.erpHint)}</small></label>`
         : `<input type="hidden" name="erpId" value="${escapeHTML(member.erpId || member.cardNumber || "")}"><label>Library identity<input class="form-control" value="${escapeHTML(this.academicMemberIdentity(member))}" disabled><small>Your librarian already verified this identity.</small></label>`;
       this.modal.open(`
         <div class="academic-request">
@@ -6149,7 +6157,7 @@
         roleFields = `
           <label>Branch / programme<input class="form-control" name="branch" maxlength="50" value="${value("branch")}" placeholder="B.Tech CSE" required></label>
           <label>Section<input class="form-control" name="section" maxlength="3" value="${value("section")}" placeholder="A" required></label>
-          <label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${value("erpId")}" placeholder="0261CYS009" required><small>${escapeHTML(profile.erpHint)}</small></label>`;
+          <label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${value("erpId")}" placeholder="Your ERP ID" required><small>${escapeHTML(profile.erpHint)}</small></label>`;
       } else {
         roleFields = `<label>Library card number<input class="form-control" name="cardNumber" maxlength="24" value="${value("cardNumber")}" placeholder="CARD-1042" required></label>`;
       }
