@@ -46,7 +46,14 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Merriweather:wght@400;700&amp;display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=60" />
+    <link rel="stylesheet" href="css/styles.css?v=61" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+    <link
+      rel="modulepreload"
+      href="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.mjs"
+      crossorigin="anonymous"
+    />
 
     <script>
       // Apply the saved interface theme before first paint so the shell never
@@ -267,23 +274,38 @@
           </nav>
         </div>
 
-        <label class="global-search" for="global-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="m16.2 16.2 4.1 4.1"></path>
-          </svg>
-          <span class="sr-only">Search public-domain books by title or author</span>
-          <input
-            id="global-search"
-            name="q"
-            type="search"
-            placeholder="Search 79,000+ public-domain books"
-            autocomplete="off"
-            aria-label="Search public-domain books by title or author"
-            spellcheck="false"
-          />
-          <kbd>Ctrl K</kbd>
-        </label>
+        <div class="search-slot">
+          <button
+            class="global-search-toggle"
+            id="global-search-toggle"
+            type="button"
+            aria-label="Open search"
+            aria-controls="global-search"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m16.2 16.2 4.1 4.1"></path>
+            </svg>
+          </button>
+          <label class="global-search" for="global-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m16.2 16.2 4.1 4.1"></path>
+            </svg>
+            <span class="sr-only">Search public-domain books by title or author</span>
+            <input
+              id="global-search"
+              name="q"
+              type="search"
+              placeholder="Search 79,000+ public-domain books"
+              autocomplete="off"
+              aria-label="Search public-domain books by title or author"
+              spellcheck="false"
+            />
+            <kbd>Ctrl K</kbd>
+          </label>
+        </div>
 
         <div class="auth-control" id="auth-control">
           <button
@@ -356,12 +378,12 @@
       window.pdfjsLib = pdfjsLib;
       window.dispatchEvent(new Event("pdfjs-ready"));
     </script>
-    <script src="js/vendor/qrcode.js?v=60" defer></script>
-    <script src="js/academic.js?v=60" defer></script>
-    <script src="js/data.js?v=60" defer></script>
-    <script src="js/api.js?v=60" defer></script>
-    <script src="js/backend.js?v=60" defer></script>
-    <script src="js/reader.js?v=60" defer></script>
-    <script src="js/app.js?v=60" defer></script>
+    <script src="js/vendor/qrcode.js?v=61" defer></script>
+    <script src="js/academic.js?v=61" defer></script>
+    <script src="js/data.js?v=61" defer></script>
+    <script src="js/api.js?v=61" defer></script>
+    <script src="js/backend.js?v=61" defer></script>
+    <script src="js/reader.js?v=61" defer></script>
+    <script src="js/app.js?v=61" defer></script>
   </body>
 </html>

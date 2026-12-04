@@ -1971,13 +1971,23 @@
   class ToastController {
     constructor(region) { this.region = region; }
 
-    show(message, type = "info", duration = 3600) {
+    show(message, type = "info", duration = 3000) {
+      const text = String(message || "").trim();
+      if (!this.region || !text) return;
+      // Routine reader actions used to stack several notices at once. Keep one
+      // calm notice, never repeat the same sentence, and let the newest message
+      // replace older ones instead of building a wall of pop-ups.
+      const existing = [...this.region.querySelectorAll(".toast")];
+      if (existing.some((toast) => toast.querySelector(".toast-message")?.textContent === text)) return;
+      // One notice at a time: a new message replaces the old one instead of
+      // stacking, so routine actions never build a wall of pop-ups.
+      existing.forEach((toast) => toast.remove());
       const toast = document.createElement("div");
       const icons = { success: "✓", error: "!", warning: "!", info: "i" };
       toast.className = `toast toast-${type}`;
       toast.setAttribute("role", type === "error" ? "alert" : "status");
       toast.innerHTML = `<span class="toast-icon">${icons[type] || "i"}</span><span class="toast-message"></span><button class="toast-dismiss" type="button" aria-label="Dismiss">×</button>`;
-      toast.querySelector(".toast-message").textContent = message;
+      toast.querySelector(".toast-message").textContent = text;
       const remove = () => {
         if (!toast.isConnected) return;
         toast.classList.add("is-leaving");
@@ -1985,7 +1995,7 @@
       };
       toast.querySelector("button").addEventListener("click", remove);
       this.region.append(toast);
-      window.setTimeout(remove, duration);
+      window.setTimeout(remove, Math.min(Math.max(Number(duration) || 3000, 1400), 6000));
     }
   }
 
@@ -2494,11 +2504,6 @@
             /* clipboard access is optional */
           }
         }
-        this.toast.show(
-          "Screen capture is restricted here. Operating-system screenshots cannot be blocked by a website, but every page carries your account watermark.",
-          "warning",
-          6000
-        );
       };
       document.addEventListener("keydown", captureAttempt, true);
       document.addEventListener("keyup", captureAttempt, true);
@@ -2507,7 +2512,6 @@
         if (!document.body.classList.contains("reader-mode")) return;
         event.preventDefault();
         if (event.clipboardData) event.clipboardData.setData("text/plain", "");
-        this.toast.show("Copying book text is disabled to protect the library.", "warning", 3600);
       };
       document.addEventListener("copy", blockClipboard);
       document.addEventListener("cut", blockClipboard);
@@ -2515,7 +2519,6 @@
       document.addEventListener("contextmenu", (event) => {
         if (!document.body.classList.contains("reader-mode")) return;
         event.preventDefault();
-        this.toast.show("The reader context menu is disabled.", "info", 2600);
       });
 
     }
@@ -2532,10 +2535,40 @@
       const searchBar = this.elements.search.closest(".global-search");
       if (!searchBar || searchBar.parentElement?.classList.contains("search-combobox")) return;
 
+      const slot = searchBar.closest(".search-slot");
+      const toggle = slot?.querySelector(".global-search-toggle");
+
       const wrapper = document.createElement("div");
       wrapper.className = "search-combobox";
       searchBar.parentElement.insertBefore(wrapper, searchBar);
       wrapper.append(searchBar);
+
+      // The header keeps a compact search icon so the navigation sections get
+      // the room. Opening the icon reveals the full field and its suggestions.
+      const setOpen = (open) => {
+        slot?.classList.toggle("is-open", open);
+        toggle?.setAttribute("aria-expanded", String(open));
+        if (open) {
+          window.setTimeout(() => searchBar.querySelector("input")?.focus(), 30);
+        } else if (document.activeElement === this.elements.search) {
+          this.elements.search.blur();
+        }
+      };
+      this.openSearch = () => setOpen(true);
+      this.closeSearch = () => setOpen(false);
+      toggle?.addEventListener("click", () => setOpen(true));
+      this.elements.search.addEventListener("focus", () => setOpen(true));
+      this.elements.search.addEventListener("blur", () => {
+        window.setTimeout(() => {
+          if (!this.elements.search.value.trim()) setOpen(false);
+        }, 160);
+      });
+      this.elements.search.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") setOpen(false);
+      });
+      document.addEventListener("pointerdown", (event) => {
+        if (!slot?.contains(event.target)) setOpen(false);
+      });
 
       const suggestions = document.createElement("ul");
       suggestions.className = "search-suggestions";
@@ -2709,7 +2742,6 @@
       this.syncThemeColor(next);
       try { localStorage.setItem("scholarscroll-ui-theme", next); } catch { /* ignore */ }
       this.renderChrome();
-      this.toast.show(next === "daylight" ? "Daylight theme on." : "Midnight theme on.", "success", 2400);
     }
 
     surpriseMe() {
@@ -3589,7 +3621,6 @@
         this.store.saveReaderPreferences({ ...this.store.getReaderPreferences(), [key]: value });
         const output = readerPreference.closest(".settings-field")?.querySelector("output");
         if (output && (key === "fontSize" || key === "pdfZoom")) output.textContent = `${Math.round(value * 100)}%`;
-        this.toast.show("Reader preference saved.", "success", 1800);
         return;
       }
       const filter = event.target.closest("[data-catalog-filter]");
@@ -3616,7 +3647,8 @@
       if (document.body.classList.contains("reader-mode")) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        this.elements.search.focus();
+        if (this.openSearch) this.openSearch();
+        else this.elements.search.focus();
       }
       if (event.key === "Escape" && document.activeElement === this.elements.search && this.elements.search.value) this.clearSearch();
     }

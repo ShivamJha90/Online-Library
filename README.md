@@ -26,21 +26,21 @@
 - With the backend offline the reader tries the Archive.org URL directly and falls back gracefully; the original source link always works.
 
 ### Interface themes
-- **Daylight** is the default interface: a light-blue library shell, a floating white sidebar card, an orange accent, white book cards and an illustrated bookshelf scene.
+- **Daylight** is the default interface: a light-blue library shell, a translucent floating navigation dock, an orange accent, white book cards and an illustrated bookshelf scene.
 - The header sun/moon button switches to the original **Midnight** palette; the choice is stored in `localStorage["scholarscroll-ui-theme"]` and applied before first paint so the shell never flashes the wrong theme.
 - Interactive storefront sections include gradient shelf cards ("Where do you want to wander today?"), a **Surprise me** random-book action, the reading-room bookshelf and an orange certificate call to action.
-- **Responsive navigation.** Up to 900 px the rail becomes a labelled bottom tab bar (Home, Books, Academic, Premium, हिंदी) with safe-area padding; signed-in members also get Saved and Settings. Between 901 and 1180 px signed-out visitors keep the icon rail, and wider screens use the header links. Book cards then show two columns with larger titles, and dashboard stat cards and quotes stack cleanly.
+- **Responsive navigation.** On every viewport the old side rail is a floating, translucent bottom dock (Home, Books, Academic, Premium, हिंदी) with safe-area padding; signed-in members also get Saved and Settings, and the header links remain on wide screens. The header search is a compact icon that expands into the full predictive field, so the navigation sections always have room.
 - Reader paper themes (light, sepia, dark) are independent of the interface theme.
 
 ### Reader
 - Text/HTML reader with allowlist-based sanitization, Gutenberg licence-wrapper removal, and charset detection.
 - **Paginated page sheets**: each page is a fixed-height sheet with a 52 px desk gap and a `Page N of M` footer, so page boundaries and the page count are unambiguous. Rendered sheets use `content-visibility: auto`, so font-size changes reflow in well under a second even on a 2 MB edition.
-- Administrator and bundled PDFs are rendered with PDF.js onto a canvas. Bundled PDFs load through **byte-range requests** (`rangeChunkSize`, auto-fetch disabled), so the first page paints from the first ~256 KB instead of waiting for a multi-megabyte file; the loading panel reports real percent progress. The service worker leaves range requests to the browser so `206` responses are never replaced by a cached full body.
+- Administrator and bundled PDFs are rendered with PDF.js onto a canvas. Bundled PDFs load through **byte-range requests** (`rangeChunkSize`, auto-fetch disabled), so the first page paints from the first ~512 KB instead of waiting for a multi-megabyte file; the loading panel reports real percent progress. Once the first page is visible the complete file is quietly cached in the background when it is under 15 MB, so the next open is instant. The service worker leaves range requests to the browser so `206` responses are never replaced by a cached full body.
 - **Opening speed:** bundled Hindi and Gutenberg texts are fetched once, validated and kept in Cache Storage (`scholarscroll-text-v1`); hovering, focusing or tapping a readable card starts that prefetch, so repeat opens are near-instant.
-- **Zoom controls** in the toolbar (`−`, percentage, `+`, and click-to-reset) plus the same controls in the appearance panel.
-- **Portrait / landscape layout**: portrait fits the page width and scrolls; landscape fits the page height and uses two columns for text editions.
+- **Zoom controls** in the toolbar (`−`, percentage, `+`, and click-to-reset), a page-size slider in the appearance panel, and two-finger pinch zoom on touch screens.
+- **Portrait / landscape layout**: portrait fits the page width and scrolls; landscape fits the page height and uses two columns for text editions. PDFs open as a two-page spread on landscape screens, with a 3D page-turn animation and wheel/swipe navigation.
 - **Light, sepia and dark themes**, with a one-click light/dark toggle in the toolbar.
-- **Full screen** reading from the toolbar button or the `F` key; the toolbar and notes stay available and `Esc`/`F` returns to the normal view.
+- **Full screen** reading from the toolbar button or the `F` key. The toolbar slides away after four seconds; moving the pointer or finger to the top edge brings it back for another four seconds. A small corner pencil toggles notes, and `Esc`/`F` returns to the normal view with the toolbar restored.
 - Adjustable text size, line spacing and saved reader preferences.
 - Chapter shortcuts for text editions, stable percent-based bookmarks, page bookmarks for PDFs, and per-page notes.
 - Progress is saved at most once per second and never regresses after a book is completed.

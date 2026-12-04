@@ -515,6 +515,20 @@
       this.destroyed = false;
       this.stack = null;
       this.sheets = [];
+      this.spread = null;
+      this.spreadLeft = null;
+      this.spreadRight = null;
+      this.spreadFlip = null;
+      this.spreadFlipFront = null;
+      this.spreadFlipBack = null;
+      this.spreadPages = { left: null, right: null };
+      this.spreadAnimating = false;
+      this.lastSpreadSignature = "";
+      this.spreadActive = false;
+      this.pageCache = new Map();
+      this.pageCacheSignature = "";
+      this.cacheRendering = new Set();
+      this.prefetchTimer = null;
       this.handleScroll = this.handleScroll.bind(this);
     }
 
@@ -530,7 +544,9 @@
         // Let PDF.js fetch byte ranges. The first page is painted after a few
         // hundred kilobytes instead of waiting for a multi-megabyte file.
         options.url = source.url;
-        options.rangeChunkSize = 262144;
+        // Larger byte ranges mean fewer round trips on a high-latency link;
+        // the first page usually needs only one or two chunks.
+        options.rangeChunkSize = 524288;
         options.disableAutoFetch = true;
         // PDF.js probes the URL with a full GET to read its headers. Disabling
         // streaming makes it abort that body as soon as the origin confirms
@@ -556,6 +572,7 @@
       this.onProgress?.(`Rendering page 1 of ${this.totalPages}…`);
       this.currentPage = Math.min(Math.max(1, Number(record.lastVisitedPage) || 1), this.totalPages);
       this.ensureStack();
+      this.ensureSpread();
       this.viewport.addEventListener("scroll", this.handleScroll, { passive: true });
       await this.render(this.currentPage, { instant: true });
     }
@@ -600,6 +617,372 @@
       this.sheets = sheets;
     }
 
+    /**
+     * Landscape book view. The normal engine paints a continuous vertical
+     * stack, which is ideal on a phone held upright. On a landscape screen a
+     * real book shows two pages at once, so the same document is painted into
+     * a left/right spread instead and a CSS 3D page lifts over the spine when
+     * the reader turns it.
+     */
+    spreadMode() {
+      const options = this.getViewOptions?.() || {};
+      if (options.layout === "landscape") return true;
+      if (options.layout === "portrait") return false;
+      // Auto: a landscape screen reads like an open book. Phones held upright
+      // keep the continuous single-page stack.
+      return this.viewport.clientWidth > this.viewport.clientHeight
+        && this.viewport.clientWidth >= 620;
+    }
+
+    ensureSpread() {
+      if (this.spread) return;
+      const parent = this.stack?.parentNode || this.canvas?.parentNode;
+      if (!parent) return;
+      const spread = document.createElement("div");
+      spread.className = "pdf-spread";
+      spread.id = "pdf-spread";
+      spread.hidden = true;
+      spread.innerHTML = `
+        <div class="pdf-spread-pages">
+          <section class="pdf-spread-page pdf-spread-left" hidden>
+            <div class="reader-pdf-brand" aria-hidden="true">${BRAND_MARK}<span>ScholarScroll</span></div>
+            <canvas class="pdf-canvas" tabindex="-1" hidden></canvas>
+          </section>
+          <div class="pdf-spread-spine" aria-hidden="true"></div>
+          <section class="pdf-spread-page pdf-spread-right" hidden>
+            <div class="reader-pdf-brand" aria-hidden="true">${BRAND_MARK}<span>ScholarScroll</span></div>
+            <canvas class="pdf-canvas" tabindex="-1" hidden></canvas>
+          </section>
+        </div>
+        <div class="pdf-spread-flip" hidden aria-hidden="true">
+          <div class="pdf-spread-flip-face pdf-spread-flip-front"><canvas class="pdf-canvas"></canvas></div>
+          <div class="pdf-spread-flip-face pdf-spread-flip-back"><canvas class="pdf-canvas"></canvas></div>
+        </div>
+      `;
+      parent.insertBefore(spread, this.stack?.nextSibling || this.canvas.nextSibling);
+      this.spread = spread;
+      this.spreadLeft = spread.querySelector(".pdf-spread-left");
+      this.spreadRight = spread.querySelector(".pdf-spread-right");
+      this.spreadFlip = spread.querySelector(".pdf-spread-flip");
+      this.spreadFlipFront = spread.querySelector(".pdf-spread-flip-front canvas");
+      this.spreadFlipBack = spread.querySelector(".pdf-spread-flip-back canvas");
+    }
+
+    spreadPairForPage(pageNumber) {
+      const total = Math.max(1, this.totalPages);
+      const page = clamp(Math.round(Number(pageNumber) || 1), 1, total);
+      if (page <= 1) return [null, 1];
+      if (page % 2 === 0) return [page, page + 1 <= total ? page + 1 : null];
+      return [page - 1, page];
+    }
+
+    nextSpreadPair(pair) {
+      const right = Number(pair?.right) || 0;
+      if (!right || right >= this.totalPages) return null;
+      const left = right + 1;
+      return [left, left + 1 <= this.totalPages ? left + 1 : null];
+    }
+
+    previousSpreadPair(pair) {
+      const left = Number(pair?.left) || 0;
+      if (!left) return null;
+      if (left <= 2) return [null, 1];
+      return [left - 2, left - 1];
+    }
+
+    spreadPageLayout(page) {
+      const options = this.getViewOptions?.() || {};
+      const zoom = clamp(Number(options.zoom) || 1, 0.5, 2.5);
+      const narrow = this.viewport.clientWidth <= 760;
+      const paddingX = narrow ? 10 : 28;
+      const paddingY = narrow ? 16 : 36;
+      const gap = narrow ? 8 : 18;
+      const availableWidth = Math.max(220, this.viewport.clientWidth - paddingX * 2);
+      const availableHeight = Math.max(260, this.viewport.clientHeight - paddingY * 2);
+      const spine = narrow ? 1 : 2;
+      const pageWidth = Math.max(150, (availableWidth - gap * 2 - spine) / 2);
+      const base = page.getViewport({ scale: 1 });
+      const fitScale = Math.min(pageWidth / base.width, availableHeight / base.height);
+      return {
+        viewport: page.getViewport({ scale: fitScale * zoom }),
+        outputScale: Math.min(window.devicePixelRatio || 1, 2)
+      };
+    }
+
+    cachedSpreadCanvas(pageNumber) {
+      const signature = this.spreadSignature();
+      if (this.pageCacheSignature !== signature) {
+        this.pageCache.clear();
+        this.pageCacheSignature = signature;
+      }
+      return this.pageCache.get(pageNumber) || null;
+    }
+
+    rememberSpreadCanvas(pageNumber, source) {
+      const signature = this.spreadSignature();
+      if (this.pageCacheSignature !== signature) {
+        this.pageCache.clear();
+        this.pageCacheSignature = signature;
+      }
+      const copy = document.createElement("canvas");
+      copy.width = source.width;
+      copy.height = source.height;
+      copy._cssWidth = source.style.width;
+      copy._cssHeight = source.style.height;
+      copy.getContext("2d", { alpha: false })?.drawImage(source, 0, 0);
+      this.pageCache.delete(pageNumber);
+      this.pageCache.set(pageNumber, copy);
+      // Six pages cover the visible spread plus its two neighbours. Keeping
+      // more would hold tens of megabytes of canvases for little benefit.
+      while (this.pageCache.size > 6) {
+        this.pageCache.delete(this.pageCache.keys().next().value);
+      }
+    }
+
+    copySpreadCanvas(target, source, pageNumber) {
+      if (!target || !source) return false;
+      target.width = source.width;
+      target.height = source.height;
+      target.style.width = source.style.width || source._cssWidth || `${source.width}px`;
+      target.style.height = source.style.height || source._cssHeight || `${source.height}px`;
+      const context = target.getContext("2d", { alpha: false });
+      if (!context) return false;
+      context.drawImage(source, 0, 0);
+      target.setAttribute("aria-label", `PDF page ${pageNumber} of ${this.totalPages}`);
+      target.hidden = false;
+      return true;
+    }
+
+    async paintSpreadCanvas(canvas, pageNumber) {
+      if (!canvas) return false;
+      if (!this.document || !pageNumber || pageNumber < 1 || pageNumber > this.totalPages) {
+        canvas.hidden = true;
+        canvas.removeAttribute("aria-label");
+        return false;
+      }
+      const token = (canvas._paintToken || 0) + 1;
+      canvas._paintToken = token;
+      try { canvas._renderTask?.cancel(); } catch { /* already complete */ }
+      canvas._renderTask = null;
+      const cached = this.cachedSpreadCanvas(pageNumber);
+      if (cached) {
+        if (this.destroyed || token !== canvas._paintToken) return false;
+        this.copySpreadCanvas(canvas, cached, pageNumber);
+        return true;
+      }
+      const page = await this.document.getPage(pageNumber);
+      if (this.destroyed || token !== canvas._paintToken) return false;
+      const { viewport, outputScale } = this.spreadPageLayout(page);
+      const context = canvas.getContext("2d", { alpha: false });
+      if (!context) throw new Error("Canvas rendering is unavailable.");
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      canvas.setAttribute("aria-label", `PDF page ${pageNumber} of ${this.totalPages}`);
+      const task = page.render({
+        canvasContext: context,
+        viewport,
+        transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0]
+      });
+      canvas._renderTask = task;
+      try {
+        await task.promise;
+      } catch (error) {
+        if (error?.name !== "RenderingCancelledException") throw error;
+        return false;
+      }
+      if (this.destroyed || token !== canvas._paintToken) return false;
+      canvas._renderTask = null;
+      this.rememberSpreadCanvas(pageNumber, canvas);
+      canvas.hidden = false;
+      return true;
+    }
+
+    /**
+     * Warm the pages on either side of the current spread so a page turn can
+     * lift immediately instead of waiting on a cold PDF raster pass.
+     */
+    prefetchSpreadNeighbors(pair) {
+      if (this.destroyed || this.prefetchTimer || !this.document) return;
+      const next = this.nextSpreadPair(pair);
+      const previous = this.previousSpreadPair(pair);
+      const pages = [...new Set([...(next || []), ...(previous || [])])]
+        .filter((page) => page && !this.cachedSpreadCanvas(page));
+      if (!pages.length) return;
+      const run = async () => {
+        this.prefetchTimer = null;
+        if (this.destroyed || !this.spreadMode()) return;
+        for (const pageNumber of pages) {
+          if (this.destroyed || !this.spreadMode() || this.cachedSpreadCanvas(pageNumber)) continue;
+          if (this.cacheRendering.has(pageNumber)) continue;
+          this.cacheRendering.add(pageNumber);
+          try {
+            const scratch = document.createElement("canvas");
+            await this.paintSpreadCanvas(scratch, pageNumber);
+          } catch (error) {
+            console.warn("PDF neighbour prefetch skipped.", error);
+          } finally {
+            this.cacheRendering.delete(pageNumber);
+          }
+        }
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        this.prefetchTimer = window.requestIdleCallback(run, { timeout: 3500 });
+      } else {
+        this.prefetchTimer = window.setTimeout(run, 900);
+      }
+    }
+
+    spreadSignature() {
+      const options = this.getViewOptions?.() || {};
+      return [
+        Math.floor(this.viewport.clientWidth),
+        Math.floor(this.viewport.clientHeight),
+        options.zoom ?? 1,
+        options.layout ?? "auto",
+        this.spreadMode() ? "spread" : "single"
+      ].join(":");
+    }
+
+    async renderSpreadPair(pair, { focusPage = null, report = true } = {}) {
+      if (!this.document) return false;
+      this.ensureSpread();
+      if (!this.spread) return false;
+      const [left, right] = pair;
+      const leftCanvas = this.spreadLeft?.querySelector("canvas");
+      const rightCanvas = this.spreadRight?.querySelector("canvas");
+      const jobs = [];
+      if (left) {
+        this.spreadLeft.hidden = false;
+        jobs.push(this.paintSpreadCanvas(leftCanvas, left));
+      } else {
+        this.spreadLeft.hidden = true;
+        leftCanvas.hidden = true;
+        leftCanvas.removeAttribute("aria-label");
+      }
+      if (right) {
+        this.spreadRight.hidden = false;
+        jobs.push(this.paintSpreadCanvas(rightCanvas, right));
+      } else {
+        this.spreadRight.hidden = true;
+        rightCanvas.hidden = true;
+        rightCanvas.removeAttribute("aria-label");
+      }
+      await Promise.all(jobs);
+      if (this.destroyed) return false;
+      this.spreadPages = { left, right };
+      this.currentPage = focusPage && (focusPage === left || focusPage === right)
+        ? focusPage
+        : (left || right || 1);
+      this.targetPage = this.currentPage;
+      this.lastSpreadSignature = this.spreadSignature();
+      this.lastViewSignature = this.viewSignature(this.currentPage);
+      this.spread.hidden = false;
+      if (this.stack) this.stack.hidden = true;
+      this.viewport.classList.add("is-spread");
+      if (report) {
+        this.reportLocation();
+        this.prefetchSpreadNeighbors({ left, right });
+      }
+      return true;
+    }
+
+    async renderSpread(pageNumber, { force = false } = {}) {
+      const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
+      const pair = this.spreadPairForPage(page);
+      if (
+        !force
+        && pair[0] === this.spreadPages.left
+        && pair[1] === this.spreadPages.right
+        && this.spreadSignature() === this.lastSpreadSignature
+      ) {
+        // The pair is already painted, but the reader may have just switched
+        // back from single-page mode. Make sure the spread, not the stack,
+        // owns the stage before returning the cached result.
+        this.ensureSpread();
+        if (this.spread) this.spread.hidden = false;
+        if (this.stack) this.stack.hidden = true;
+        this.viewport.classList.add("is-spread");
+        return true;
+      }
+      return this.renderSpreadPair(pair, { focusPage: page });
+    }
+
+    async turnSpread(direction) {
+      if (!this.document || this.spreadAnimating) return false;
+      const current = { ...this.spreadPages };
+      const target = direction > 0 ? this.nextSpreadPair(current) : this.previousSpreadPair(current);
+      if (!target) return false;
+      const oldPage = direction > 0 ? current.right : current.left;
+      if (!oldPage) return false;
+      const oldCanvas = (direction > 0 ? this.spreadRight : this.spreadLeft)?.querySelector("canvas");
+      if (!oldCanvas) return false;
+      this.spreadAnimating = true;
+      try {
+        // Snapshot the sheet that is about to lift *before* the destination is
+        // painted over the visible canvases. Copying pixels is instant, so the
+        // turn starts as soon as the destination pair is ready.
+        this.copySpreadCanvas(this.spreadFlipFront, oldCanvas, oldPage);
+        await this.renderSpreadPair(target, {
+          focusPage: direction > 0 ? (target[0] || target[1]) : (target[1] || target[0]),
+          report: false
+        });
+        // The reverse of the lifting sheet shows the page revealed on the
+        // destination spread: the new left page going forward, the new right
+        // page going back.
+        const backCanvas = (direction > 0 ? this.spreadLeft : this.spreadRight)?.querySelector("canvas");
+        if (backCanvas) {
+          this.copySpreadCanvas(this.spreadFlipBack, backCanvas, direction > 0 ? target[0] : target[1]);
+        }
+        if (this.destroyed) return false;
+        const flip = this.spreadFlip;
+        const pageCanvas = (direction > 0 ? this.spreadRight : this.spreadLeft)?.querySelector("canvas");
+        if (!flip || !pageCanvas) return false;
+        const pageRect = pageCanvas.getBoundingClientRect();
+        const spreadRect = this.spread.getBoundingClientRect();
+        flip.style.left = `${pageRect.left - spreadRect.left}px`;
+        flip.style.top = `${pageRect.top - spreadRect.top}px`;
+        flip.style.width = `${pageRect.width}px`;
+        flip.style.height = `${pageRect.height}px`;
+        flip.style.transformOrigin = direction > 0 ? "left center" : "right center";
+        flip.className = `pdf-spread-flip ${direction > 0 ? "is-forward" : "is-backward"}`;
+        flip.hidden = false;
+        void flip.offsetWidth;
+        flip.classList.add("is-turning");
+        await new Promise((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            flip.removeEventListener("transitionend", done);
+            resolve();
+          };
+          // The shadow overlay also transitions opacity; ignore it so the
+          // sheet is not hidden halfway through the turn.
+          flip.addEventListener("transitionend", (event) => {
+            if (event.pseudoElement || event.propertyName !== "transform") return;
+            done();
+          });
+          window.setTimeout(done, 900);
+        });
+        flip.hidden = true;
+        flip.className = "pdf-spread-flip";
+        this.spreadPages = { left: target[0], right: target[1] };
+        this.currentPage = direction > 0
+          ? (target[0] || target[1] || oldPage)
+          : (target[1] || target[0] || oldPage);
+        this.targetPage = this.currentPage;
+        this.lastSpreadSignature = this.spreadSignature();
+        this.lastViewSignature = this.viewSignature(this.currentPage);
+        this.reportLocation();
+        this.prefetchSpreadNeighbors({ left: target[0], right: target[1] });
+        return true;
+      } finally {
+        this.spreadAnimating = false;
+      }
+    }
+
     pageLayout(page) {
       const options = this.getViewOptions?.() || {};
       const zoom = clamp(Number(options.zoom) || 1, 0.5, 2.5);
@@ -631,6 +1014,7 @@
         Math.floor(this.viewport.clientHeight),
         options.zoom ?? 1,
         options.layout ?? "portrait",
+        this.spreadMode() ? "spread" : "single",
         pageNumber
       ].join(":");
     }
@@ -749,6 +1133,17 @@
     async render(pageNumber, { instant = false, preserveOffset = null } = {}) {
       if (!this.document) return;
       const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
+      if (this.spreadMode()) {
+        this.spreadActive = true;
+        this.ensureSpread();
+        if (this.stack) this.stack.hidden = true;
+        await this.renderSpread(page);
+        return;
+      }
+      this.spreadActive = false;
+      if (this.spread) this.spread.hidden = true;
+      if (this.stack) this.stack.hidden = false;
+      this.viewport.classList.remove("is-spread");
       const signature = this.viewSignature(page);
       if (signature === this.lastViewSignature && !this.renderActive && this.currentPage === page) return;
       const sequence = ++this.renderSequence;
@@ -794,17 +1189,13 @@
         if (!this.destroyed && sequence === this.renderSequence && painted) {
           this.currentPage = page;
           this.lastViewSignature = signature;
-          // Both neighbours have to exist before the window is positioned:
-          // with either one hidden the stack is a page short, and the target
-          // scroll position would clamp to that shorter height.
-          if (assigned[0]) await this.paint(assigned[0], wanted[0]);
-          if (!this.destroyed && sequence === this.renderSequence && assigned[2]) {
-            await this.paint(assigned[2], wanted[2]);
-          }
-          if (!this.destroyed && sequence === this.renderSequence) {
-            this.positionAfterRender(activeSheet, offset, instant);
-            this.reportLocation();
-          }
+          // Show the page the reader asked for as soon as its pixels exist.
+          // The previous and next sheets then fill in behind it; waiting for
+          // all three made a multi-megabyte PDF feel far slower to open.
+          this.positionAfterRender(activeSheet, offset, instant);
+          this.reportLocation();
+          if (assigned[0]) this.paint(assigned[0], wanted[0]).catch(() => {});
+          if (assigned[2]) this.paint(assigned[2], wanted[2]).catch(() => {});
         }
       } finally {
         if (sequence === this.renderSequence) this.renderActive = false;
@@ -861,7 +1252,7 @@
     }
 
     handleScroll() {
-      if (this.destroyed || this.scrollFrame) return;
+      if (this.destroyed || this.spreadMode() || this.scrollFrame) return;
       this.scrollFrame = window.requestAnimationFrame(() => {
         this.scrollFrame = null;
         if (this.destroyed || this.renderActive || performance.now() < this.ignoreScrollUntil) return;
@@ -889,6 +1280,10 @@
     goTo(pageNumber) {
       if (!this.document) return;
       const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
+      if (this.spreadMode()) {
+        this.renderSpread(page, { force: true });
+        return;
+      }
       const visible = this.sheets.find((sheet) => sheet.page === page && !sheet.element.hidden);
       if (visible) {
         while (this.currentPage < page && this.promote()) { /* rotate down */ }
@@ -901,8 +1296,25 @@
       this.render(page, { instant: true });
     }
 
-    previous() { this.goTo(this.currentPage - 1); }
-    next() { this.goTo(this.currentPage + 1); }
+    previous() {
+      if (this.spreadMode()) return this.turnSpread(-1);
+      this.goTo(this.currentPage - 1);
+    }
+
+    next() {
+      if (this.spreadMode()) return this.turnSpread(1);
+      this.goTo(this.currentPage + 1);
+    }
+
+    /** Live pinch preview: scale the painted pages without re-rasterising. */
+    setPreviewScale(scale) {
+      const target = this.spreadMode() ? this.spread : this.stack;
+      if (!target) return;
+      const value = clamp(Number(scale) || 1, 0.5, 2.5);
+      target.style.transform = value === 1 ? "" : `scale(${value})`;
+      target.style.transformOrigin = "center center";
+      target.style.willChange = value === 1 ? "" : "transform";
+    }
 
     /**
      * Fullscreen fires a window resize and a fullscreenchange event back to
@@ -929,6 +1341,15 @@
       this.sheets.forEach((sheet) => {
         try { sheet.canvas._renderTask?.cancel(); } catch { /* already complete */ }
       });
+      [this.spreadFlipFront, this.spreadFlipBack].forEach((canvas) => {
+        try { canvas?._renderTask?.cancel(); } catch { /* already complete */ }
+      });
+      if (this.prefetchTimer) {
+        try { window.cancelIdleCallback?.(this.prefetchTimer); } catch { /* not idle */ }
+        window.clearTimeout(this.prefetchTimer);
+      }
+      this.pageCache.clear();
+      if (this.spread) this.spread.hidden = true;
       this.loadingTask?.destroy?.();
       this.document?.destroy?.();
     }
@@ -1321,6 +1742,9 @@
       this.loadingClock = null;
       this.loadingMessage = "";
       this.loadingStartedAt = 0;
+      this.toolbarHideTimer = null;
+      this.pinch = null;
+      this.pinchPreview = 1;
       this.handleResize = this.handleResize.bind(this);
       this.handleKeydown = this.handleKeydown.bind(this);
       this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
@@ -1347,6 +1771,7 @@
       // The notes column is an explicit choice on phones: it starts closed and
       // only the pencil button can open it. On a wide screen it starts open.
       this.setNotesClosed(this.isNarrowReader());
+      if (this.zoomRangeSetting) this.zoomRangeSetting.hidden = book.reader?.engine !== "pdf";
 
       try {
         const source = await this.loadSource(book);
@@ -1384,6 +1809,7 @@
             }
           });
           await this.engine.load(source, record);
+          this.warmPdfCache(source, book);
         } else {
           this.engineLabel.textContent = "Protected Text";
           this.locationLabel.textContent = "Page";
@@ -1444,6 +1870,7 @@
               <div class="reader-setting"><span>Zoom</span><div class="reader-setting-buttons"><button type="button" data-reader-zoom="out" aria-label="Zoom out">−</button><button type="button" data-reader-zoom="reset" aria-label="Reset zoom"><span data-reader-zoom-label>100%</span></button><button type="button" data-reader-zoom="in" aria-label="Zoom in">+</button></div></div>
               <div class="reader-setting"><span>Theme</span><div class="reader-setting-buttons"><button type="button" data-reader-theme="paper">Light</button><button type="button" data-reader-theme="sepia">Sepia</button><button type="button" data-reader-theme="night">Dark</button></div></div>
               <div class="reader-setting"><span>Page layout</span><div class="reader-setting-buttons"><button type="button" data-reader-layout="auto">Auto</button><button type="button" data-reader-layout="portrait">Portrait</button><button type="button" data-reader-layout="landscape">Landscape</button></div></div>
+              <label class="reader-setting" data-reader-pdf-setting><span>Page size</span><div class="reader-setting-slider"><input id="reader-zoom-range" type="range" min="50" max="250" step="10" value="100" aria-label="Page size"><output data-reader-zoom-label>100%</output></div></label>
               <label class="reader-setting"><span>Line spacing</span><select id="reader-line-height"><option value="1.6">Compact</option><option value="1.95">Comfortable</option><option value="2.2">Relaxed</option></select></label>
               <div class="reader-setting reader-setting-note">
                 <span>Protection</span>
@@ -1452,6 +1879,7 @@
             </div>
             <div class="reader-progress-track" aria-hidden="true"><div class="reader-progress-fill" id="reader-progress-fill"></div></div>
           </header>
+          <button class="reader-floating-pencil" id="reader-floating-notes" type="button" aria-label="Toggle reading notes" aria-controls="reader-notes" aria-expanded="false">✎</button>
           <div class="reader-watermark" id="reader-watermark" aria-hidden="true" hidden></div>
           <div class="reader-workspace">
             <main class="reader-stage" id="reader-stage">
@@ -1527,6 +1955,9 @@
       this.settingsPanel = document.querySelector("#reader-settings");
       this.themeToggle = document.querySelector("#reader-theme-toggle");
       this.fullscreenToggle = document.querySelector("#reader-fullscreen");
+      this.floatingPencil = document.querySelector("#reader-floating-notes");
+      this.zoomRange = document.querySelector("#reader-zoom-range");
+      this.zoomRangeSetting = this.zoomRange?.closest("[data-reader-pdf-setting]") || null;
       this.zoomLabels = [...document.querySelectorAll("[data-reader-zoom-label]")];
       this.progressFill = document.querySelector("#reader-progress-fill");
       this.chaptersSection = document.querySelector("#reader-chapters-section");
@@ -1547,6 +1978,7 @@
       if (!this.root) return;
       this.root.classList.toggle("notes-closed", closed);
       this.notesToggle?.setAttribute("aria-expanded", String(!closed));
+      this.floatingPencil?.setAttribute("aria-expanded", String(!closed));
       if (this.notesPanel) {
         if (closed) this.notesPanel.setAttribute("inert", "");
         else this.notesPanel.removeAttribute("inert");
@@ -1610,6 +2042,32 @@
       this.fullscreenToggle.addEventListener("click", () => this.toggleFullscreen());
       document.addEventListener("fullscreenchange", this.handleFullscreenChange);
       this.lineHeightInput.addEventListener("change", () => this.changePreference("lineHeight", Number(this.lineHeightInput.value)));
+      this.floatingPencil?.addEventListener("click", () => {
+        this.setNotesClosed(!this.root.classList.contains("notes-closed"));
+      });
+      this.zoomRange?.addEventListener("input", () => {
+        this.changePreference("pdfZoom", Number(this.zoomRange.value) / 100);
+      });
+      // In full screen the toolbar auto-hides so the page owns the screen.
+      // Moving the pointer (or a finger) to the top edge brings it back.
+      this.handleReaderPointerMove = (event) => {
+        if (!this.root?.classList.contains("is-fullscreen")) return;
+        const point = event.touches?.[0] || event;
+        const y = Number(point.clientY);
+        if (!Number.isFinite(y)) return;
+        if (y <= 110) {
+          this.setToolbarHidden(false);
+          this.scheduleToolbarHide();
+        } else {
+          this.scheduleToolbarHide();
+        }
+      };
+      window.addEventListener("pointermove", this.handleReaderPointerMove, { passive: true });
+      window.addEventListener("touchstart", this.handleReaderPointerMove, { passive: true });
+      this.root.querySelector(".reader-toolbar")?.addEventListener("pointerdown", () => {
+        this.setToolbarHidden(false);
+        this.scheduleToolbarHide();
+      });
 
       // Both display engines block context menus and copy events. HTML is
       // rebuilt from an allowlist; it never passes through innerHTML.
@@ -1631,15 +2089,49 @@
       let touch = null;
 
       stage.addEventListener("touchstart", (event) => {
+        if (event.touches.length === 2) {
+          touch = null;
+          if (this.book?.reader?.engine === "pdf") {
+            const [a, b] = event.touches;
+            this.pinch = {
+              distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+              zoom: Number(this.preferencesApi().pdfZoom) || 1
+            };
+            this.pinchPreview = this.pinch.zoom;
+          }
+          return;
+        }
         if (event.touches.length !== 1) {
           touch = null;
+          this.pinch = null;
           return;
         }
         const point = event.touches[0];
         touch = { x: point.clientX, y: point.clientY };
       }, { passive: true });
 
+      stage.addEventListener("touchmove", (event) => {
+        if (!this.pinch || event.touches.length !== 2) return;
+        event.preventDefault();
+        const [a, b] = event.touches;
+        const distance = Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+        const next = clamp(this.pinch.zoom * (distance / this.pinch.distance), 0.5, 2.5);
+        this.pinchPreview = next;
+        this.engine?.setPreviewScale?.(next / this.pinch.zoom);
+      }, { passive: false });
+
       stage.addEventListener("touchend", (event) => {
+        if (this.pinch) {
+          if (event.touches.length < 2) {
+            const next = Math.round(this.pinchPreview * 10) / 10;
+            this.pinch = null;
+            this.engine?.setPreviewScale?.(1);
+            if (Math.abs(next - (Number(this.preferencesApi().pdfZoom) || 1)) >= 0.1) {
+              this.changePreference("pdfZoom", next);
+            }
+          }
+          return;
+        }
         if (!touch) return;
         const point = event.changedTouches[0];
         const started = touch;
@@ -1660,8 +2152,25 @@
     handleWheelNavigation(event) {
       if (event.ctrlKey) return;
       const horizontallyScrollable = this.viewport.scrollWidth > this.viewport.clientWidth + 4;
+      const verticallyScrollable = this.viewport.scrollHeight > this.viewport.clientHeight + 8;
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.15;
       const shifted = event.shiftKey && Math.abs(event.deltaY) > Math.abs(event.deltaX);
+
+      // A landscape spread has no vertical page stack to scroll, so an
+      // ordinary wheel turns the book instead of doing nothing. When the
+      // reader has zoomed in, the wheel keeps its normal panning job.
+      if (this.spreadMode() && !horizontal && !shifted && !verticallyScrollable) {
+        event.preventDefault();
+        if (performance.now() < this.gestureCooldownUntil) return;
+        window.clearTimeout(this.wheelResetTimer);
+        this.wheelAccumulator += event.deltaY;
+        this.wheelResetTimer = window.setTimeout(() => { this.wheelAccumulator = 0; }, 260);
+        if (Math.abs(this.wheelAccumulator) < 52) return;
+        const direction = this.wheelAccumulator > 0 ? 1 : -1;
+        this.wheelAccumulator = 0;
+        this.turnPage(direction);
+        return;
+      }
 
       if ((horizontal || shifted) && !horizontallyScrollable) {
         event.preventDefault();
@@ -1697,6 +2206,10 @@
       this.root.style.setProperty("--reader-font-scale", String(fontSize));
       this.root.style.setProperty("--reader-line-height", String(lineHeight));
       this.lineHeightInput.value = String(lineHeight);
+      if (this.zoomRange) {
+        const pdfZoom = clamp(Number(preferences.pdfZoom) || 1, 0.5, 2.5);
+        this.zoomRange.value = String(Math.round(pdfZoom * 100));
+      }
       this.settingsPanel.querySelectorAll("[data-reader-theme]").forEach((button) => {
         button.classList.toggle("active", button.dataset.readerTheme === theme);
         button.setAttribute("aria-pressed", String(button.dataset.readerTheme === theme));
@@ -1780,7 +2293,28 @@
       this.fullscreenToggle.setAttribute("aria-pressed", String(active));
       this.fullscreenToggle.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
       this.fullscreenToggle.setAttribute("title", active ? "Exit full screen (F)" : "Toggle full screen (F)");
+      window.clearTimeout(this.toolbarHideTimer);
+      if (active) {
+        this.setToolbarHidden(false);
+        this.scheduleToolbarHide();
+      } else {
+        this.setToolbarHidden(false);
+      }
       this.engine?.resize?.();
+    }
+
+    setToolbarHidden(hidden) {
+      if (!this.root) return;
+      this.root.classList.toggle("toolbar-hidden", Boolean(hidden && this.root.classList.contains("is-fullscreen")));
+    }
+
+    scheduleToolbarHide() {
+      window.clearTimeout(this.toolbarHideTimer);
+      if (!this.root?.classList.contains("is-fullscreen")) return;
+      this.toolbarHideTimer = window.setTimeout(() => {
+        if (!this.root?.classList.contains("is-fullscreen")) return;
+        this.setToolbarHidden(true);
+      }, 4000);
     }
 
     changePreference(key, value) {
@@ -2046,6 +2580,51 @@
       }
     }
 
+    /**
+     * Once the first page is on screen, quietly cache the complete PDF so the
+     * next open is instant. Large files are left to PDF.js range requests so a
+     * slow connection is never forced to download a whole book in the
+     * background.
+     */
+    warmPdfCache(source, book) {
+      if (book.source === "custom" || source.cached || source.bytes || book.reader?.engine !== "pdf") return;
+      if (navigator.connection?.saveData) return;
+      const run = async () => {
+        if (this.destroyed) return;
+        try {
+          const head = await fetch(source.url, {
+            method: "HEAD",
+            credentials: "omit",
+            cache: "no-store",
+            referrerPolicy: "no-referrer"
+          });
+          const size = Number(head.headers.get("content-length")) || 0;
+          if (size > 15 * 1024 * 1024) return;
+          const fetched = await this.fetchDocumentResource(source.url, source.mimeType);
+          if (this.destroyed || fetched.bytes.byteLength > 15 * 1024 * 1024) return;
+          await this.cache.put({
+            key: book.key,
+            sourceIdentity: this.getSourceIdentity(book),
+            engine: "pdf",
+            mimeType: fetched.mimeType,
+            title: book.title,
+            bytes: fetched.bytes.slice(0)
+          });
+          if (!this.destroyed && this.offlineInput) {
+            this.offlineInput.checked = true;
+            this.offlineStatus.textContent = "Available without a network";
+          }
+        } catch (error) {
+          console.warn("PDF background cache skipped.", error);
+        }
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(run, { timeout: 9000 });
+      } else {
+        window.setTimeout(run, 3500);
+      }
+    }
+
     handleResize() {
       window.clearTimeout(this.resizeTimer);
       this.resizeTimer = window.setTimeout(() => {
@@ -2150,9 +2729,14 @@
       window.clearTimeout(this.resizeSettleTimer);
       window.clearTimeout(this.wheelResetTimer);
       window.clearInterval(this.watermarkTimer);
+      window.clearTimeout(this.toolbarHideTimer);
       this.stopLoadingClock();
       window.removeEventListener("resize", this.handleResize);
       window.removeEventListener("keydown", this.handleKeydown);
+      if (this.handleReaderPointerMove) {
+        window.removeEventListener("pointermove", this.handleReaderPointerMove);
+        window.removeEventListener("touchstart", this.handleReaderPointerMove);
+      }
       document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
       if (document.fullscreenElement === this.root) Promise.resolve(document.exitFullscreen?.()).catch(() => {});
       this.abortController?.abort();
