@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v49";
+const VERSION = "v58";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,13 +15,38 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=51",
-  "./js/data.js?v=51",
-  "./js/api.js?v=51",
-  "./js/backend.js?v=51",
-  "./js/reader.js?v=51",
-  "./js/app.js?v=51",
-  "./js/vendor/qrcode.js?v=51",
+  "./css/styles.css?v=58",
+  "./js/academic.js?v=58",
+  "./js/data.js?v=58",
+  "./js/api.js?v=58",
+  "./js/backend.js?v=58",
+  "./js/reader.js?v=58",
+  "./js/app.js?v=58",
+  "./js/vendor/qrcode.js?v=58",
+  "./assets/academic/covers/academic-ai-foundations-agents.svg",
+  "./assets/academic/covers/academic-artificial-intelligence.svg",
+  "./assets/academic/covers/academic-computer-networks.svg",
+  "./assets/academic/covers/academic-computer-security.svg",
+  "./assets/academic/covers/academic-database-system-concepts.svg",
+  "./assets/academic/covers/academic-data-science-from-scratch.svg",
+  "./assets/academic/covers/academic-deep-learning.svg",
+  "./assets/academic/covers/academic-designing-iot.svg",
+  "./assets/academic/covers/academic-elements-statistical-learning.svg",
+  "./assets/academic/covers/academic-foundations-data-science.svg",
+  "./assets/academic/covers/academic-getting-started-arduino.svg",
+  "./assets/academic/covers/academic-hands-on-ml.svg",
+  "./assets/academic/covers/academic-internet-of-things.svg",
+  "./assets/academic/covers/academic-introduction-to-algorithms.svg",
+  "./assets/academic/covers/academic-iot-edge-architects.svg",
+  "./assets/academic/covers/academic-knowledge-representation.svg",
+  "./assets/academic/covers/academic-mathematics-machine-learning.svg",
+  "./assets/academic/covers/academic-modern-cryptography.svg",
+  "./assets/academic/covers/academic-multiagent-systems.svg",
+  "./assets/academic/covers/academic-operating-systems.svg",
+  "./assets/academic/covers/academic-pattern-recognition-ml.svg",
+  "./assets/academic/covers/academic-practical-malware-analysis.svg",
+  "./assets/academic/covers/academic-python-data-analysis.svg",
+  "./assets/academic/covers/academic-web-app-hackers-handbook.svg",
   "./manifest.webmanifest",
   "./assets/logo-96.png",
   "./assets/logo-emblem-96.png",

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Designing the Internet of Things by Adrian McEwen &amp; Hakim Cassimally">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#082028"/>
+      <stop offset="0.58" stop-color="#0d4a59"/>
+      <stop offset="1" stop-color="#082028"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.36"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="760" fill="url(#bg)"/>
+  <rect width="512" height="760" fill="url(#sheen)"/>
+  <rect x="0" y="0" width="24" height="760" fill="#000000" opacity=".28"/>
+  <rect x="24" y="0" width="5" height="760" fill="#000000" opacity=".18"/>
+  <rect x="46" y="34" width="420" height="692" fill="none" stroke="#71e6ff" stroke-opacity=".3" stroke-width="1.5"/>
+  <rect x="54" y="52" width="152" height="24" rx="4" fill="#71e6ff" opacity=".18"/>
+  <text x="62" y="69" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" letter-spacing="2.4" fill="#71e6ff">SCHOLARSCROLL</text>
+  <text x="54" y="118" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2.8" fill="#71e6ff">ACADEMIC LIBRARY</text>
+  <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">IOT</text>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="276" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Designing the</text><text x="54" y="324" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Internet of Things</text></g>
+  <rect x="54" y="566" width="72" height="4" rx="2" fill="#71e6ff"/>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">Adrian McEwen &amp; Hakim Cassimally</text></g>
+  <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#71e6ff">1ST EDITION</text>
+  <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">IOT-F2</text>
+  <g transform="translate(0 0)" color="#71e6ff"><circle cx="380" cy="200" r="36" fill="none" stroke="currentColor" stroke-width="3" opacity=".55"/><circle cx="380" cy="200" r="9" fill="currentColor" opacity=".7"/><path d="M380 164V120M380 236v44M344 200h-44M416 200h44M355 175l-30-30M405 175l30-30M355 225l-30 30M405 225l30 30" stroke="currentColor" stroke-width="3" opacity=".45"/></g>
+</svg>

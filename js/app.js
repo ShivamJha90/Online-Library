@@ -265,6 +265,43 @@
           : [],
         deviceSessions: this.normalizeDeviceSessions(candidate.deviceSessions, initial.deviceSessions),
         rewardClaims: candidate.rewardClaims && typeof candidate.rewardClaims === "object" ? clone(candidate.rewardClaims) : {},
+        academicBooks: Array.isArray(candidate.academicBooks)
+          ? candidate.academicBooks.filter((book) => book && book.key && book.title).map((book) => ({ ...book }))
+          : [],
+        academicCounts: candidate.academicCounts && typeof candidate.academicCounts === "object"
+          ? Object.fromEntries(Object.entries(candidate.academicCounts).map(([key, value]) => [key, Math.max(0, Number(value) || 0)]))
+          : {},
+        academicMembers: Array.isArray(candidate.academicMembers)
+          ? candidate.academicMembers
+            .filter((member) => member && member.userId && member.libraryCode)
+            .map((member) => ({
+              ...member,
+              role: ["school", "college", "public"].includes(member.role) ? member.role : "college",
+              remindersEnabled: member.remindersEnabled !== false,
+              verified: Boolean(member.verified),
+              status: ["active", "removed", "suspended"].includes(member.status) ? member.status : "active"
+            }))
+          : (initial.academicMembers || []).map((member) => ({ ...member })),
+        academicResources: Array.isArray(candidate.academicResources)
+          ? candidate.academicResources
+            .filter((resource) => resource && resource.id && resource.title && resource.url)
+            .map((resource) => ({ ...resource }))
+          : (initial.academicResources || []).map((resource) => ({ ...resource })),
+        academicReminders: Array.isArray(candidate.academicReminders)
+          ? candidate.academicReminders
+            .filter((reminder) => reminder && reminder.id && reminder.key)
+            .slice(-400)
+            .map((reminder) => ({ ...reminder }))
+          : [],
+        academicLoans: Array.isArray(candidate.academicLoans)
+          ? candidate.academicLoans
+            .filter((loan) => loan && loan.id && loan.bookKey && loan.userId)
+            .map((loan) => ({
+              ...loan,
+              status: ["requested", "active", "returned", "rejected", "cancelled"].includes(loan.status) ? loan.status : "requested"
+            }))
+          : [],
+        libraryProfile: this.normalizeLibraryProfile(candidate.libraryProfile, initial.libraryProfile),
         preferences: {
           searchQuery: String(candidate.preferences?.searchQuery || ""),
           shareBaseUrl: normalizeShareBase(candidate.preferences?.shareBaseUrl),
@@ -439,6 +476,28 @@
         };
       });
       return normalized;
+    }
+
+    normalizeLibraryProfile(value, fallback) {
+      const source = value && typeof value === "object" ? value : fallback || {};
+      const defaults = window.LibraryAcademic?.defaultProfile || fallback || {};
+      const pattern = String(source.erpPattern || defaults.erpPattern || "^[A-Za-z0-9-]{4,24}$");
+      let validPattern = true;
+      try { new RegExp(pattern); } catch { validPattern = false; }
+      const normaliseCode = window.LibraryAcademic?.normalizeCode || ((value) => String(value || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 30));
+      return {
+        name: String(source.name || defaults.name || "Academic Library").slice(0, 120),
+        kind: String(source.kind || defaults.kind || "College library").slice(0, 60),
+        code: normaliseCode(source.code || defaults.code || "LIB-01") || "LIB-01",
+        erpPattern: validPattern ? pattern : defaults.erpPattern,
+        erpHint: String(source.erpHint || defaults.erpHint || "Your institution ERP ID").slice(0, 120),
+        defaultLoanDays: Math.max(1, Math.min(90, Number(source.defaultLoanDays) || Number(defaults.defaultLoanDays) || 14)),
+        finePerDay: Math.max(0, Math.min(100, Number(source.finePerDay) || Number(defaults.finePerDay) || 0)),
+        contactEmail: String(source.contactEmail || defaults.contactEmail || "").slice(0, 160),
+        maxLoans: Math.max(1, Math.min(20, Number(source.maxLoans) || Number(defaults.maxLoans) || 4)),
+        reminderDaysBefore: Math.max(1, Math.min(7, Number(source.reminderDaysBefore) || Number(defaults.reminderDaysBefore) || 2)),
+        updatedAt: source.updatedAt || null
+      };
     }
 
     normalizeDeviceSessions(value, fallback) {
@@ -696,6 +755,402 @@
           delete state.readerState?.[user.id]?.[bookKey];
         });
       });
+    }
+
+    /* ---------------------------------------------------------------- *
+     * Academic circulation
+     * ---------------------------------------------------------------- */
+
+    academicProfile() {
+      const defaults = window.LibraryAcademic?.defaultProfile || {};
+      return { ...defaults, ...(this.state.libraryProfile || {}) };
+    }
+
+    academicCatalog() {
+      return [...new Map([
+        ...(window.LibraryAcademic?.books || []),
+        ...(this.state.academicBooks || [])
+      ].map((book) => [book.key, book])).values()];
+    }
+
+    academicBook(bookKey) {
+      return this.academicCatalog().find((book) => book.key === bookKey) || null;
+    }
+
+    academicBooks() {
+      return this.academicCatalog();
+    }
+
+    academicLoansFor(bookKey) {
+      return (this.state.academicLoans || []).filter((loan) => loan.bookKey === bookKey);
+    }
+
+    academicLoansByUser(userId = this.currentUser?.id) {
+      return (this.state.academicLoans || []).filter((loan) => loan.userId === userId);
+    }
+
+    /**
+     * Availability combines the local ledger with the aggregate copy counts a
+     * server returns to student accounts. A student never needs every other
+     * reader's loan record; a single issued count is enough for the badge.
+     */
+    academicAvailability(book) {
+      if (!book) return { total: 0, issued: 0, available: 0, state: "out" };
+      const counts = this.state.academicCounts || {};
+      const issued = Number(counts[book.key]);
+      const loans = Number.isFinite(issued) ? [] : (this.state.academicLoans || []);
+      return window.LibraryAcademic?.availability(book, loans, this.academicProfile(), Number.isFinite(issued) ? issued : null)
+        || { total: 0, issued: 0, available: 0, state: "out" };
+    }
+
+    requestAcademicLoan(book, values, userId = this.currentUser?.id) {
+      if (!book || !userId) return null;
+      const now = new Date();
+      const profile = this.academicProfile();
+      const member = this.academicMemberFor(userId);
+      const loan = {
+        id: createId("academic-loan"),
+        bookKey: book.key,
+        bookTitle: book.title,
+        userId,
+        memberId: member?.id || null,
+        libraryCode: values.libraryCode || member?.libraryCode || profile.code,
+        studentName: values.studentName,
+        erpId: values.erpId,
+        email: values.email,
+        purpose: values.purpose,
+        format: values.format === "digital" && ["digital", "both"].includes(book.format) ? "digital" : "physical",
+        pickupDate: values.pickupDate,
+        requestedDays: Math.max(1, Number(values.durationDays) || Number(book.loanDays) || profile.defaultLoanDays),
+        dueAt: null,
+        returnedAt: null,
+        status: "requested",
+        finePerDay: Number(book.finePerDay ?? profile.finePerDay) || 0,
+        createdAt: now.toISOString(),
+        approvedAt: null,
+        renewals: 0,
+        source: this.backend?.available ? "server" : "local"
+      };
+      this.commit((state) => {
+        state.academicLoans.unshift(loan);
+      });
+      return loan;
+    }
+
+    approveAcademicLoan(loanId) {
+      let approved = null;
+      this.commit((state) => {
+        const loan = state.academicLoans.find((item) => item.id === loanId);
+        if (!loan) return;
+        const profile = this.academicProfile();
+        const book = this.academicBook(loan.bookKey);
+        const days = Math.max(1, Number(loan.requestedDays) || Number(book?.loanDays) || profile.defaultLoanDays);
+        const now = new Date();
+        loan.status = "active";
+        loan.approvedAt = now.toISOString();
+        loan.dueAt = new Date(now.getTime() + days * 86400000).toISOString();
+        approved = loan;
+      });
+      if (approved) {
+        this.recordAcademicReminders(
+          this.academicReminderQueue().filter((reminder) => reminder.loanId === loanId)
+        );
+      }
+      return approved;
+    }
+
+    renewAcademicLoan(loanId) {
+      let renewed = null;
+      this.commit((state) => {
+        const loan = state.academicLoans.find((item) => item.id === loanId);
+        if (!loan || loan.status !== "active") return;
+        const book = this.academicBook(loan.bookKey);
+        const days = Math.max(1, Number(loan.requestedDays) || Number(book?.loanDays) || this.academicProfile().defaultLoanDays);
+        const base = new Date(loan.dueAt || Date.now());
+        loan.dueAt = new Date(Math.max(base.getTime(), Date.now()) + days * 86400000).toISOString();
+        loan.renewals = Number(loan.renewals || 0) + 1;
+        renewed = loan;
+      });
+      return renewed;
+    }
+
+    returnAcademicLoan(loanId) {
+      let returned = null;
+      this.commit((state) => {
+        const loan = state.academicLoans.find((item) => item.id === loanId);
+        if (!loan || loan.status !== "active") return;
+        loan.status = "returned";
+        loan.returnedAt = new Date().toISOString();
+        returned = loan;
+      });
+      return returned;
+    }
+
+    setAcademicLoanStatus(loanId, status) {
+      if (!["cancelled", "rejected"].includes(status)) return null;
+      let changed = null;
+      this.commit((state) => {
+        const loan = state.academicLoans.find((item) => item.id === loanId);
+        if (!loan || !["requested", "active"].includes(loan.status)) return;
+        loan.status = status;
+        loan.closedAt = new Date().toISOString();
+        changed = loan;
+      });
+      return changed;
+    }
+
+    publishAcademicBook(book) {
+      if (!book?.key) return null;
+      this.commit((state) => {
+        state.academicBooks = [clone(book), ...(state.academicBooks || []).filter((item) => item.key !== book.key)];
+      });
+      return book;
+    }
+
+    removeAcademicBook(bookKey) {
+      const active = this.academicLoansFor(bookKey).filter((loan) => ["requested", "active"].includes(loan.status));
+      if (active.length) return { ok: false, reason: "This title still has open requests or loans." };
+      this.commit((state) => {
+        state.academicBooks = (state.academicBooks || []).filter((book) => book.key !== bookKey);
+        state.academicCounts && delete state.academicCounts[bookKey];
+      });
+      return { ok: true };
+    }
+
+    saveAcademicProfile(values) {
+      const previous = this.academicProfile();
+      const next = this.normalizeLibraryProfile({ ...previous, ...values, updatedAt: new Date().toISOString() }, previous);
+      const codeChanged = next.code !== previous.code;
+      this.commit((state) => {
+        state.libraryProfile = next;
+        if (!codeChanged) return;
+        // Rotating the join code must not strand readers who already connected
+        // or hide the resources this library published under the old code.
+        state.academicMembers = (state.academicMembers || []).map((member) =>
+          member.status === "active" ? { ...member, libraryCode: next.code } : member
+        );
+        state.academicResources = (state.academicResources || []).map((resource) => ({
+          ...resource,
+          libraryCode: next.code
+        }));
+        state.academicLoans = (state.academicLoans || []).map((loan) =>
+          ["requested", "active"].includes(loan.status) ? { ...loan, libraryCode: next.code } : loan
+        );
+      });
+      return next;
+    }
+
+    /* ---- academic membership, roster and code-gated resources --------- */
+
+    academicMemberFor(userId = this.currentUser?.id) {
+      if (!userId) return null;
+      return (this.state.academicMembers || []).find(
+        (member) => member.userId === userId && member.status !== "removed"
+      ) || null;
+    }
+
+    academicMembers() {
+      return this.state.academicMembers || [];
+    }
+
+    academicActiveMembers() {
+      return this.academicMembers().filter((member) => member.status !== "removed" && member.status !== "suspended");
+    }
+
+    joinAcademicLibrary(values, userId = this.currentUser?.id) {
+      if (!values?.libraryCode) return null;
+      let joined = null;
+      const now = new Date().toISOString();
+      this.commit((state) => {
+        state.academicMembers ||= [];
+        const existing = state.academicMembers.find((member) => member.userId === userId);
+        const member = {
+          id: existing?.id || createId("academic-member"),
+          userId,
+          libraryCode: values.libraryCode,
+          name: values.studentName,
+          email: values.email,
+          role: values.role,
+          className: values.className || "",
+          section: values.section || "",
+          branch: values.branch || "",
+          erpId: values.erpId || "",
+          cardNumber: values.cardNumber || "",
+          remindersEnabled: values.remindersEnabled !== false,
+          verified: existing && existing.status !== "removed" ? Boolean(existing.verified) : false,
+          status: "active",
+          joinedAt: existing?.joinedAt || now,
+          lastAccessAt: now
+        };
+        state.academicMembers = [member, ...state.academicMembers.filter((item) => item.userId !== userId)];
+        joined = member;
+      });
+      return joined;
+    }
+
+    leaveAcademicLibrary(userId = this.currentUser?.id) {
+      let removed = null;
+      this.commit((state) => {
+        const member = (state.academicMembers || []).find((item) => item.userId === userId);
+        if (!member) return;
+        member.status = "removed";
+        member.verified = false;
+        member.leftAt = new Date().toISOString();
+        removed = member;
+      });
+      return removed;
+    }
+
+    /** Update the desk's "last access" column, at most once a minute. */
+    touchAcademicMember(userId = this.currentUser?.id) {
+      if (!userId) return null;
+      const member = this.academicMemberFor(userId);
+      if (!member) return null;
+      const last = member.lastAccessAt ? new Date(member.lastAccessAt).getTime() : 0;
+      if (Number.isFinite(last) && Date.now() - last < 60000) return member;
+      const stamp = new Date().toISOString();
+      this.commit((state) => {
+        const target = (state.academicMembers || []).find((item) => item.userId === userId);
+        if (target) target.lastAccessAt = stamp;
+      });
+      return { ...member, lastAccessAt: stamp };
+    }
+
+    setAcademicReminders(enabled, userId = this.currentUser?.id) {
+      let member = null;
+      this.commit((state) => {
+        const target = (state.academicMembers || []).find((item) => item.userId === userId);
+        if (!target) return;
+        target.remindersEnabled = Boolean(enabled);
+        target.reminderUpdatedAt = new Date().toISOString();
+        member = target;
+      });
+      return member;
+    }
+
+    verifyAcademicMember(userId, verified = true) {
+      let member = null;
+      this.commit((state) => {
+        const target = (state.academicMembers || []).find((item) => item.userId === userId);
+        if (!target) return;
+        target.verified = Boolean(verified);
+        target.verifiedAt = new Date().toISOString();
+        member = target;
+      });
+      return member;
+    }
+
+    removeAcademicMember(userId) {
+      return this.leaveAcademicLibrary(userId);
+    }
+
+    academicResourcesFor(libraryCode = this.academicProfile().code) {
+      const code = window.LibraryAcademic?.normalizeCode?.(libraryCode) || String(libraryCode || "").toUpperCase();
+      if (!code) return [];
+      return (this.state.academicResources || [])
+        .filter((resource) => resource && resource.libraryCode === code)
+        .sort((left, right) => String(right.addedAt || "").localeCompare(String(left.addedAt || "")));
+    }
+
+    publishAcademicResource(resource, libraryCode = this.academicProfile().code) {
+      if (!resource?.title || !resource.url) return null;
+      const record = {
+        ...resource,
+        id: resource.id || createId("academic-resource"),
+        libraryCode: window.LibraryAcademic?.normalizeCode?.(libraryCode) || String(libraryCode || "").toUpperCase(),
+        addedAt: resource.addedAt || new Date().toISOString()
+      };
+      this.commit((state) => {
+        state.academicResources = [record, ...(state.academicResources || []).filter((item) => item.id !== record.id)];
+      });
+      return record;
+    }
+
+    removeAcademicResource(id) {
+      this.commit((state) => {
+        state.academicResources = (state.academicResources || []).filter((item) => item.id !== id);
+      });
+      return { ok: true, id };
+    }
+
+    academicReminderQueue(now = new Date()) {
+      const data = window.LibraryAcademic;
+      if (!data?.reminderCandidates) return [];
+      return data.reminderCandidates({
+        loans: this.state.academicLoans || [],
+        members: this.state.academicMembers || [],
+        profile: this.academicProfile(),
+        now
+      });
+    }
+
+    recordAcademicReminders(reminders = [], status = "simulated") {
+      if (!reminders.length) return [];
+      const changed = [];
+      const stamp = new Date().toISOString();
+      this.commit((state) => {
+        state.academicReminders ||= [];
+        const byKey = new Map(state.academicReminders.map((item) => [item.key, item]));
+        reminders.forEach((item) => {
+          if (!item || !item.key) return;
+          const existing = byKey.get(item.key);
+          // A queued note stays queued when the reader visits repeatedly; when
+          // the desk sends, the same record is updated rather than duplicated.
+          if (existing && status === "queued") return;
+          const record = {
+            ...(existing || {}),
+            ...item,
+            id: existing?.id || item.id || createId("academic-reminder"),
+            status,
+            sentAt: stamp
+          };
+          byKey.set(item.key, record);
+          changed.push(record);
+        });
+        state.academicReminders = [...byKey.values()]
+          .sort((left, right) => String(right.sentAt || "").localeCompare(String(left.sentAt || "")))
+          .slice(0, 400);
+      });
+      return changed;
+    }
+
+    /** Mark every queued note as delivered (or simulated) in one pass. */
+    flushAcademicReminders(status = "simulated") {
+      const stamp = new Date().toISOString();
+      const members = new Map((this.state.academicMembers || []).map((member) => [member.userId, member]));
+      const loans = new Map((this.state.academicLoans || []).map((loan) => [loan.id, loan]));
+      const queued = (this.state.academicReminders || []).filter((item) => item.status === "queued");
+      const deliver = [];
+      const stale = [];
+      queued.forEach((item) => {
+        const member = members.get(item.userId);
+        const loan = loans.get(item.loanId);
+        // Respect a reader who has switched reminders off, disconnected, or
+        // already returned the copy after the note was queued.
+        const valid = Boolean(
+          member &&
+          member.status !== "removed" &&
+          member.remindersEnabled !== false &&
+          loan &&
+          loan.status === "active" &&
+          !loan.returnedAt
+        );
+        (valid ? deliver : stale).push(item);
+      });
+      if (!deliver.length && !stale.length) return [];
+      const deliverKeys = new Set(deliver.map((item) => item.key));
+      const staleKeys = new Set(stale.map((item) => item.key));
+      const changed = deliver.map((item) => ({ ...item, status, sentAt: stamp }));
+      this.commit((state) => {
+        state.academicReminders = (state.academicReminders || []).map((item) => {
+          if (deliverKeys.has(item.key)) return { ...item, status, sentAt: stamp };
+          // A note whose loan closed or whose reader opted out is no longer
+          // pending; mark it so the outbox does not show it as queued forever.
+          if (staleKeys.has(item.key)) return { ...item, status: "skipped", sentAt: stamp };
+          return item;
+        });
+      });
+      return changed;
     }
 
     markReadingDay(state, userId, value = new Date()) {
@@ -1592,6 +2047,14 @@
         offlineNotice: "",
         cachedAt: null
       };
+      this.academic = {
+        query: "",
+        subject: "all",
+        availableOnly: false,
+        publishedStatus: "",
+        server: null
+      };
+      this.academicData = window.LibraryAcademic || null;
 
       this.elements = {
         routeView: document.querySelector("#route-view"),
@@ -1609,6 +2072,8 @@
       this.routes = {
         store: { title: "ScholarScroll · Live Public Library", description: "Search 79,000+ public-domain books, read securely in the browser, and keep notes and progress.", public: true, sidebar: null, header: "store", render: () => this.renderStorefront() },
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
+        academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML and IoT with real shelf availability, loan periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
+        "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve loan requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
@@ -1626,14 +2091,23 @@
       this.applyUiTheme();
       this.setupAutocomplete();
       const freeEditions = Config.CATALOG_EXTRA_BOOKS || [];
+      const academicBooks = this.academicData?.books || [];
       const bundledCatalog = [
         ...freeEditions,
+        ...academicBooks,
+        ...(this.store.state.academicBooks || []),
         ...Config.PREMIUM_BOOKS,
         ...(Config.HINDI_BOOKS || []),
         ...Object.values(Config.LANGUAGE_SHELVES || {}).flatMap((shelf) => shelf.books || [])
       ];
       this.indexBooks(bundledCatalog);
-      this.store.rememberBooks([...freeEditions, ...Config.PREMIUM_BOOKS, ...(Config.HINDI_BOOKS || [])]);
+      this.store.rememberBooks([
+        ...freeEditions,
+        ...academicBooks,
+        ...(this.store.state.academicBooks || []),
+        ...Config.PREMIUM_BOOKS,
+        ...(Config.HINDI_BOOKS || [])
+      ]);
       this.elements.search.value = this.store.state.preferences.searchQuery;
       if (this.elements.footerYear) this.elements.footerYear.textContent = String(new Date().getFullYear());
       document.addEventListener("click", (event) => this.handleClick(event));
@@ -1711,7 +2185,10 @@
       const health = await this.backend.probe();
       this.updateBackendState(Boolean(health));
       if (!health) return;
-      if (!this.backend.hasToken()) return;
+      if (!this.backend.hasToken()) {
+        this.syncAcademicState();
+        return;
+      }
       try {
         const payload = await this.backend.me();
         const serverUser = payload?.user;
@@ -1731,9 +2208,70 @@
         this.refreshView();
         this.scheduleBackendSync(true);
         this.syncCertificates();
+        this.syncAcademicState();
       } catch (error) {
         if (error?.status === 401) this.backend.setToken("");
         console.warn("ScholarScroll backend session could not be restored.", error);
+      }
+    }
+
+    async syncAcademicState() {
+      if (!this.backend?.available) return null;
+      try {
+        const payload = await this.backend.academicState();
+        if (!payload) return null;
+        const signedIn = payload.role && payload.role !== "guest";
+        this.store.commit((state) => {
+          state.libraryProfile = this.store.normalizeLibraryProfile(payload.profile, state.libraryProfile);
+          if (Array.isArray(payload.books)) {
+            state.academicBooks = payload.books.filter((book) => book && book.key && book.title).map((book) => ({ ...book }));
+          }
+          if (Array.isArray(payload.loans)) {
+            const serverIds = new Set(payload.loans.map((loan) => loan.id));
+            const offline = (state.academicLoans || []).filter((loan) => loan.source === "local" && !serverIds.has(loan.id));
+            state.academicLoans = [...payload.loans, ...offline];
+          }
+          if (payload.counts && typeof payload.counts === "object") {
+            state.academicCounts = Object.fromEntries(
+              Object.entries(payload.counts).map(([key, value]) => [key, Math.max(0, Number(value) || 0)])
+            );
+          }
+          if (!signedIn) return;
+          if (payload.role === "admin" && Array.isArray(payload.members)) {
+            state.academicMembers = payload.members
+              .filter((member) => member && member.userId && member.libraryCode)
+              .map((member) => ({ ...member, verified: Boolean(member.verified) }));
+          } else if (payload.member && payload.member.userId) {
+            const member = { ...payload.member, verified: Boolean(payload.member.verified) };
+            state.academicMembers = [member, ...(state.academicMembers || []).filter((item) => item.userId !== member.userId)];
+          } else if ("member" in payload) {
+            // The server is authoritative: a signed-in reader without a member
+            // record is not connected, even if an older local copy exists.
+            const currentId = this.store.currentUser?.id;
+            state.academicMembers = (state.academicMembers || []).filter((item) => item.userId !== currentId);
+          }
+          if (Array.isArray(payload.resources)) {
+            state.academicResources = payload.resources
+              .filter((resource) => resource && resource.id && resource.title && resource.url)
+              .map((resource) => ({ ...resource }));
+          }
+          if (Array.isArray(payload.reminders)) {
+            const serverIds = new Set(payload.reminders.map((reminder) => reminder.id));
+            const localOnly = (state.academicReminders || []).filter(
+              (reminder) => String(reminder.id).startsWith("academic-reminder") && !serverIds.has(reminder.id)
+            );
+            state.academicReminders = [...payload.reminders, ...localOnly]
+              .sort((left, right) => String(right.sentAt || "").localeCompare(String(left.sentAt || "")))
+              .slice(0, 400);
+          }
+        });
+        if (Array.isArray(payload.books) && payload.books.length) this.indexBooks(payload.books);
+        if (["academic", "academic-desk", "settings"].includes(this.router.current())) this.refreshView();
+        return payload;
+      } catch (error) {
+        if (error?.status === 401) this.backend.setToken("");
+        console.warn("Academic records could not be refreshed from the library server.", error);
+        return null;
       }
     }
 
@@ -2646,6 +3184,7 @@
     }
 
     booksForTrack(key) {
+      if (key === "academic") return this.store.academicCatalog();
       return (Config.READER_EDITIONS || [])
         .filter((book) => (book.readingTracks || []).includes(key));
     }
@@ -2668,6 +3207,12 @@
 
     filterReadingTrack(key) {
       const trackKey = this.trackByKey(key)?.key || "";
+      // Academic titles live in their own circulation page, not in the
+      // public-domain catalog grid, so the track opens that shelf directly.
+      if (trackKey === "academic") {
+        this.router.navigate("academic");
+        return;
+      }
       if (this.router.current() !== "catalog") {
         this.pendingTrackScroll = Boolean(trackKey);
         if (trackKey) this.router.navigate("catalog", false, new URLSearchParams({ track: trackKey }));
@@ -2714,6 +3259,20 @@
       root.classList.add("instant-scroll");
       window.scrollTo(0, top);
       window.requestAnimationFrame(() => root.classList.remove("instant-scroll"));
+    }
+
+    scrollToSection(sectionId) {
+      const target = sectionId ? document.getElementById(sectionId) : null;
+      if (!target) return;
+      const headerHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 0;
+      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerHeight - 16);
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+      if (typeof target.focus === "function") {
+        target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+        target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+      }
     }
 
     clearReadingTrack() {
@@ -3005,6 +3564,11 @@
     }
 
     handleSearchInput(event) {
+      if (event.target.matches?.("[data-academic-search]")) {
+        this.academic.query = event.target.value;
+        this.refreshAcademicResults();
+        return;
+      }
       if (event.target !== this.elements.search) return;
       this.store.setSearchQuery(event.target.value);
       this.updateAutocomplete(event.target.value);
@@ -3015,6 +3579,17 @@
     }
 
     handleChange(event) {
+      const academicAvailable = event.target.closest("[data-academic-available]");
+      if (academicAvailable) {
+        this.academic.availableOnly = Boolean(academicAvailable.checked);
+        this.refreshAcademicResults();
+        return;
+      }
+      const academicReminders = event.target.closest("[data-academic-reminders]");
+      if (academicReminders) {
+        this.toggleAcademicReminders(academicReminders.checked);
+        return;
+      }
       const shareBaseInput = event.target.closest("[data-share-base]");
       if (shareBaseInput) {
         const normalized = this.store.saveShareBaseUrl(shareBaseInput.value);
@@ -3113,6 +3688,33 @@
         "open-register": () => this.openRegister(),
         "filter-hindi": () => this.filterHindi(trigger.dataset.category || "all"),
         "filter-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
+        "filter-academic-subject": () => this.filterAcademicSubject(trigger.dataset.subject || "all"),
+      "scroll-section": () => this.scrollToSection(trigger.dataset.section),
+        "clear-academic-filters": () => this.clearAcademicFilters(),
+        "view-academic": () => this.openAcademicDetails(trigger.dataset.bookKey),
+        "request-academic": () => this.openAcademicRequest(trigger.dataset.bookKey),
+        "read-academic": () => this.readAcademicDigital(trigger.dataset.bookKey),
+        "view-academic-ticket": () => this.openAcademicTicket(trigger.dataset.loanId),
+        "cancel-academic-loan": () => this.cancelAcademicLoan(trigger.dataset.loanId),
+        "return-academic-loan": () => this.markAcademicReturned(trigger.dataset.loanId),
+        "approve-academic-loan": () => this.approveAcademicLoan(trigger.dataset.loanId),
+        "reject-academic-loan": () => this.rejectAcademicLoan(trigger.dataset.loanId),
+        "mark-academic-returned": () => this.markAcademicReturned(trigger.dataset.loanId),
+        "renew-academic-loan": () => this.renewAcademicLoan(trigger.dataset.loanId),
+        "remove-academic-book": () => this.confirmRemoveAcademicBook(trigger.dataset.bookKey),
+        "confirm-remove-academic-book": () => this.removeAcademicBook(trigger.dataset.bookKey),
+        "export-academic-records": () => this.exportAcademicRecords(),
+        "print-academic-ticket": () => window.print(),
+        "join-academic-library": () => this.openAcademicJoin(),
+        "leave-academic-library": () => this.leaveAcademicLibrary(),
+        "confirm-leave-academic-library": () => this.confirmLeaveAcademicLibrary(),
+        "run-academic-reminders": () => this.runAcademicReminders(),
+        "view-academic-reminders": () => this.openAcademicReminders(),
+        "confirm-remove-academic-resource": () => this.removeAcademicResource(trigger.dataset.resourceId),
+        "verify-academic-member": () => this.verifyAcademicMember(trigger.dataset.userId),
+        "confirm-remove-academic-member": () => this.removeAcademicMember(trigger.dataset.userId),
+        "export-academic-members": () => this.exportAcademicMembers(),
+        "rotate-academic-code": () => this.rotateAcademicCode(),
         "clear-track": () => this.clearReadingTrack(),
         "browse-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
         "check-backend": () => this.checkBackend(true),
@@ -3174,6 +3776,26 @@
       if (form.dataset.form === "search-feedback") {
         event.preventDefault();
         this.submitSearchFeedback(form);
+      }
+      if (form.dataset.form === "academic-request") {
+        event.preventDefault();
+        await this.submitAcademicRequest(form);
+      }
+      if (form.dataset.form === "academic-publish") {
+        event.preventDefault();
+        await this.submitAcademicPublish(form);
+      }
+      if (form.dataset.form === "academic-profile") {
+        event.preventDefault();
+        await this.submitAcademicProfile(form);
+      }
+      if (form.dataset.form === "academic-join") {
+        event.preventDefault();
+        await this.submitAcademicJoin(form);
+      }
+      if (form.dataset.form === "academic-resource") {
+        event.preventDefault();
+        await this.submitAcademicResource(form);
       }
     }
 
@@ -3418,17 +4040,23 @@
       this.hydrateUserRecords();
       const pendingCheckout = this.pendingCheckout;
       const pendingBookKey = this.pendingReadKey;
+      const pendingAcademicKey = this.pendingAcademicKey;
       this.pendingReadKey = null;
       this.pendingCheckout = null;
+      this.pendingAcademicKey = null;
       if (pendingCheckout) {
         this.router.navigate("premium");
         window.setTimeout(() => this.openCheckout(pendingCheckout.planId, pendingCheckout.bookKey, pendingCheckout.voucherCode), 180);
       } else if (pendingBookKey) this.requestRead(pendingBookKey);
-      else this.router.navigate(user.role === "admin" ? "admin" : "dashboard");
+      else if (pendingAcademicKey) {
+        this.router.navigate("academic");
+        window.setTimeout(() => this.openAcademicRequest(pendingAcademicKey), 180);
+      } else this.router.navigate(user.role === "admin" ? "admin" : "dashboard");
       this.toast.show(`Welcome back, ${user.name.split(" ")[0]}.`, "success");
       if (server) {
         this.scheduleBackendSync(true);
         this.syncCertificates();
+        this.syncAcademicState();
       }
     }
 
@@ -3535,6 +4163,10 @@
     }
 
     closeReader() {
+      if (this.academicExpiryTimer) {
+        window.clearTimeout(this.academicExpiryTimer);
+        this.academicExpiryTimer = null;
+      }
       this.reader?.destroy();
       this.reader = null;
       document.body.classList.remove("reader-mode");
@@ -4370,7 +5002,7 @@
       const planButton = (plan) => {
         const label = plan.id === "single" ? "Choose a book below" : `Get ${plan.name.toLowerCase()}`;
         if (plan.id === "single") {
-          return `<a class="button button-secondary" href="#premium-shelf">Pick a title · ₹${plan.price}</a>`;
+          return `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="premium-shelf">Pick a title · ₹${plan.price}</button>`;
         }
         return user
           ? `<button class="button" type="button" data-action="buy-plan" data-plan="${plan.id}">${escapeHTML(label)} · ₹${plan.price}</button>`
@@ -4386,7 +5018,7 @@
               <div class="premium-hero-actions">
                 <a class="button button-secondary" href="#catalog" data-route-link>Browse the free catalog</a>
                 ${user
-                  ? `<a class="button" href="#premium-plans">View plans</a>`
+                  ? `<button class="button" type="button" data-action="scroll-section" data-section="premium-plans">View plans</button>`
                   : `<button class="button" type="button" data-action="open-login">Sign in to subscribe</button>`}
               </div>
             </div>
@@ -4531,6 +5163,1473 @@
           </div>
         </article>
       `;
+    }
+
+    renderAcademic() {
+      const data = window.LibraryAcademic;
+      if (!data) return this.emptyState("The academic catalogue is not available in this build.");
+      const profile = this.store.academicProfile();
+      const books = this.store.academicCatalog();
+      const subjects = data.subjects;
+      const user = this.store.currentUser;
+      if (user) this.store.touchAcademicMember(user.id);
+      this.maybeRunAcademicReminders();
+      const myLoans = user ? this.store.academicLoansByUser(user.id) : [];
+      const openLoans = myLoans.filter((loan) => ["requested", "active"].includes(loan.status));
+      const overdueLoans = openLoans.filter((loan) => loan.status === "active" && data.loanFine(loan, profile).overdueDays > 0);
+      const totalCopies = books.reduce((sum, book) => sum + Math.max(0, Number(book.copies) || 0), 0);
+      const onLoan = books.reduce((sum, book) => sum + this.store.academicAvailability(book).issued, 0);
+      const activeSubject = this.academic.subject;
+      const subjectLabel = subjects.find((subject) => subject.key === activeSubject)?.label || "All subjects";
+      return `
+        <section class="content-page academic-page">
+          <header class="academic-hero">
+            <div class="academic-hero-copy">
+              <p class="page-kicker">Academic library · circulation desk</p>
+              <h1>Course books, on the shelf and on loan.</h1>
+              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning and IoT reference titles. Every record carries a real shelf code, copy count, loan period and per-day fine. Request a physical copy or open an available open-access edition.</p>
+              <div class="academic-hero-actions">
+                <button class="button" type="button" data-action="scroll-section" data-section="academic-shelf">Browse the academic shelf</button>
+                ${user
+                  ? `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="academic-loans">My loans${openLoans.length ? ` · ${openLoans.length}` : ""}</button>`
+                  : `<button class="button button-secondary" type="button" data-action="open-login">Sign in to request a book</button>`}
+                ${user?.role === "admin" ? `<a class="button button-secondary" href="#academic-desk">Librarian desk</a>` : ""}
+              </div>
+            </div>
+            <aside class="academic-hero-card" aria-label="Academic shelf summary">
+              <span class="page-kicker">Shelf at a glance</span>
+              <strong>${books.length}</strong>
+              <span>${pluralize(books.length, "title")} across ${subjects.length - 1} subjects</span>
+              <div class="academic-hero-stats">
+                <span><b>${totalCopies}</b> copies</span>
+                <span><b>${onLoan}</b> issued</span>
+              </div>
+              <p>${profile.defaultLoanDays}-day standard loan · ₹${profile.finePerDay} per overdue day · ${profile.maxLoans} books per reader</p>
+              ${overdueLoans.length ? `<span class="academic-hero-alert">${overdueLoans.length} ${pluralize(overdueLoans.length, "loan")} overdue</span>` : ""}
+            </aside>
+          </header>
+
+          <div class="academic-policy-strip" role="note">
+            <span><b>Join code</b> · connect with the code your librarian shares</span>
+            <span><b>ERP verified</b> · requests need a valid student ID</span>
+            <span><b>Physical</b> · collect from the shelf code after approval</span>
+            <span><b>Reminders</b> · email notes on issue, ${profile.reminderDaysBefore || 2} days before, and on the due date</span>
+          </div>
+
+          ${this.academicMembershipPanel(profile, user)}
+          ${this.academicResourcesPanel(profile, user)}
+
+          ${this.academicLoanPanel(myLoans, profile)}
+
+          <section class="academic-shelf" id="academic-shelf" aria-labelledby="academic-shelf-title">
+            <header class="section-heading">
+              <div>
+                <p class="page-kicker">${escapeHTML(subjectLabel)}</p>
+                <h2 id="academic-shelf-title">Academic collection</h2>
+              </div>
+              <div class="academic-shelf-tools">
+                <label class="academic-search"><span class="sr-only">Search academic books</span><input type="search" placeholder="Search title, ISBN or shelf" value="${escapeHTML(this.academic.query)}" data-academic-search autocomplete="off"></label>
+                <label class="academic-toggle"><input type="checkbox" data-academic-available ${this.academic.availableOnly ? "checked" : ""}> Available only</label>
+              </div>
+            </header>
+            <div class="academic-subject-row" role="group" aria-label="Filter by subject">
+              ${subjects.map((subject) => `
+                <button type="button" class="academic-subject-filter ${activeSubject === subject.key ? "is-active" : ""}" data-action="filter-academic-subject" data-subject="${escapeHTML(subject.key)}" aria-pressed="${activeSubject === subject.key}">
+                  <span>${escapeHTML(subject.short)}</span>
+                  ${subject.key === "all" ? `<small>${books.length}</small>` : `<small>${books.filter((book) => book.category === subject.key).length}</small>`}
+                </button>
+              `).join("")}
+            </div>
+            <p class="academic-count" data-academic-count>${this.academicResultCount()}</p>
+            <div class="academic-grid" id="academic-results">${this.academicResultsMarkup()}</div>
+          </section>
+
+          <section class="academic-explainer" aria-label="How academic circulation works">
+            <article>
+              <span class="academic-explainer-icon">01</span>
+              <h2>Request with your ERP ID</h2>
+              <p>Requests are checked against the library's ERP pattern and email before they reach the desk. Passwords, OTPs and card numbers are never accepted in a request.</p>
+            </article>
+            <article>
+              <span class="academic-explainer-icon">02</span>
+              <h2>Collect or open</h2>
+              <p>Physical copies are issued after librarian approval and collected from the printed shelf code. Digital copies open the open-access edition in the existing reader, for the approved period.</p>
+            </article>
+            <article>
+              <span class="academic-explainer-icon">03</span>
+              <h2>Return and settle fines</h2>
+              <p>Returns are recorded against the same ledger a librarian sees. Overdue days are calculated from the due date at ₹${profile.finePerDay} per day, and the outstanding amount stays on the ticket.</p>
+            </article>
+            <article>
+              <span class="academic-explainer-icon">04</span>
+              <h2>One secure record</h2>
+              <p>Published titles, copies, reservations and returns live in one academic record. Local demo mode keeps it in this browser; the optional Python/SQLite backend keeps it on the server.</p>
+            </article>
+          </section>
+
+          ${user?.role === "admin" ? `
+            <aside class="academic-desk-cta">
+              <div><p class="page-kicker">Librarian tools</p><h2>Publish titles and run the circulation desk</h2><p>Approve requests, issue physical or digital copies, record returns and keep the academic register in one place.</p></div>
+              <a class="button" href="#academic-desk">Open the librarian desk</a>
+            </aside>
+          ` : ""}
+        </section>
+      `;
+    }
+
+    academicFilteredBooks() {
+      const data = window.LibraryAcademic;
+      if (!data) return [];
+      return this.store.academicCatalog().filter((book) => {
+        if (this.academic.subject !== "all" && book.category !== this.academic.subject) return false;
+        if (!data.matchesQuery(book, this.academic.query)) return false;
+        if (this.academic.availableOnly) {
+          const summary = this.store.academicAvailability(book);
+          if (summary.available <= 0 && !book.referenceOnly) return false;
+        }
+        return true;
+      });
+    }
+
+    academicResultCount() {
+      const count = this.academicFilteredBooks().length;
+      return `${count} ${pluralize(count, "title")} shown${this.academic.query ? ` for “${escapeHTML(this.academic.query)}”` : ""}`;
+    }
+
+    academicResultsMarkup() {
+      const books = this.academicFilteredBooks();
+      if (!books.length) {
+        return `<div class="academic-empty"><strong>No academic title matches that filter.</strong><p>Try another subject, clear the availability filter, or ask a librarian to publish the title.</p><button class="button button-secondary button-small" type="button" data-action="clear-academic-filters">Clear academic filters</button></div>`;
+      }
+      return books.map((book) => this.academicBookCard(book)).join("");
+    }
+
+    academicBookCard(book) {
+      const data = window.LibraryAcademic;
+      const profile = this.store.academicProfile();
+      const summary = this.store.academicAvailability(book);
+      const label = data?.availabilityLabel(book, summary) || "Availability unknown";
+      const user = this.store.currentUser;
+      const myLoan = user
+        ? this.store.academicLoansByUser(user.id).find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status))
+        : null;
+      const digital = String(book.digitalUrl || "").trim();
+      const digitalLink = safeUrl(digital);
+      const isPdf = /\.pdf(?:[?#].*)?$/i.test(digital);
+      const formats = [];
+      if (["physical", "both"].includes(book.format) && !book.referenceOnly) formats.push("Physical");
+      if (book.format === "digital" || book.format === "both") formats.push(isPdf ? "PDF" : "Online");
+      if (book.referenceOnly) formats.push("Reference only");
+
+      let primaryAction = "";
+      if (myLoan) {
+        primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">${myLoan.status === "requested" ? "Request pending" : "On loan · ticket"}</button>`;
+      } else if (book.referenceOnly) {
+        primaryAction = `<button class="button button-secondary" type="button" disabled>Reference only</button>`;
+      } else if (summary.available <= 0) {
+        primaryAction = `<button class="button button-secondary" type="button" disabled>All copies issued</button>`;
+      } else if (!user) {
+        primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Sign in to request</button>`;
+      } else {
+        primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Request loan</button>`;
+      }
+
+      let digitalAction = "";
+      if (digital && isPdf) {
+        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Read PDF</button>`;
+      } else if (digital && digitalLink) {
+        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Open digital edition</button>`;
+      }
+
+      return `
+        <article class="academic-card academic-card-${summary.state}">
+          <div class="academic-cover-stage">
+            <button class="academic-cover-button" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}" aria-label="View ${escapeHTML(book.title)}">
+              ${this.coverMarkup(book, "academic-cover-image")}
+            </button>
+            <span class="academic-availability academic-availability-${summary.state}">${escapeHTML(label)}</span>
+            <span class="academic-format-row">${formats.map((format) => `<span>${escapeHTML(format)}</span>`).join("")}</span>
+          </div>
+          <div class="academic-card-body">
+            <span class="academic-subject-tag">${escapeHTML(book.category)}</span>
+            <button class="academic-title-button" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">${escapeHTML(book.title)}</button>
+            <p class="academic-author">${escapeHTML(book.author)}</p>
+            <p class="academic-summary">${escapeHTML(book.summary || "A course reference title in the academic collection.")}</p>
+            <dl class="academic-meta">
+              <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
+              <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
+              <div><dt>Shelf</dt><dd>${escapeHTML(book.shelf || "—")}</dd></div>
+              <div><dt>Loan</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days · ₹${Number(book.finePerDay ?? profile.finePerDay) || 0}/day</dd></div>
+            </dl>
+            <div class="academic-card-actions">
+              ${primaryAction}
+              ${digitalAction}
+              <button class="text-button academic-detail-link" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">Details</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    academicMemberIdentity(member) {
+      if (!member) return "";
+      if (member.role === "school") {
+        return `Class ${member.className || "—"}${member.section ? ` · Section ${member.section}` : ""}`;
+      }
+      if (member.role === "college") {
+        return [member.branch || "College", member.section ? `Sec ${member.section}` : "", member.erpId ? `ERP ${member.erpId}` : ""]
+          .filter(Boolean)
+          .join(" · ");
+      }
+      return member.cardNumber ? `Card ${member.cardNumber}` : "Public member";
+    }
+
+    academicMembershipPanel(profile, user) {
+      const member = user ? this.store.academicMemberFor(user.id) : null;
+      if (!user) {
+        return `
+          <section class="academic-membership" id="academic-membership" aria-labelledby="academic-membership-title">
+            <div class="academic-membership-copy">
+              <p class="page-kicker">Your library</p>
+              <h2 id="academic-membership-title">Connect with your institution</h2>
+              <p>Sign in, then enter the join code your librarian shares. The code keeps your loans, templates and reminders inside your own school, college or public library.</p>
+            </div>
+            <div class="academic-membership-side">
+              <button class="button" type="button" data-action="open-login">Sign in to connect</button>
+              <small>Your join code is separate from your login password.</small>
+            </div>
+          </section>`;
+      }
+      if (!member) {
+        if (user.role === "admin") {
+          return `
+            <section class="academic-membership" id="academic-membership" aria-labelledby="academic-membership-title">
+              <div class="academic-membership-copy">
+                <p class="page-kicker">Librarian account</p>
+                <h2 id="academic-membership-title">Share your join code</h2>
+                <p>Students and patrons use this code to connect to ${escapeHTML(profile.name)}. It is separate from any login password and unlocks the roster, loans and code-gated resources.</p>
+              </div>
+              <div class="academic-membership-side">
+                <span class="academic-join-code">${escapeHTML(profile.code)}</span>
+                <a class="button button-secondary" href="#academic-desk" data-route-link>Open the librarian desk</a>
+                <small>Change the code any time from the desk policy form.</small>
+              </div>
+            </section>`;
+        }
+        return `
+          <section class="academic-membership" id="academic-membership" aria-labelledby="academic-membership-title">
+            <div class="academic-membership-copy">
+              <p class="page-kicker">Your library</p>
+              <h2 id="academic-membership-title">Connect to ${escapeHTML(profile.name)}</h2>
+              <p>Enter the join code your librarian shared, plus your class or branch details. Connecting unlocks reservations, templates and email reminders for this library only.</p>
+            </div>
+            <div class="academic-membership-side">
+              <button class="button" type="button" data-action="join-academic-library">Enter my library code</button>
+              <small>Ask the librarian for the current code. It is not your login password.</small>
+            </div>
+          </section>`;
+      }
+      const status = member.verified
+        ? `<span class="academic-member-chip academic-member-verified">Verified member</span>`
+        : `<span class="academic-member-chip academic-member-pending">Awaiting librarian verification</span>`;
+      return `
+        <section class="academic-membership academic-membership-connected" id="academic-membership" aria-labelledby="academic-membership-title">
+          <div class="academic-membership-copy">
+            <p class="page-kicker">Connected library · ${escapeHTML(member.libraryCode)}</p>
+            <h2 id="academic-membership-title">${escapeHTML(profile.name)}</h2>
+            <p>${escapeHTML(this.academicMemberIdentity(member))}</p>
+            <div class="academic-membership-meta">
+              ${status}
+              <span>Last access ${escapeHTML(formatDateTime(member.lastAccessAt))}</span>
+            </div>
+          </div>
+          <div class="academic-membership-side">
+            <label class="academic-switch">
+              <input type="checkbox" data-academic-reminders ${member.remindersEnabled !== false ? "checked" : ""}>
+              <span><b>Email reminders</b><small>${member.remindersEnabled !== false ? "On · issue day, due soon and due date" : "Off · no reminder emails"}</small></span>
+            </label>
+            <div class="academic-membership-actions">
+              <button class="text-button" type="button" data-action="scroll-section" data-section="academic-resources">Library resources</button>
+              <button class="text-button" type="button" data-action="join-academic-library">Update details</button>
+              <button class="text-button academic-danger-link" type="button" data-action="leave-academic-library">Leave library</button>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    academicResourcesPanel(profile, user) {
+      const member = user ? this.store.academicMemberFor(user.id) : null;
+      const unlocked = Boolean(member) || user?.role === "admin";
+      const resources = unlocked ? this.store.academicResourcesFor(profile.code) : [];
+      const typeLabel = (key) => window.LibraryAcademic?.resourceTypes?.find((item) => item.key === key)?.label || "Resource";
+      return `
+        <section class="academic-resources" id="academic-resources" aria-labelledby="academic-resources-title">
+          <header class="section-heading">
+            <div>
+              <p class="page-kicker">Code-gated resources</p>
+              <h2 id="academic-resources-title">Templates, papers and practice sheets</h2>
+            </div>
+            <span>${unlocked ? `${resources.length} ${pluralize(resources.length, "resource")}` : "Library members only"}</span>
+          </header>
+          ${!unlocked
+            ? `<div class="academic-empty academic-empty-inline"><p>These files are shared by your librarian and unlock only after you connect with the library join code.</p>${user ? `<button class="button button-small" type="button" data-action="join-academic-library">Enter library code</button>` : `<button class="button button-small" type="button" data-action="open-login">Sign in to connect</button>`}</div>`
+            : resources.length
+              ? `<div class="academic-resource-list">${resources.map((resource) => {
+                const href = /^https:\/\//i.test(resource.url) ? safeUrl(resource.url) : resource.url;
+                return `<article class="academic-resource-card">
+                  <span class="academic-resource-type">${escapeHTML(typeLabel(resource.type))}</span>
+                  <strong>${escapeHTML(resource.title)}</strong>
+                  <small>${escapeHTML(resource.subject || "General")} · added ${escapeHTML(formatDate(resource.addedAt))}</small>
+                  <p>${escapeHTML(resource.description || "Shared by your librarian.")}</p>
+                  ${href ? `<a class="button button-secondary button-small" href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">Open resource</a>` : ""}
+                </article>`;
+              }).join("")}</div>`
+              : `<div class="academic-empty academic-empty-inline"><p>No templates or practice sheets have been published for this library yet.</p></div>`}
+        </section>`;
+    }
+
+    academicLoanPanel(myLoans, profile) {
+      const user = this.store.currentUser;
+      const data = window.LibraryAcademic;
+      const recent = myLoans
+        .slice()
+        .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
+        .slice(0, 6);
+      return `
+        <section class="academic-loans" id="academic-loans" aria-labelledby="academic-loans-title">
+          <header class="section-heading">
+            <div>
+              <p class="page-kicker">Your circulation record</p>
+              <h2 id="academic-loans-title">${user ? "Loans and reservations" : "Sign in to borrow"}</h2>
+            </div>
+            ${user ? `<span>${myLoans.filter((loan) => loan.status === "active").length} on loan · ${myLoans.filter((loan) => loan.status === "requested").length} pending</span>` : ""}
+          </header>
+          ${!user
+            ? `<div class="academic-empty academic-empty-inline"><p>Requests are tied to your account so a librarian can verify the ERP ID and keep one record. Sign in with a student account to reserve a copy.</p><button class="button button-small" type="button" data-action="open-login">Sign in</button></div>`
+            : recent.length
+              ? `<div class="academic-loan-list">${recent.map((loan) => this.academicLoanCard(loan, profile)).join("")}</div>`
+              : `<div class="academic-empty academic-empty-inline"><p>No academic loans yet. Request a physical copy or open a digital edition from the shelf below.</p></div>`}
+        </section>
+      `;
+    }
+
+    academicLoanCard(loan, profile) {
+      const data = window.LibraryAcademic;
+      const book = this.store.academicBook(loan.bookKey);
+      const status = data?.loanStatus(loan, profile) || { key: "unknown", label: "Unknown", fine: 0, overdueDays: 0 };
+      const due = loan.status === "active" && loan.dueAt ? `Due ${formatDate(loan.dueAt)}` : loan.status === "requested" ? "Awaiting librarian approval" : loan.status === "returned" ? `Returned ${formatDate(loan.returnedAt)}` : "Closed";
+      const coverBook = book || { key: loan.bookKey, title: loan.bookTitle || "Academic title", author: "" };
+      return `
+        <article class="academic-loan-card academic-loan-${status.key}">
+          <div class="academic-loan-cover">${this.coverMarkup(coverBook, "academic-cover-image")}</div>
+          <div class="academic-loan-copy">
+            <span class="academic-subject-tag">${escapeHTML(book?.category || "Academic")}</span>
+            <strong>${escapeHTML(loan.bookTitle || book?.title || "Academic title")}</strong>
+            <span>${escapeHTML(loan.format === "digital" ? "Digital access" : "Physical copy")} · ${escapeHTML(due)}</span>
+            <small>${escapeHTML(loan.erpId || "")}${loan.finePerDay ? ` · ₹${loan.finePerDay}/day late` : ""}${loan.renewals ? ` · renewed ${loan.renewals}×` : ""}</small>
+          </div>
+          <div class="academic-loan-side">
+            <span class="academic-status-chip academic-status-${status.key}">${escapeHTML(status.label)}</span>
+            <div class="academic-loan-actions">
+              <button class="text-button" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(loan.id)}">Ticket</button>
+              ${loan.status === "requested" ? `<button class="text-button" type="button" data-action="cancel-academic-loan" data-loan-id="${escapeHTML(loan.id)}">Cancel</button>` : ""}
+              ${loan.status === "active" ? `<button class="text-button" type="button" data-action="return-academic-loan" data-loan-id="${escapeHTML(loan.id)}">Return</button>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    renderAcademicDesk() {
+      const data = window.LibraryAcademic;
+      const user = this.store.currentUser;
+      if (!user || user.role !== "admin") {
+        return this.emptyState("The librarian desk is available to administrator accounts.");
+      }
+      if (!data) return this.emptyState("The academic catalogue is not available in this build.");
+      const profile = this.store.academicProfile();
+      const books = this.store.academicCatalog();
+      const loans = this.store.state.academicLoans || [];
+      const pending = loans.filter((loan) => loan.status === "requested");
+      const active = loans.filter((loan) => loan.status === "active");
+      const history = loans.filter((loan) => ["returned", "rejected", "cancelled"].includes(loan.status)).slice(0, 12);
+      const overdue = active.filter((loan) => data.loanFine(loan, profile).overdueDays > 0);
+      const fines = active.reduce((sum, loan) => sum + data.loanFine(loan, profile).fine, 0);
+      const customKeys = new Set((this.store.state.academicBooks || []).map((book) => book.key));
+      const totalCopies = books.reduce((sum, book) => sum + Math.max(0, Number(book.copies) || 0), 0);
+      const members = this.store.academicActiveMembers();
+      const unverified = members.filter((member) => !member.verified).length;
+      const remindersOn = members.filter((member) => member.remindersEnabled !== false).length;
+      const resources = this.store.academicResourcesFor(profile.code);
+      const reminderLog = (this.store.state.academicReminders || [])
+        .slice()
+        .sort((left, right) => String(right.sentAt || "").localeCompare(String(left.sentAt || "")))
+        .slice(0, 10);
+      return `
+        <section class="content-page academic-desk-page">
+          <header class="page-intro academic-desk-intro">
+            <div>
+              <p class="page-kicker">Librarian desk · ${escapeHTML(profile.name)}</p>
+              <h1>Circulation &amp; academic records</h1>
+              <p>Approve ERP-validated requests, issue physical or digital copies for a fixed period, record returns and keep every fine in one ledger. ${this.backend?.available ? "Changes are mirrored to the Python/SQLite backend." : "Local demo mode stores changes in this browser; connect the backend for shared records."}</p>
+            </div>
+            <div class="academic-desk-actions">
+              <button class="button button-secondary button-small" type="button" data-action="export-academic-records">Export loan register</button>
+              <a class="button button-small" href="#academic" data-route-link>View public shelf</a>
+            </div>
+          </header>
+
+          <div class="academic-desk-stats">
+            ${this.academicDeskStat("Titles", books.length, `${totalCopies} copies`)}
+            ${this.academicDeskStat("Pending", pending.length, "requests to review")}
+            ${this.academicDeskStat("On loan", active.length, `${overdue.length} overdue`)}
+            ${this.academicDeskStat("Fines due", `₹${fines}`, "at today's rate")}
+            ${this.academicDeskStat("Members", members.length, `${unverified} awaiting verification`)}
+            ${this.academicDeskStat("Reminders", remindersOn, "members opted in")}
+          </div>
+
+          <section class="academic-desk-section" aria-labelledby="academic-members-title">
+            <header class="section-heading">
+              <div><p class="page-kicker">Connected readers</p><h2 id="academic-members-title">Library roster</h2></div>
+              <div class="academic-row-actions">
+                <button class="button button-secondary button-small" type="button" data-action="export-academic-members">Export roster</button>
+                <button class="button button-secondary button-small" type="button" data-action="view-academic-reminders">Reminder outbox</button>
+              </div>
+            </header>
+            <p class="academic-desk-note">Only readers who entered the join code <b>${escapeHTML(profile.code)}</b> appear here. Verify names against your institution list, then disconnect anyone you do not recognise.</p>
+            ${members.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Student</th><th>Class / branch</th><th>Connected</th><th>Last access</th><th>Reminders</th><th>Status</th><th>Actions</th></tr></thead><tbody>${members.map((member) => `
+              <tr>
+                <td><strong>${escapeHTML(member.name)}</strong><small>${escapeHTML(member.email)}</small></td>
+                <td>${escapeHTML(this.academicMemberIdentity(member))}<small>${escapeHTML(member.libraryCode)}</small></td>
+                <td>${formatDate(member.joinedAt)}</td>
+                <td>${formatDateTime(member.lastAccessAt)}</td>
+                <td>${member.remindersEnabled !== false ? "On" : "Off"}</td>
+                <td>${member.verified ? `<span class="academic-member-chip academic-member-verified">Verified</span>` : `<span class="academic-member-chip academic-member-pending">Unverified</span>`}</td>
+                <td><div class="academic-row-actions">${member.verified ? "" : `<button class="button button-small" type="button" data-action="verify-academic-member" data-user-id="${escapeHTML(member.userId)}">Verify</button>`}<button class="text-button academic-danger-link" type="button" data-action="confirm-remove-academic-member" data-user-id="${escapeHTML(member.userId)}">Disconnect</button></div></td>
+              </tr>`).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No readers have connected yet. Share code <b>${escapeHTML(profile.code)}</b> and their names will appear here.</p></div>`}
+          </section>
+
+          <section class="academic-desk-section" aria-labelledby="academic-pending-title">
+            <header class="section-heading"><div><p class="page-kicker">Requests</p><h2 id="academic-pending-title">Awaiting approval</h2></div><span>${pending.length} ${pluralize(pending.length, "request")}</span></header>
+            ${pending.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Student</th><th>Book</th><th>Format</th><th>Pickup / start</th><th>Days</th><th>Purpose</th><th>Actions</th></tr></thead><tbody>${pending.map((loan) => {
+              const book = this.store.academicBook(loan.bookKey);
+              return `<tr>
+                <td><strong>${escapeHTML(loan.studentName)}</strong><small>${escapeHTML(loan.erpId)} · ${escapeHTML(loan.email)}</small></td>
+                <td><strong>${escapeHTML(loan.bookTitle || book?.title || "Academic title")}</strong><small>${escapeHTML(book?.shelf || "—")} · ${escapeHTML(book?.isbn || "no ISBN")}</small></td>
+                <td><span class="academic-format-chip">${escapeHTML(loan.format === "digital" ? "Digital" : "Physical")}</span></td>
+                <td>${formatDate(loan.pickupDate)}</td>
+                <td>${Number(loan.requestedDays) || book?.loanDays || profile.defaultLoanDays}</td>
+                <td class="academic-purpose-cell">${escapeHTML(loan.purpose || "—")}</td>
+                <td><div class="academic-row-actions"><button class="button button-small" type="button" data-action="approve-academic-loan" data-loan-id="${escapeHTML(loan.id)}">Approve</button><button class="button button-secondary button-small" type="button" data-action="reject-academic-loan" data-loan-id="${escapeHTML(loan.id)}">Decline</button></div></td>
+              </tr>`;
+            }).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No requests are waiting. New student reservations appear here for approval.</p></div>`}
+          </section>
+
+          <section class="academic-desk-section" aria-labelledby="academic-active-title">
+            <header class="section-heading"><div><p class="page-kicker">Issued copies</p><h2 id="academic-active-title">On loan</h2></div><span>${active.length} active</span></header>
+            ${active.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Student</th><th>Book</th><th>Format</th><th>Due</th><th>Fine</th><th>Actions</th></tr></thead><tbody>${active.map((loan) => {
+              const book = this.store.academicBook(loan.bookKey);
+              const status = data.loanStatus(loan, profile);
+              return `<tr class="${status.key === "overdue" ? "is-overdue" : ""}">
+                <td><strong>${escapeHTML(loan.studentName)}</strong><small>${escapeHTML(loan.erpId)}</small></td>
+                <td><strong>${escapeHTML(loan.bookTitle || book?.title || "Academic title")}</strong><small>${escapeHTML(book?.shelf || "—")}</small></td>
+                <td><span class="academic-format-chip">${escapeHTML(loan.format === "digital" ? "Digital" : "Physical")}</span></td>
+                <td>${formatDate(loan.dueAt)}<small>${status.overdueDays ? `${status.overdueDays} ${pluralize(status.overdueDays, "day")} overdue` : "On time"}</small></td>
+                <td>${status.fine ? `<strong class="academic-fine">₹${status.fine}</strong>` : "₹0"}</td>
+                <td><div class="academic-row-actions"><button class="button button-small" type="button" data-action="mark-academic-returned" data-loan-id="${escapeHTML(loan.id)}">Record return</button><button class="button button-secondary button-small" type="button" data-action="renew-academic-loan" data-loan-id="${escapeHTML(loan.id)}">Renew</button><button class="text-button" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(loan.id)}">Ticket</button></div></td>
+              </tr>`;
+            }).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No copies are currently issued.</p></div>`}
+          </section>
+
+          <div class="academic-desk-grid">
+            <form class="academic-form" data-form="academic-publish">
+              <header><p class="page-kicker">Catalogue</p><h2>Publish an academic title</h2><p>Physical copies get a shelf code and copy count. Digital titles need an https PDF or open-access link.</p></header>
+              <div class="academic-form-grid">
+                <label>Title<input class="form-control" name="title" maxlength="160" required></label>
+                <label>Author<input class="form-control" name="author" maxlength="140" required></label>
+                <label>Edition<input class="form-control" name="edition" maxlength="40" placeholder="2nd edition"></label>
+                <label>ISBN<input class="form-control" name="isbn" maxlength="17" placeholder="978-0-00-000000-0"></label>
+                <label>Subject<select class="form-control" name="category">${data.subjects.filter((subject) => subject.key !== "all").map((subject) => `<option value="${escapeHTML(subject.key)}">${escapeHTML(subject.label)}</option>`).join("")}</select></label>
+                <label>Course topic<input class="form-control" name="subject" maxlength="80" placeholder="Algorithms"></label>
+                <label>Shelf code<input class="form-control" name="shelf" maxlength="24" placeholder="CSE-A5"></label>
+                <label>Copies<input class="form-control" name="copies" type="number" min="1" max="99" value="2"></label>
+                <label>Loan days<input class="form-control" name="loanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
+                <label>Fine per day (₹)<input class="form-control" name="finePerDay" type="number" min="0" max="100" value="${profile.finePerDay}"></label>
+                <label>Format<select class="form-control" name="format"><option value="physical">Physical only</option><option value="both">Physical and digital</option><option value="digital">Digital only</option></select></label>
+                <label>Digital URL<input class="form-control" name="digitalUrl" type="url" placeholder="https://…/book.pdf"></label>
+                <label>Pages<input class="form-control" name="pages" type="number" min="0" max="5000"></label>
+                <label class="academic-check"><input type="checkbox" name="referenceOnly"> Reference only (no lending)</label>
+              </div>
+              <label>Description<textarea class="form-control" name="summary" maxlength="700" rows="3" placeholder="What the book covers and who it is for."></textarea></label>
+              <div class="academic-form-errors" data-academic-form-errors></div>
+              <div class="academic-form-actions"><button class="button" type="submit">Add to academic shelf</button><span class="academic-form-note">Only publish copies you are allowed to lend or link.</span></div>
+            </form>
+
+            <form class="academic-form academic-profile-form" data-form="academic-profile">
+              <header><p class="page-kicker">Library identity</p><h2>Institution &amp; circulation policy</h2><p>These rules validate every new request. The ERP pattern is a regular expression.</p></header>
+              <div class="academic-form-grid">
+                <label>Library name<input class="form-control" name="name" maxlength="120" value="${escapeHTML(profile.name)}" required></label>
+                <label>Library type<select class="form-control" name="kind">${["School library", "College library", "University library", "Public library"].map((kind) => `<option value="${escapeHTML(kind)}" ${profile.kind === kind ? "selected" : ""}>${escapeHTML(kind)}</option>`).join("")}</select></label>
+                <label>Library join code<div class="academic-code-field"><input class="form-control" name="code" maxlength="30" value="${escapeHTML(profile.code)}" required><button class="button button-secondary button-small" type="button" data-action="rotate-academic-code">Generate</button></div><small>Students need this code to connect. It is separate from their login password.</small></label>
+                <label>ERP pattern<input class="form-control" name="erpPattern" maxlength="120" value="${escapeHTML(profile.erpPattern)}" required></label>
+                <label>ERP hint<input class="form-control" name="erpHint" maxlength="120" value="${escapeHTML(profile.erpHint)}"></label>
+                <label>Contact email<input class="form-control" name="contactEmail" type="email" maxlength="160" value="${escapeHTML(profile.contactEmail)}"></label>
+                <label>Default loan days<input class="form-control" name="defaultLoanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
+                <label>Fine per day (₹)<input class="form-control" name="finePerDay" type="number" min="0" max="100" value="${profile.finePerDay}"></label>
+                <label>Max books per reader<input class="form-control" name="maxLoans" type="number" min="1" max="20" value="${profile.maxLoans}"></label>
+                <label>Reminder days before due<input class="form-control" name="reminderDaysBefore" type="number" min="1" max="7" value="${profile.reminderDaysBefore || 2}"><small>An automatic email goes out this many days before the due date.</small></label>
+              </div>
+              <div class="academic-form-errors" data-academic-form-errors></div>
+              <div class="academic-form-actions"><button class="button" type="submit">Save library policy</button><span class="academic-form-note">Students see the join code, ERP hint, fine rate and reminder schedule.</span></div>
+            </form>
+
+            <form class="academic-form academic-resource-form" data-form="academic-resource">
+              <header><p class="page-kicker">Code-gated resources</p><h2>Publish a template or practice sheet</h2><p>Only readers connected with <b>${escapeHTML(profile.code)}</b> can open these files.</p></header>
+              <div class="academic-form-grid">
+                <label>Title<input class="form-control" name="title" maxlength="160" required></label>
+                <label>Type<select class="form-control" name="type">${(data.resourceTypes || []).map((type) => `<option value="${escapeHTML(type.key)}">${escapeHTML(type.label)}</option>`).join("")}</select></label>
+                <label>Subject<input class="form-control" name="subject" maxlength="80" placeholder="DBMS"></label>
+                <label>File or page link<input class="form-control" name="url" type="url" maxlength="400" placeholder="https://…" required></label>
+              </div>
+              <label>Description<textarea class="form-control" name="description" maxlength="500" rows="2" placeholder="What it covers and when to use it."></textarea></label>
+              <div class="academic-form-errors" data-academic-form-errors></div>
+              <div class="academic-form-actions"><button class="button" type="submit">Publish resource</button><span class="academic-form-note">Only publish files you are allowed to share.</span></div>
+            </form>
+          </div>
+
+          <section class="academic-desk-section" aria-labelledby="academic-resource-admin-title">
+            <header class="section-heading"><div><p class="page-kicker">Member-only library</p><h2 id="academic-resource-admin-title">Published resources</h2></div><span>${resources.length} for ${escapeHTML(profile.code)}</span></header>
+            ${resources.length ? `<div class="academic-manage-list">${resources.map((resource) => `
+              <article class="academic-manage-row">
+                <div><span class="academic-resource-type">${escapeHTML((data.resourceTypes || []).find((type) => type.key === resource.type)?.label || "Resource")}</span><strong>${escapeHTML(resource.title)}</strong><small>${escapeHTML(resource.subject || "General")} · ${escapeHTML(resource.url)}</small></div>
+                <div class="academic-row-actions"><span class="academic-manage-tag">${escapeHTML(profile.code)}</span><button class="text-button academic-danger-link" type="button" data-action="confirm-remove-academic-resource" data-resource-id="${escapeHTML(resource.id)}">Remove</button></div>
+              </article>`).join("")}</div>` : `<div class="academic-empty academic-empty-inline"><p>No templates or practice sheets yet. Publish one above and it will unlock for connected readers.</p></div>`}
+          </section>
+
+          <section class="academic-desk-section" aria-labelledby="academic-reminder-admin-title">
+            <header class="section-heading"><div><p class="page-kicker">Automatic email</p><h2 id="academic-reminder-admin-title">Reminder schedule</h2></div><div class="academic-row-actions"><button class="button button-secondary button-small" type="button" data-action="view-academic-reminders">Outbox</button><button class="button button-small" type="button" data-action="run-academic-reminders">Send reminders now</button></div></header>
+            <p class="academic-desk-note">A note goes out on the day a copy is issued, ${profile.reminderDaysBefore || 2} ${pluralize(profile.reminderDaysBefore || 2, "day")} before the due date, and on the due date. Readers can switch reminders off from their membership card. ${this.backend?.available ? "The backend sends over SMTP when mail settings are configured." : "Static mode records every note in a local outbox."}</p>
+            ${reminderLog.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Reader</th><th>Book</th><th>Note</th><th>Status</th><th>Recorded</th></tr></thead><tbody>${reminderLog.map((reminder) => `<tr><td><strong>${escapeHTML(reminder.name || "")}</strong><small>${escapeHTML(reminder.email || "")}</small></td><td>${escapeHTML(reminder.bookTitle || "Academic title")}</td><td>${escapeHTML(reminder.subject || reminder.kind || "")}</td><td><span class="academic-status-chip academic-status-${reminder.kind === "overdue" ? "overdue" : "active"}">${escapeHTML(reminder.status || "queued")}</span></td><td>${formatDateTime(reminder.sentAt)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No reminders recorded yet. The schedule starts as soon as a loan is approved.</p></div>`}
+          </section>
+
+          <section class="academic-desk-section" aria-labelledby="academic-register-title">
+            <header class="section-heading"><div><p class="page-kicker">Register</p><h2 id="academic-register-title">Recent closed records</h2></div><span>${history.length} shown</span></header>
+            ${history.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Student</th><th>Book</th><th>Status</th><th>Closed</th><th>Fine</th></tr></thead><tbody>${history.map((loan) => {
+              const status = data.loanStatus(loan, profile, loan.returnedAt || new Date());
+              return `<tr><td><strong>${escapeHTML(loan.studentName)}</strong><small>${escapeHTML(loan.erpId)}</small></td><td>${escapeHTML(loan.bookTitle || "Academic title")}</td><td><span class="academic-status-chip academic-status-${status.key}">${escapeHTML(status.label)}</span></td><td>${formatDate(loan.returnedAt || loan.closedAt || loan.createdAt)}</td><td>${status.fine ? `₹${status.fine}` : "₹0"}</td></tr>`;
+            }).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No returned or closed records yet.</p></div>`}
+          </section>
+
+          <section class="academic-desk-section" aria-labelledby="academic-manage-title">
+            <header class="section-heading"><div><p class="page-kicker">Catalogue control</p><h2 id="academic-manage-title">Published titles</h2></div><span>${customKeys.size} added by the desk</span></header>
+            <div class="academic-manage-list">
+              ${books.map((book) => {
+                const summary = this.store.academicAvailability(book);
+                return `<article class="academic-manage-row">
+                  <div><span class="academic-subject-tag">${escapeHTML(book.category)}</span><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.shelf || "—")} · ${summary.available}/${summary.total} on shelf · ${escapeHTML(book.edition || "Library edition")}</small></div>
+                  <div class="academic-row-actions">
+                    <button class="text-button" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">Inspect</button>
+                    ${customKeys.has(book.key) ? `<button class="text-button academic-danger-link" type="button" data-action="remove-academic-book" data-book-key="${escapeHTML(book.key)}">Remove</button>` : `<span class="academic-manage-tag">Bundled</span>`}
+                  </div>
+                </article>`;
+              }).join("")}
+            </div>
+          </section>
+        </section>
+      `;
+    }
+
+    academicDeskStat(label, value, note) {
+      return `<article class="academic-desk-stat"><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(value))}</strong><small>${escapeHTML(note)}</small></article>`;
+    }
+
+    openAcademicDetails(bookKey) {
+      const book = this.store.academicBook(bookKey);
+      const data = window.LibraryAcademic;
+      if (!book || !data) return;
+      const profile = this.store.academicProfile();
+      const summary = this.store.academicAvailability(book);
+      const availability = data.availabilityLabel(book, summary);
+      const user = this.store.currentUser;
+      const myLoan = user
+        ? this.store.academicLoansByUser(user.id).find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status))
+        : null;
+      const digital = String(book.digitalUrl || "").trim();
+      const digitalLink = safeUrl(digital);
+      const isPdf = /\.pdf(?:[?#].*)?$/i.test(digital);
+      const subjects = Array.isArray(book.subjects) ? book.subjects : [];
+      const canRequest = !book.referenceOnly && summary.available > 0 && !myLoan;
+      this.modal.open(`
+        <div class="academic-detail">
+          <div class="academic-detail-cover">${this.coverMarkup(book, "academic-cover-image")}<span class="academic-availability academic-availability-${summary.state}">${escapeHTML(availability)}</span></div>
+          <div class="academic-detail-copy">
+            <p class="page-kicker">${escapeHTML(book.category)} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
+            <h2 id="dialog-title">${escapeHTML(book.title)}</h2>
+            <p class="detail-byline">${escapeHTML(book.author)}</p>
+            <p class="detail-summary">${escapeHTML(book.summary || "A course reference title in the academic collection.")}</p>
+            ${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}
+            <dl class="academic-detail-meta">
+              <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
+              <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
+              <div><dt>Copies</dt><dd>${summary.available} of ${summary.total} on shelf</dd></div>
+              <div><dt>Loan period</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days</dd></div>
+              <div><dt>Overdue fine</dt><dd>₹${Number(book.finePerDay ?? profile.finePerDay) || 0} per day</dd></div>
+              <div><dt>Format</dt><dd>${escapeHTML(book.referenceOnly ? "Reference only" : book.format === "both" ? "Physical and digital" : book.format === "digital" ? "Digital" : "Physical")}</dd></div>
+            </dl>
+            <div class="button-row">
+              ${myLoan
+                ? `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">View your ticket</button>`
+                : canRequest
+                  ? `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">${user ? "Request this book" : "Sign in to request"}</button>`
+                  : `<button class="button button-secondary" type="button" disabled>${book.referenceOnly ? "Reference only" : "No copies on shelf"}</button>`}
+              ${digital && isPdf ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Read PDF edition</button>` : ""}
+              ${digital && !isPdf && digitalLink ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Open digital edition</button>` : ""}
+              <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
+            </div>
+            <p class="academic-detail-note">Physical copies are collected from ${escapeHTML(book.shelf || "the academic shelf")} after librarian approval. Bundled open-access editions open directly; desk-published digital editions unlock only for an approved digital loan and close when that loan's due date passes.</p>
+          </div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    openAcademicRequest(bookKey) {
+      const data = window.LibraryAcademic;
+      const user = this.store.currentUser;
+      if (!user) {
+        this.pendingAcademicKey = bookKey;
+        this.openLogin();
+        this.toast.show("Sign in before requesting an academic book.", "info", 4600);
+        return;
+      }
+      const member = this.store.academicMemberFor(user.id);
+      if (!member) {
+        this.pendingAcademicKey = bookKey;
+        this.openAcademicJoin(bookKey);
+        this.toast.show("Connect to your library with its join code before requesting a book.", "info", 5200);
+        return;
+      }
+      const book = this.store.academicBook(bookKey);
+      if (!book || !data) return;
+      const profile = this.store.academicProfile();
+      const summary = this.store.academicAvailability(book);
+      const myLoans = this.store.academicLoansByUser(user.id);
+      const existing = myLoans.find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status));
+      if (existing) {
+        this.modal.close();
+        this.openAcademicTicket(existing.id);
+        return;
+      }
+      if (book.referenceOnly) {
+        this.toast.show("This title is reference-only. Ask the librarian for a desk pass.", "warning", 5400);
+        return;
+      }
+      if (summary.available <= 0) {
+        this.toast.show("All copies are currently issued. Try again after a copy is returned.", "warning", 5400);
+        return;
+      }
+      if (myLoans.filter((loan) => ["requested", "active"].includes(loan.status)).length >= profile.maxLoans) {
+        this.toast.show(`You already hold the maximum of ${profile.maxLoans} academic books.`, "warning", 5400);
+        return;
+      }
+      const last = myLoans[0];
+      const maxDays = Math.max(1, Number(book.loanDays) || profile.defaultLoanDays);
+      const pickup = data.isoDate(new Date(Date.now() + 86400000));
+      const canChooseDigital = ["digital", "both"].includes(book.format);
+      const canChoosePhysical = ["physical", "both"].includes(book.format);
+      const needsErp = !member.role || member.role === "college";
+      const identityField = needsErp
+        ? `<label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${escapeHTML(member.erpId || last?.erpId || "")}" placeholder="0261CYS009" required><small>${escapeHTML(profile.erpHint)}</small></label>`
+        : `<input type="hidden" name="erpId" value="${escapeHTML(member.erpId || member.cardNumber || "")}"><label>Library identity<input class="form-control" value="${escapeHTML(this.academicMemberIdentity(member))}" disabled><small>Your librarian already verified this identity.</small></label>`;
+      this.modal.open(`
+        <div class="academic-request">
+          <div class="academic-request-head">
+            <div class="academic-request-cover">${this.coverMarkup(book, "academic-cover-image")}</div>
+            <div>
+              <p class="page-kicker">Academic loan request</p>
+              <h2 id="dialog-title">${escapeHTML(book.title)}</h2>
+              <p class="detail-byline">${escapeHTML(book.author)} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
+              <p class="academic-request-availability academic-availability-${summary.state}">${escapeHTML(data.availabilityLabel(book, summary))}</p>
+              <p class="academic-request-member">Connected to ${escapeHTML(profile.name)} · ${escapeHTML(member.libraryCode)}</p>
+            </div>
+          </div>
+          <form data-form="academic-request" data-book-key="${escapeHTML(book.key)}" novalidate>
+            <input type="hidden" name="libraryCode" value="${escapeHTML(member.libraryCode)}">
+            <div class="academic-request-grid">
+              <label>Student name<input class="form-control" name="studentName" maxlength="50" value="${escapeHTML(member.name || user.name)}" required></label>
+              ${identityField}
+              <label>Email<input class="form-control" name="email" type="email" maxlength="160" value="${escapeHTML(member.email || user.email)}" required></label>
+              <label>${canChooseDigital && !canChoosePhysical ? "Access starts" : "Pickup date"}<input class="form-control" name="pickupDate" type="date" value="${pickup}" min="${data.isoDate(new Date())}" required></label>
+              <label>Loan duration (days)<input class="form-control" name="durationDays" type="number" min="1" max="${maxDays}" value="${maxDays}" required><small>Maximum ${maxDays} days for this title.</small></label>
+              ${canChooseDigital && canChoosePhysical ? `<label>Copy format<select class="form-control" name="format"><option value="physical">Physical copy</option><option value="digital">Digital edition</option></select></label>` : `<input type="hidden" name="format" value="${canChooseDigital ? "digital" : "physical"}">`}
+            </div>
+            <label>Purpose<textarea class="form-control" name="purpose" maxlength="240" rows="3" placeholder="Course, paper or project this copy supports."></textarea><small>Never enter passwords, OTPs or card numbers.</small></label>
+            <div class="academic-form-errors" data-academic-form-errors></div>
+            <p class="academic-request-policy">By requesting, you accept a ${maxDays}-day loan and a ₹${Number(book.finePerDay ?? profile.finePerDay) || 0} per-day fine after the due date. The librarian's approval is required before a physical copy is issued.</p>
+            <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button" type="submit">Send request</button></div>
+          </form>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    academicFormErrors(errors) {
+      const messages = Object.values(errors || {}).filter(Boolean);
+      if (!messages.length) return "";
+      return `<ul>${messages.map((message) => `<li>${escapeHTML(message)}</li>`).join("")}</ul>`;
+    }
+
+    async submitAcademicRequest(form) {
+      const data = window.LibraryAcademic;
+      const book = this.store.academicBook(form.dataset.bookKey);
+      const user = this.store.currentUser;
+      if (!data || !book || !user) {
+        this.toast.show("The academic request could not be prepared. Reload and try again.", "error");
+        return;
+      }
+      const member = this.store.academicMemberFor(user.id);
+      if (!member) {
+        this.modal.close();
+        this.pendingAcademicKey = book.key;
+        this.openAcademicJoin(book.key);
+        this.toast.show("Connect to your library before sending a request.", "warning", 5000);
+        return;
+      }
+      const profile = this.store.academicProfile();
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.format = values.format === "digital" ? "digital" : "physical";
+      values.libraryCode = member.libraryCode;
+      const result = data.validateRequest({
+        record: book,
+        values,
+        profile,
+        loans: this.store.state.academicLoans || [],
+        userId: user.id,
+        member
+      });
+      const errorBox = form.querySelector("[data-academic-form-errors]");
+      if (!result.ok) {
+        if (errorBox) errorBox.innerHTML = this.academicFormErrors(result.errors);
+        form.querySelectorAll(".form-control").forEach((input) => input.removeAttribute("aria-invalid"));
+        Object.keys(result.errors).forEach((field) => {
+          const input = form.elements.namedItem(field);
+          if (input && "setAttribute" in input) input.setAttribute("aria-invalid", "true");
+        });
+        this.toast.show("Check the highlighted fields before sending the request.", "warning", 5000);
+        return;
+      }
+      if (errorBox) errorBox.innerHTML = "";
+      form.querySelectorAll("[type='submit']").forEach((button) => { button.disabled = true; });
+      let loan = null;
+      if (this.backend?.available) {
+        try {
+          const response = await this.backend.requestAcademicLoan({
+            bookKey: book.key,
+            bookTitle: book.title,
+            bookCopies: Number(book.copies) || 0,
+            loanLimit: Number(book.loanDays) || profile.defaultLoanDays,
+            finePerDay: Number(book.finePerDay ?? profile.finePerDay) || 0,
+            libraryCode: member.libraryCode,
+            format: values.format,
+            ...result.values
+          });
+          loan = response?.loan || null;
+          if (loan) {
+            this.store.commit((state) => {
+              state.academicLoans = [loan, ...(state.academicLoans || []).filter((item) => item.id !== loan.id)];
+            });
+          }
+        } catch (error) {
+          this.toast.show(error.message || "The library server could not record the request. It was saved locally.", "warning", 6500);
+        }
+      }
+      if (!loan) loan = this.store.requestAcademicLoan(book, { ...result.values, format: values.format }, user.id);
+      this.modal.close();
+      if (loan) {
+        this.toast.show("Academic request sent. The librarian desk will review it.", "success", 5200);
+        this.refreshView();
+        this.openAcademicTicket(loan.id);
+      }
+    }
+
+    openAcademicTicket(loanId) {
+      const loan = (this.store.state.academicLoans || []).find((item) => item.id === loanId);
+      const data = window.LibraryAcademic;
+      if (!loan || !data) return;
+      const profile = this.store.academicProfile();
+      const book = this.store.academicBook(loan.bookKey);
+      const status = data.loanStatus(loan, profile);
+      const ticketCode = `SS-ACAD-${String(loan.id).slice(-8).toUpperCase()}`;
+      const requested = loan.status === "requested";
+      const due = loan.status === "active" && loan.dueAt
+        ? formatDate(loan.dueAt)
+        : requested
+          ? formatDate(loan.pickupDate)
+          : formatDate(loan.returnedAt || loan.closedAt || loan.createdAt);
+      const dateLabel = requested
+        ? (loan.format === "digital" ? "Access starts" : "Pickup date")
+        : loan.format === "digital" ? "Access ends" : "Due date";
+      this.modal.open(`
+        <div class="academic-ticket">
+          <header class="academic-ticket-head">
+            <div><p class="page-kicker">${escapeHTML(profile.name)}</p><h2 id="dialog-title">${loan.status === "requested" ? "Reservation ticket" : loan.status === "active" ? "Loan ticket" : "Circulation record"}</h2><p>${escapeHTML(ticketCode)}</p></div>
+            <span class="academic-status-chip academic-status-${status.key}">${escapeHTML(status.label)}</span>
+          </header>
+          <div class="academic-ticket-grid">
+            <div class="academic-ticket-book"><span class="academic-subject-tag">${escapeHTML(book?.category || "Academic")}</span><strong>${escapeHTML(loan.bookTitle || book?.title || "Academic title")}</strong><small>${escapeHTML(book?.shelf || "Shelf pending")} · ${escapeHTML(loan.format === "digital" ? "Digital access" : "Physical copy")}</small></div>
+            <div class="academic-ticket-qr">${this.qrMarkup(`ScholarScroll academic ticket\n${ticketCode}\n${loan.studentName || ""}\n${loan.bookTitle || ""}\n${due}`, "Academic loan ticket QR code")}</div>
+            <dl>
+              <div><dt>Student</dt><dd>${escapeHTML(loan.studentName || "")}</dd></div>
+              <div><dt>ERP ID</dt><dd>${escapeHTML(loan.erpId || "")}</dd></div>
+              <div><dt>${dateLabel}</dt><dd>${escapeHTML(due)}</dd></div>
+              <div><dt>Fine rate</dt><dd>₹${Number(loan.finePerDay) || profile.finePerDay} per overdue day</dd></div>
+              <div><dt>Outstanding</dt><dd>${status.fine ? `₹${status.fine}` : "₹0"}</dd></div>
+            </dl>
+          </div>
+          ${loan.status === "requested" ? `<p class="academic-ticket-note">Keep this ticket. A librarian will approve the request before a physical copy is issued or digital access starts.</p>` : ""}
+          ${status.key === "overdue" ? `<p class="academic-ticket-alert">This loan is ${status.overdueDays} ${pluralize(status.overdueDays, "day")} overdue. The fine shown is calculated at today's date.</p>` : ""}
+          <div class="modal-actions">
+            <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
+            <button class="button button-secondary" type="button" data-action="print-academic-ticket">Print ticket</button>
+          </div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    readAcademicDigital(bookKey) {
+      const record = this.store.academicBook(bookKey);
+      if (!record) return;
+      const data = window.LibraryAcademic;
+      const user = this.store.currentUser;
+      const digitalLoans = user ? this.store.academicLoansByUser(user.id).filter((loan) => loan.bookKey === bookKey && loan.format === "digital") : [];
+      const myDigital = digitalLoans.find((loan) => loan.status === "active" && !loan.returnedAt) || digitalLoans[0] || null;
+      const activeDigital = Boolean(myDigital && myDigital.status === "active" && !myDigital.returnedAt);
+      const expired = Boolean(
+        activeDigital && myDigital.dueAt && data?.startOfDay(myDigital.dueAt) < data.startOfDay(new Date())
+      );
+      if (!record.openAccess) {
+        if (!user) {
+          this.openLogin();
+          this.toast.show("Sign in and connect to your library before opening a licensed digital edition.", "info", 5200);
+          return;
+        }
+        if (!activeDigital) {
+          this.toast.show("A librarian must approve your digital loan before this edition opens.", "warning", 5400);
+          return;
+        }
+        if (expired) {
+          this.toast.show("Your digital access period has ended. Ask the desk to renew the loan.", "warning", 5600);
+          return;
+        }
+      }
+      const source = String(record.digitalUrl || "").trim();
+      const link = safeUrl(source);
+      if (!link) {
+        this.toast.show("This title does not have a digital edition on the shelf.", "warning");
+        return;
+      }
+      if (!/\.pdf(?:[?#].*)?$/i.test(link)) {
+        window.open(link, "_blank", "noopener,noreferrer");
+        return;
+      }
+      const digitalBook = this.academicDigitalBook(record);
+      if (!digitalBook) return;
+      this.indexBooks([digitalBook]);
+      this.startReader(digitalBook);
+      if (!record.openAccess && activeDigital && myDigital?.dueAt) {
+        const dueDay = data.startOfDay(myDigital.dueAt);
+        if (dueDay) {
+          const expiry = dueDay.getTime() + 86400000;
+          const delay = expiry - Date.now();
+          if (delay > 0 && delay <= 2147483647) {
+            if (this.academicExpiryTimer) window.clearTimeout(this.academicExpiryTimer);
+            this.academicExpiryTimer = window.setTimeout(() => {
+              this.academicExpiryTimer = null;
+              if (this.router.current() === `reader/${encodeURIComponent(digitalBook.key)}`) {
+                this.toast.show("Your digital access period has ended. The edition has been closed.", "warning", 6500);
+                this.closeReader();
+              }
+            }, delay);
+          }
+        }
+      }
+    }
+
+    academicDigitalBook(record) {
+      if (!record) return null;
+      const link = safeUrl(record.digitalUrl);
+      if (!link || !/\.pdf(?:[?#].*)?$/i.test(link)) return null;
+      return {
+        ...record,
+        source: "academic",
+        reader: { engine: "pdf", sourceUrl: link, mimeType: "application/pdf" }
+      };
+    }
+
+    academicPublish(values) {
+      const data = window.LibraryAcademic;
+      const profile = this.store.academicProfile();
+      const result = data.sanitizeBook(values, profile);
+      if (!result.ok) return result;
+      this.store.publishAcademicBook(result.book);
+      this.indexBooks([result.book]);
+      return result;
+    }
+
+    async submitAcademicPublish(form) {
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.referenceOnly = form.elements.namedItem("referenceOnly")?.checked || false;
+      const result = this.academicPublish(values);
+      const errorBox = form.querySelector("[data-academic-form-errors]");
+      if (!result.ok) {
+        if (errorBox) errorBox.innerHTML = this.academicFormErrors(result.errors);
+        this.toast.show("Check the catalogue fields before publishing.", "warning", 5000);
+        return;
+      }
+      if (errorBox) errorBox.innerHTML = "";
+      if (this.backend?.available) {
+        try {
+          await this.backend.publishAcademicBook(result.book);
+        } catch (error) {
+          this.toast.show(error.message || "Published locally; the server could not store the title.", "warning", 6500);
+        }
+      }
+      form.reset();
+      this.toast.show("Academic title published to the shelf.", "success", 4800);
+      this.refreshView();
+    }
+
+    async submitAcademicProfile(form) {
+      const data = Object.fromEntries(new FormData(form).entries());
+      try {
+        new RegExp(String(data.erpPattern || ""));
+      } catch {
+        const errorBox = form.querySelector("[data-academic-form-errors]");
+        if (errorBox) errorBox.innerHTML = this.academicFormErrors({ erpPattern: "The ERP pattern is not a valid regular expression." });
+        this.toast.show("Check the ERP pattern.", "warning", 5000);
+        return;
+      }
+      const profile = this.store.saveAcademicProfile(data);
+      if (this.backend?.available) {
+        try {
+          await this.backend.saveAcademicProfile(profile);
+        } catch (error) {
+          this.toast.show(error.message || "Policy saved locally; the server could not store it.", "warning", 6500);
+        }
+      }
+      const errorBox = form.querySelector("[data-academic-form-errors]");
+      if (errorBox) errorBox.innerHTML = "";
+      this.toast.show("Library policy saved.", "success", 4200);
+      this.refreshView();
+    }
+
+    openAcademicJoin(bookKey = null) {
+      const data = window.LibraryAcademic;
+      const user = this.store.currentUser;
+      if (!user) {
+        this.pendingAcademicKey = bookKey;
+        this.openLogin();
+        return;
+      }
+      this.pendingAcademicKey = bookKey || null;
+      if (user.role === "admin") {
+        this.pendingAcademicKey = null;
+        this.router.navigate("academic-desk");
+        return;
+      }
+      if (!data) return;
+      const profile = this.store.academicProfile();
+      const member = this.store.academicMemberFor(user.id);
+      const role = member?.role || data.defaultRoleForKind(profile.kind);
+      const value = (key, fallback = "") => escapeHTML(member?.[key] || fallback);
+      let roleFields = "";
+      if (role === "school") {
+        roleFields = `
+          <label>Class<input class="form-control" name="className" maxlength="10" value="${value("className")}" placeholder="10" required></label>
+          <label>Section<input class="form-control" name="section" maxlength="3" value="${value("section")}" placeholder="A" required></label>`;
+      } else if (role === "college") {
+        roleFields = `
+          <label>Branch / programme<input class="form-control" name="branch" maxlength="50" value="${value("branch")}" placeholder="B.Tech CSE" required></label>
+          <label>Section<input class="form-control" name="section" maxlength="3" value="${value("section")}" placeholder="A" required></label>
+          <label>ERP ID<input class="form-control" name="erpId" maxlength="32" value="${value("erpId")}" placeholder="0261CYS009" required><small>${escapeHTML(profile.erpHint)}</small></label>`;
+      } else {
+        roleFields = `<label>Library card number<input class="form-control" name="cardNumber" maxlength="24" value="${value("cardNumber")}" placeholder="CARD-1042" required></label>`;
+      }
+      const roleLabel = data.memberRoles.find((item) => item.key === role)?.label || "Library member";
+      this.modal.open(`
+        <div class="academic-join">
+          <header class="academic-join-head">
+            <p class="page-kicker">${escapeHTML(roleLabel)} membership</p>
+            <h2 id="dialog-title">Connect to ${escapeHTML(profile.name)}</h2>
+            <p>Enter the join code your librarian shared. It is separate from your ScholarScroll login and only unlocks this library's loans, templates and reminders.</p>
+          </header>
+          <form data-form="academic-join" novalidate>
+            <input type="hidden" name="memberRole" value="${escapeHTML(role)}">
+            <div class="academic-form-grid">
+              <label>Full name<input class="form-control" name="studentName" maxlength="50" value="${value("name", user.name)}" required></label>
+              <label>Email<input class="form-control" name="email" type="email" maxlength="160" value="${value("email", user.email)}" required></label>
+              <label>Library join code<input class="form-control" name="libraryCode" maxlength="30" value="${value("libraryCode")}" placeholder="Ask your librarian" autocomplete="off" required><small>Case does not matter. Never use your login password here.</small></label>
+            </div>
+            <div class="academic-form-grid">${roleFields}</div>
+            <label class="academic-check"><input type="checkbox" name="remindersEnabled" ${member?.remindersEnabled !== false ? "checked" : ""}> Email me issue, due-soon and due-date reminders</label>
+            <div class="academic-form-errors" data-academic-form-errors></div>
+            <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button" type="submit">${member ? "Update membership" : "Connect to library"}</button></div>
+          </form>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    async submitAcademicJoin(form) {
+      const data = window.LibraryAcademic;
+      const user = this.store.currentUser;
+      if (!data || !user) return;
+      const profile = this.store.academicProfile();
+      const values = Object.fromEntries(new FormData(form).entries());
+      values.remindersEnabled = form.elements.namedItem("remindersEnabled")?.checked ?? true;
+      const result = data.validateJoin({ values, profile, user });
+      const errorBox = form.querySelector("[data-academic-form-errors]");
+      if (!result.ok) {
+        if (errorBox) errorBox.innerHTML = this.academicFormErrors(result.errors);
+        this.toast.show("Check the join code and your details.", "warning", 5000);
+        return;
+      }
+      form.querySelectorAll("[type='submit']").forEach((button) => { button.disabled = true; });
+      const member = this.store.joinAcademicLibrary(result.values, user.id);
+      if (this.backend?.available) {
+        try {
+          await this.backend.joinAcademicLibrary(result.values);
+        } catch (error) {
+          this.toast.show(error.message || "Connected locally; the server could not store the membership.", "warning", 6500);
+        }
+      }
+      const pending = this.pendingAcademicKey;
+      this.pendingAcademicKey = null;
+      this.modal.close();
+      this.toast.show(`Connected to ${profile.name} with code ${member?.libraryCode || result.values.libraryCode}.`, "success", 5200);
+      this.refreshView();
+      if (pending) this.openAcademicRequest(pending);
+    }
+
+    leaveAcademicLibrary() {
+      const user = this.store.currentUser;
+      const member = user ? this.store.academicMemberFor(user.id) : null;
+      if (!member) return;
+      const openLoans = this.store.academicLoansByUser(user.id).filter((loan) => ["requested", "active"].includes(loan.status)).length;
+      this.modal.open(`
+        <div class="academic-confirm">
+          <p class="page-kicker">Library membership</p>
+          <h2 id="dialog-title">Leave ${escapeHTML(this.store.academicProfile().name)}?</h2>
+          <p>Your saved books and reading history stay on your account. This library will no longer appear on your shelf and code-gated resources will lock.</p>
+          ${openLoans ? `<p class="academic-ticket-alert">You still have ${openLoans} open ${pluralize(openLoans, "loan")}. Return them at the desk before leaving if you want a clean record.</p>` : ""}
+          <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Keep membership</button><button class="button" type="button" data-action="confirm-leave-academic-library">Leave library</button></div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    async confirmLeaveAcademicLibrary() {
+      const user = this.store.currentUser;
+      if (!user) return;
+      this.store.leaveAcademicLibrary(user.id);
+      if (this.backend?.available) {
+        try {
+          await this.backend.leaveAcademicLibrary();
+        } catch (error) {
+          console.warn("The membership change was stored locally only.", error);
+        }
+      }
+      this.modal.close();
+      this.toast.show("You left the library. Your loan history stays with the librarian.", "info", 5000);
+      this.refreshView();
+    }
+
+    async toggleAcademicReminders(enabled) {
+      const member = this.store.setAcademicReminders(Boolean(enabled));
+      if (!member) return;
+      if (this.backend?.available) {
+        try {
+          await this.backend.updateAcademicReminders(Boolean(enabled));
+        } catch (error) {
+          console.warn("The reminder preference was stored locally only.", error);
+        }
+      }
+      this.toast.show(enabled ? "Email reminders are on." : "Email reminders are off.", enabled ? "success" : "info", 3200);
+      this.refreshView();
+    }
+
+    /**
+     * Queue one note per loan per day. This mirrors the backend's scheduler so
+     * a static deployment still produces the same readable reminder record.
+     */
+    maybeRunAcademicReminders() {
+      const user = this.store.currentUser;
+      if (!user) return;
+      const stamp = dayKey(new Date());
+      if (this.academic.reminderCheckKey === stamp) return;
+      this.academic.reminderCheckKey = stamp;
+      const queue = this.store.academicReminderQueue();
+      if (!queue.length) return;
+      const fresh = this.store.recordAcademicReminders(queue, "queued");
+      const mine = fresh.filter((reminder) => reminder.userId === user.id);
+      if (mine.length) {
+        this.toast.show(`${mine.length} library reminder${mine.length === 1 ? "" : "s"} queued for ${mine[0].email}.`, "info", 5200);
+      }
+    }
+
+    async runAcademicReminders() {
+      const user = this.store.currentUser;
+      if (!user || user.role !== "admin") return;
+      let sent = [];
+      let failure = "";
+      if (this.backend?.available) {
+        try {
+          const payload = await this.backend.runAcademicReminders();
+          sent = Array.isArray(payload?.reminders) ? payload.reminders : [];
+          const grouped = new Map();
+          sent.forEach((reminder) => {
+            const key = reminder.key || `${reminder.loanId}:${reminder.kind}:${dayKey(new Date())}`;
+            const status = reminder.status || "sent";
+            if (!grouped.has(status)) grouped.set(status, []);
+            grouped.get(status).push({ ...reminder, key });
+          });
+          grouped.forEach((list, status) => this.store.recordAcademicReminders(list, status));
+        } catch (error) {
+          failure = error.message || "The server could not send reminders.";
+          this.toast.show(failure, "warning", 6500);
+        }
+      }
+      if (!this.backend?.available) {
+        // Static mode: keep today's notes in the outbox, then mark the queued
+        // records as simulated so the desk can see the send happen.
+        this.store.recordAcademicReminders(this.store.academicReminderQueue(), "queued");
+        sent = this.store.flushAcademicReminders("simulated");
+      }
+      const emailed = sent.some((reminder) => reminder.status === "sent");
+      this.toast.show(
+        sent.length
+          ? `${sent.length} reminder${sent.length === 1 ? "" : "s"} ${emailed ? "emailed" : this.backend?.available ? "recorded on the server" : "recorded in the local outbox"}.`
+          : failure || "No reminders are due today.",
+        sent.length ? "success" : failure ? "warning" : "info",
+        5000
+      );
+      this.refreshView();
+    }
+
+    openAcademicReminders() {
+      const user = this.store.currentUser;
+      if (!user) return;
+      const kindLabel = { borrowed: "Issued today", "due-soon": "Due soon", "due-today": "Due today", overdue: "Overdue" };
+      const all = (this.store.state.academicReminders || [])
+        .slice()
+        .sort((left, right) => String(right.sentAt || "").localeCompare(String(left.sentAt || "")));
+      const list = (user.role === "admin" ? all : all.filter((reminder) => reminder.userId === user.id)).slice(0, 40);
+      this.modal.open(`
+        <div class="academic-reminder-inbox">
+          <header class="academic-join-head">
+            <p class="page-kicker">Email reminder outbox</p>
+            <h2 id="dialog-title">Reminders</h2>
+            <p>Issue-day, ${this.store.academicProfile().reminderDaysBefore || 2}-days-before and due-date notes. ${this.backend?.available ? "The server delivers them over SMTP when configured." : "Static mode records them here; connect the backend to deliver real email."}</p>
+          </header>
+          ${list.length
+            ? `<div class="academic-reminder-list">${list.map((reminder) => `
+                <article class="academic-reminder-row">
+                  <div><span class="academic-resource-type">${escapeHTML(kindLabel[reminder.kind] || reminder.kind)}</span><strong>${escapeHTML(reminder.bookTitle || "Academic title")}</strong><small>${escapeHTML(reminder.email || "")} · ${escapeHTML(reminder.libraryCode || "")}</small></div>
+                  <div><span class="academic-status-chip academic-status-${reminder.kind === "overdue" ? "overdue" : "active"}">${escapeHTML(reminder.status || "queued")}</span><small>${escapeHTML(formatDateTime(reminder.sentAt))}</small></div>
+                </article>`).join("")}</div>`
+            : `<div class="academic-empty academic-empty-inline"><p>No reminders have been recorded yet. They are created automatically when a book is issued and as the due date approaches.</p></div>`}
+          <div class="modal-actions">
+            <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
+            ${user.role === "admin" ? `<button class="button" type="button" data-action="run-academic-reminders">Send reminders now</button>` : ""}
+          </div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    async submitAcademicResource(form) {
+      const data = window.LibraryAcademic;
+      if (!data) return;
+      const profile = this.store.academicProfile();
+      const values = Object.fromEntries(new FormData(form).entries());
+      const result = data.validateResource(values);
+      const errorBox = form.querySelector("[data-academic-form-errors]");
+      if (!result.ok) {
+        if (errorBox) errorBox.innerHTML = this.academicFormErrors(result.errors);
+        this.toast.show("Check the resource title and link.", "warning", 5000);
+        return;
+      }
+      const resource = this.store.publishAcademicResource(result.resource, profile.code);
+      if (this.backend?.available) {
+        try {
+          await this.backend.publishAcademicResource(resource);
+        } catch (error) {
+          this.toast.show(error.message || "Published locally; the server could not store the resource.", "warning", 6500);
+        }
+      }
+      if (errorBox) errorBox.innerHTML = "";
+      form.reset();
+      this.toast.show("Resource published for members of this library.", "success", 4800);
+      this.refreshView();
+    }
+
+    confirmRemoveAcademicResource(resourceId) {
+      const resource = (this.store.state.academicResources || []).find((item) => item.id === resourceId);
+      if (!resource) return;
+      this.modal.open(`
+        <div class="academic-confirm">
+          <p class="page-kicker">Code-gated resource</p>
+          <h2 id="dialog-title">Remove “${escapeHTML(resource.title)}”?</h2>
+          <p>Members of this library will no longer see or open it.</p>
+          <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Keep resource</button><button class="button" type="button" data-action="confirm-remove-academic-resource" data-resource-id="${escapeHTML(resource.id)}">Remove resource</button></div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    async removeAcademicResource(resourceId) {
+      this.store.removeAcademicResource(resourceId);
+      if (this.backend?.available) {
+        try {
+          await this.backend.removeAcademicResource(resourceId);
+        } catch (error) {
+          console.warn("The resource was removed locally only.", error);
+        }
+      }
+      this.modal.close();
+      this.toast.show("Resource removed.", "info", 3800);
+      this.refreshView();
+    }
+
+    async verifyAcademicMember(userId) {
+      const member = this.store.verifyAcademicMember(userId, true);
+      if (!member) return;
+      if (this.backend?.available) {
+        try {
+          await this.backend.verifyAcademicMember(userId);
+        } catch (error) {
+          console.warn("The verification was stored locally only.", error);
+        }
+      }
+      this.toast.show(`${member.name} verified for this library.`, "success", 4200);
+      this.refreshView();
+    }
+
+    confirmRemoveAcademicMember(userId) {
+      const member = (this.store.state.academicMembers || []).find((item) => item.userId === userId);
+      if (!member) return;
+      this.modal.open(`
+        <div class="academic-confirm">
+          <p class="page-kicker">Library roster</p>
+          <h2 id="dialog-title">Disconnect ${escapeHTML(member.name)}?</h2>
+          <p>They will lose access to this library's code-gated resources and reminder emails. Their loan history stays on the register.</p>
+          <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Keep member</button><button class="button" type="button" data-action="confirm-remove-academic-member" data-user-id="${escapeHTML(member.userId)}">Disconnect member</button></div>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    async removeAcademicMember(userId) {
+      const member = this.store.removeAcademicMember(userId);
+      if (!member) return;
+      if (this.backend?.available) {
+        try {
+          await this.backend.removeAcademicMember(userId);
+        } catch (error) {
+          console.warn("The roster change was stored locally only.", error);
+        }
+      }
+      this.modal.close();
+      this.toast.show(`${member.name} was disconnected from the library.`, "info", 4200);
+      this.refreshView();
+    }
+
+    exportAcademicMembers() {
+      const rows = [["Name", "Email", "Role", "Class", "Branch", "Section", "ERP", "Card", "Library code", "Verified", "Reminders", "Joined", "Last access"]];
+      this.store.academicActiveMembers().forEach((member) => {
+        rows.push([
+          member.name, member.email, member.role, member.className || "", member.branch || "",
+          member.section || "", member.erpId || "", member.cardNumber || "", member.libraryCode || "",
+          member.verified ? "yes" : "no", member.remindersEnabled !== false ? "on" : "off",
+          member.joinedAt || "", member.lastAccessAt || ""
+        ]);
+      });
+      const csv = rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `scholarscroll-members-${dayKey(new Date())}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      this.toast.show("Member roster exported.", "success", 3600);
+    }
+
+    rotateAcademicCode() {
+      const form = document.querySelector("form[data-form='academic-profile']");
+      const input = form?.elements.namedItem("code");
+      if (!input) return;
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let suffix = "";
+      for (let index = 0; index < 6; index += 1) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+      input.value = `SC-${suffix}`;
+      input.focus();
+      this.toast.show("New code generated. Save the policy so students can use it.", "info", 5600);
+    }
+
+    filterAcademicSubject(subject) {
+      this.academic.subject = subject || "all";
+      this.refreshView();
+    }
+
+    clearAcademicFilters() {
+      this.academic.query = "";
+      this.academic.subject = "all";
+      this.academic.availableOnly = false;
+      this.refreshView();
+    }
+
+    refreshAcademicResults() {
+      const grid = document.querySelector("#academic-results");
+      if (grid) grid.innerHTML = this.academicResultsMarkup();
+      const count = document.querySelector("[data-academic-count]");
+      if (count) count.textContent = this.academicResultCount();
+    }
+
+    exportAcademicRecords() {
+      const rows = [["Ticket", "Student", "ERP", "Email", "Book", "Format", "Status", "Pickup", "Due", "Returned", "Fine"]];
+      (this.store.state.academicLoans || []).forEach((loan) => {
+        const fine = window.LibraryAcademic?.loanFine(loan, this.store.academicProfile(), loan.returnedAt || new Date()).fine || 0;
+        rows.push([loan.id, loan.studentName, loan.erpId, loan.email, loan.bookTitle, loan.format, loan.status, loan.pickupDate || "", loan.dueAt || "", loan.returnedAt || "", fine]);
+      });
+      const csv = rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "scholarscroll-academic-loans.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      this.toast.show("Loan register exported as CSV.", "success", 4200);
+    }
+
+    confirmRemoveAcademicBook(bookKey) {
+      const book = this.store.academicBook(bookKey);
+      if (!book) return;
+      this.modal.open(`<div class="modal-heading"><p class="page-kicker">Remove academic title</p><h2 id="dialog-title">Remove “${escapeHTML(book.title)}”?</h2><p>This removes the catalogue record. Closed loan history is kept for the register; open requests or loans block removal.</p></div><div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button button-danger" type="button" data-action="confirm-remove-academic-book" data-book-key="${escapeHTML(bookKey)}">Remove title</button></div>`, "[data-action='close-modal']");
+    }
+
+    async removeAcademicBook(bookKey) {
+      const result = this.store.removeAcademicBook(bookKey);
+      if (!result.ok) {
+        this.toast.show(result.reason, "warning", 5400);
+        return;
+      }
+      if (this.backend?.available) {
+        try {
+          await this.backend.removeAcademicBook(bookKey);
+        } catch (error) {
+          console.warn("The academic title was removed locally only.", error);
+        }
+      }
+      this.modal.close();
+      this.toast.show("Academic title removed from the shelf.", "success", 4200);
+      this.refreshView();
+    }
+
+    mergeAcademicLoan(loan) {
+      if (!loan?.id) return;
+      this.store.commit((state) => {
+        state.academicLoans = [loan, ...(state.academicLoans || []).filter((item) => item.id !== loan.id)];
+      });
+    }
+
+    async approveAcademicLoan(loanId) {
+      const loan = this.store.approveAcademicLoan(loanId);
+      if (!loan) {
+        this.toast.show("That request is no longer open.", "warning");
+        return;
+      }
+      let saved = loan;
+      if (this.backend?.available) {
+        try {
+          const response = await this.backend.updateAcademicLoan(loanId, "approve");
+          if (response?.loan) {
+            saved = response.loan;
+            this.mergeAcademicLoan(saved);
+          }
+        } catch (error) {
+          console.warn("The approval was stored locally only.", error);
+        }
+      }
+      this.store.recordAcademicReminders(this.store.academicReminderQueue(), "queued");
+      this.toast.show(`Approved. The copy is due ${formatDate(saved.dueAt)}.`, "success", 5200);
+      this.refreshView();
+    }
+
+    async rejectAcademicLoan(loanId) {
+      const loan = this.store.setAcademicLoanStatus(loanId, "rejected");
+      if (!loan) {
+        this.toast.show("That request is no longer open.", "warning");
+        return;
+      }
+      if (this.backend?.available) {
+        try {
+          await this.backend.updateAcademicLoan(loanId, "reject");
+        } catch (error) {
+          console.warn("The rejection was stored locally only.", error);
+        }
+      }
+      this.toast.show("Request declined and recorded.", "info", 4200);
+      this.refreshView();
+    }
+
+    async cancelAcademicLoan(loanId) {
+      const loan = this.store.setAcademicLoanStatus(loanId, "cancelled");
+      if (!loan) {
+        this.toast.show("Only an open request can be cancelled.", "warning");
+        return;
+      }
+      if (this.backend?.available) {
+        try {
+          await this.backend.updateAcademicLoan(loanId, "cancel");
+        } catch (error) {
+          console.warn("The cancellation was stored locally only.", error);
+        }
+      }
+      this.toast.show("Request cancelled.", "info", 3800);
+      this.refreshView();
+    }
+
+    async markAcademicReturned(loanId) {
+      const before = (this.store.state.academicLoans || []).find((loan) => loan.id === loanId);
+      const fine = before ? window.LibraryAcademic?.loanFine(before, this.store.academicProfile(), new Date()).fine || 0 : 0;
+      const loan = this.store.returnAcademicLoan(loanId);
+      if (!loan) {
+        this.toast.show("That copy is not currently on loan.", "warning");
+        return;
+      }
+      if (this.backend?.available) {
+        try {
+          const response = await this.backend.updateAcademicLoan(loanId, "return");
+          if (response?.loan) this.mergeAcademicLoan(response.loan);
+        } catch (error) {
+          console.warn("The return was stored locally only.", error);
+        }
+      }
+      this.toast.show(fine ? `Return recorded with a ₹${fine} overdue fine.` : "Return recorded. No fine due.", fine ? "warning" : "success", 5200);
+      this.refreshView();
+    }
+
+    async renewAcademicLoan(loanId) {
+      const loan = this.store.renewAcademicLoan(loanId);
+      if (!loan) {
+        this.toast.show("Only an active loan can be renewed.", "warning");
+        return;
+      }
+      if (this.backend?.available) {
+        try {
+          const response = await this.backend.updateAcademicLoan(loanId, "renew");
+          if (response?.loan) this.mergeAcademicLoan(response.loan);
+        } catch (error) {
+          console.warn("The renewal was stored locally only.", error);
+        }
+      }
+      this.toast.show(`Loan renewed. New due date ${formatDate(loan.dueAt)}.`, "success", 4800);
+      this.refreshView();
     }
 
     renderSettings() {

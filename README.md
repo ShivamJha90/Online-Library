@@ -1,6 +1,6 @@
 # ScholarScroll
 
-**ScholarScroll** is a student library built with vanilla JavaScript, plus an optional zero-dependency Python/SQLite backend. It combines a live public-domain catalog, a free Hindi classics shelf, a protected reading experience, reading analytics, streak badges, and printable certificates with QR verification.
+**ScholarScroll** is a student library built with vanilla JavaScript, plus an optional zero-dependency Python/SQLite backend. It combines a live public-domain catalog, a free Hindi classics shelf, a course-textbook academic shelf with a librarian circulation desk, a protected reading experience, reading analytics, streak badges, and printable certificates with QR verification.
 
 > **Demo notice.** The front end still works as a static site. Run `run-server.cmd` to start the local Python/SQLite backend, which adds real server-side accounts, purchases, vouchers and the two-device limit. Payments remain simulated until a payment provider is connected, and certificates are reading records rather than legal credentials.
 
@@ -10,7 +10,7 @@
 - Search **79,000+ Project Gutenberg editions** through the public [Gutendex](https://gutendex.com/) API.
 - Predictive search suggestions blending local history and live catalog results.
 - Language and sorting filters that browse the catalog even without a search term, paginated results with "Load more", and URL-synced `#catalog?lang=fr&sort=ascending` deep links.
-- **Reading-track discovery.** Discover groups the bundled free editions into *Quick Reads*, *Classic Fiction*, *Student Growth & Ideas*, *History & Ideas* and *हिंदी साहित्य*, with URL-synced `#catalog?track=quick-reads` deep links. My Library groups previous reading and saved books by the same tracks.
+- **Reading-track discovery.** Discover groups the bundled free editions into *Quick Reads*, *Classic Fiction*, *Student Growth & Ideas*, *History & Ideas*, *Academic* and *हिंदी साहित्य*, with URL-synced `#catalog?track=quick-reads` deep links. My Library groups previous reading and saved books by the same tracks.
 - **Graceful empty search.** A zero-result search shows a friendly message and an optional two-question feedback form instead of a bare “no results” line.
 - **Instant language shelves.** Ten bundled shelves (English, French, German, Spanish, Italian, Portuguese, Dutch, Finnish, Swedish, Latin) paint immediately, keep the filter usable when Gutendex is slow, and are replaced by live results when they arrive.
 - Shareable certificate links (`#verify/<token>`), cover fallbacks, loading skeletons, and graceful API error states. Book share links are intentionally not offered: books are personal to the signed-in account.
@@ -29,7 +29,7 @@
 - **Daylight** is the default interface: a light-blue library shell, a floating white sidebar card, an orange accent, white book cards and an illustrated bookshelf scene.
 - The header sun/moon button switches to the original **Midnight** palette; the choice is stored in `localStorage["scholarscroll-ui-theme"]` and applied before first paint so the shell never flashes the wrong theme.
 - Interactive storefront sections include gradient shelf cards ("Where do you want to wander today?"), a **Surprise me** random-book action, the reading-room bookshelf and an orange certificate call to action.
-- **Responsive navigation.** Up to 900 px the rail becomes a labelled bottom tab bar (Home, Books, Premium, हिंदी) with safe-area padding; signed-in members also get Saved and Settings. Between 901 and 1180 px signed-out visitors keep the icon rail, and wider screens use the header links. Book cards then show two columns with larger titles, and dashboard stat cards and quotes stack cleanly.
+- **Responsive navigation.** Up to 900 px the rail becomes a labelled bottom tab bar (Home, Books, Academic, Premium, हिंदी) with safe-area padding; signed-in members also get Saved and Settings. Between 901 and 1180 px signed-out visitors keep the icon rail, and wider screens use the header links. Book cards then show two columns with larger titles, and dashboard stat cards and quotes stack cleanly.
 - Reader paper themes (light, sepia, dark) are independent of the interface theme.
 
 ### Reader
@@ -123,6 +123,19 @@
 - Every page in the reader carries a small ScholarScroll colophon. Text editions show it in the sheet footer beside *Page N of M*; PDF editions show it on a slim running-head plate just above the page. Both sit outside the text block, so no line or panel is ever covered.
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
+### Academic library & circulation desk
+- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML and IoT** with four titles per subject.
+- Every record carries a real shelf code, edition, ISBN, copy count, loan period and per-day fine. Bundled jackets live in `assets/academic/covers/` so the shelf works offline.
+- Students request a copy with their **ERP ID and email**. The request form checks the library's configurable ERP regular expression, the email, the pickup window, the maximum loan length, the copy count, duplicate loans and the per-reader loan limit before the request reaches the desk.
+- A librarian can publish titles, adjust the library identity/policy, approve or decline requests, issue physical or digital copies for a fixed period, record returns, renew loans and export the loan register as CSV.
+- Overdues are calculated in calendar days at the loan/book/library rate and stay visible on the student ticket and the desk ledger. Each reservation or loan has a printable ticket with a locally generated QR code.
+- Digital reading is offered **only** where a complete open-access edition exists: Cornell *Foundations of Data Science*, *Mathematics for Machine Learning*, *The Joy of Cryptography*, OSTEP, *Deep Learning*, *Artificial Intelligence: Foundations of Computational Agents* and similar links. Copyrighted textbooks remain physical circulation records. Desk-published digital titles unlock only for an approved digital loan and close when that loan's due date passes. The backend withholds a licensed file URL from guests, unconnected readers and readers without an approved, unexpired digital loan.
+- **Organisation join code.** The librarian's policy form holds a code such as `SC-ACAD`, separate from any ScholarScroll login password. Readers enter it (case-insensitively) with their class/section for a school, branch/section/ERP ID for a college, or library card for a public library. Changing the code migrates existing members, published resources and open loans instead of stranding them.
+- **Connected-reader roster.** The desk lists every connected reader with name, email, class and section or branch/section/ERP ID, library code, join date, last access time, reminder preference and verification state. A librarian can verify or disconnect a reader; a removed reader must re-enter the code and be verified again.
+- **Code-gated resources.** Librarians publish templates, test papers, practice sheets, lecture notes and book links from the desk. Only readers connected with the same library code can see or open them, and the resource panel stays locked for guests and unconnected accounts.
+- **Email reminders.** Readers can switch reminders on or off from their membership card. A note is recorded/sent on the day a copy is issued, exactly `reminderDaysBefore` days before the due date (default 2), and on the due date, with the book title and return or access-expiry date. The static build keeps a readable local outbox; the backend delivers over SMTP when configured, and an hourly worker sends due notes even when no librarian has the desk open.
+- Static/demo mode keeps circulation, members, resources and reminders in browser storage. Connecting the Python/SQLite backend persists the same records on the server so every signed-in librarian and student sees the shared ledger.
+
 ### Modern bestsellers spotlight
 - The bottom of the premium page previews popular modern titles that still have no supplied reader copy: *Rich Dad Poor Dad*, *The 7 Habits of Highly Effective People* and *How to Win Friends and Influence People*.
 - These works are **still in copyright**, so the app stores metadata and a cover reference only. It does **not** bundle or fetch their full text.
@@ -135,6 +148,7 @@
 - Premium plans, quotes, orders and entitlements; the server recalculates every price and voucher discount.
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
 - A cached Hindi text proxy for Archive.org `_djvu.txt` files.
+- Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. SMTP delivery is optional; without it the server records simulated reminders.
 - Static hosting for the whole front end, so `http://127.0.0.1:8000/` serves the app and API together.
 - The front end probes same-origin `/api`, then `127.0.0.1:8000` and `localhost:8000`. If none answer, it falls back to the original local demo mode, so the static GitHub Pages build still works.
 
@@ -209,8 +223,14 @@ Backend environment variables:
 | `SCHOLARSCROLL_DB` | SQLite file path | `<data>/scholarscroll.sqlite3` |
 | `SCHOLARSCROLL_HINDI_FIXTURES` | Folder of `<key>.txt` fixtures instead of downloading Hindi texts | unset |
 | `SCHOLARSCROLL_HINDI_CACHE_DAYS` | Hindi text cache lifetime | `30` |
+| `SCHOLARSCROLL_SMTP_HOST` | SMTP host for academic reminder email | unset (simulated) |
+| `SCHOLARSCROLL_SMTP_PORT` | SMTP port | `25` |
+| `SCHOLARSCROLL_SMTP_USER` | SMTP username | unset |
+| `SCHOLARSCROLL_SMTP_PASSWORD` | SMTP password | unset |
+| `SCHOLARSCROLL_SMTP_FROM` | From address | `library@scholarscroll.local` |
+| `SCHOLARSCROLL_SMTP_TLS` | `0` disables STARTTLS | enabled |
 
-API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`.
+API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
 
 The server binds to loopback only by default. If you expose it on a LAN, put it behind HTTPS and a reverse proxy; bearer tokens and demo payments are not hardened for the public internet.
 
@@ -255,14 +275,16 @@ SQLite is suitable for a small single-instance deployment. If you need multiple 
 index.html                 Application shell, metadata, footer
 css/styles.css             Daylight/Midnight interface themes, paginated reader, certificate styles
 js/data.js                 Config, demo identities, schema v8 seed state, premium + Hindi catalog
+js/academic.js             Academic subjects, 24 course records, join/resource/reminder validation and circulation helpers
 js/api.js                  Gutendex client and normalization
-js/backend.js              Backend client: probe, token, auth, devices, purchases, vouchers, Hindi URLs
+js/backend.js              Backend client: probe, token, auth, devices, purchases, vouchers, Hindi URLs, academic circulation
 js/reader.js               Text/PDF engines, IndexedDB cache, reader UI
-js/app.js                  State store, auth, router, views, badges/certificates, Hindi shelf, server sync
+js/app.js                  State store, auth, router, views, badges/certificates, Hindi shelf, academic desk, server sync
 js/vendor/qrcode.js        MIT qrcode-generator by Kazuhiko Arase
 server/app.py              Zero-dependency Python/SQLite backend (API + static hosting)
 server/data/               Local SQLite database (git-ignored, created on first run)
 assets/                    Optimized logo, favicon, PWA icons
+assets/academic/           Academic shelf jackets (generated SVG covers)
 assets/premium/            User-supplied premium PDF reader editions
 assets/library/            Free bundled reader editions (Nehru + seven classics) and their jackets
 assets/text/               Bundled gzipped Hindi texts + manifest.json (instant, offline)

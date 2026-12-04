@@ -309,6 +309,79 @@
       return this.request("/vouchers");
     }
 
+    /* ---- academic circulation ---------------------------------------- */
+
+    async academicState() {
+      return this.request("/academic/state");
+    }
+
+    async publishAcademicBook(book) {
+      return this.request("/academic/books", { method: "POST", body: { book } });
+    }
+
+    async removeAcademicBook(bookKey) {
+      return this.request(`/academic/books/${encodeURIComponent(bookKey)}`, { method: "DELETE" });
+    }
+
+    async saveAcademicProfile(profile) {
+      return this.request("/academic/profile", { method: "POST", body: { profile } });
+    }
+
+    async requestAcademicLoan(payload) {
+      return this.request("/academic/loans", { method: "POST", body: payload });
+    }
+
+    async updateAcademicLoan(loanId, action) {
+      return this.request(`/academic/loans/${encodeURIComponent(loanId)}/${encodeURIComponent(action)}`, {
+        method: "POST",
+        body: {}
+      });
+    }
+
+    async joinAcademicLibrary(payload) {
+      return this.request("/academic/join", { method: "POST", body: payload });
+    }
+
+    async leaveAcademicLibrary() {
+      return this.request("/academic/membership/leave", { method: "POST", body: {} });
+    }
+
+    async updateAcademicReminders(enabled) {
+      return this.request("/academic/reminders/preferences", { method: "POST", body: { enabled: Boolean(enabled) } });
+    }
+
+    async academicMembers() {
+      return this.request("/academic/members");
+    }
+
+    async verifyAcademicMember(userId) {
+      return this.request(`/academic/members/${encodeURIComponent(userId)}/verify`, { method: "POST", body: {} });
+    }
+
+    async removeAcademicMember(userId) {
+      return this.request(`/academic/members/${encodeURIComponent(userId)}/remove`, { method: "POST", body: {} });
+    }
+
+    async academicResources() {
+      return this.request("/academic/resources");
+    }
+
+    async publishAcademicResource(resource) {
+      return this.request("/academic/resources", { method: "POST", body: { resource } });
+    }
+
+    async removeAcademicResource(resourceId) {
+      return this.request(`/academic/resources/${encodeURIComponent(resourceId)}`, { method: "DELETE" });
+    }
+
+    async academicReminders() {
+      return this.request("/academic/reminders");
+    }
+
+    async runAcademicReminders() {
+      return this.request("/academic/reminders/run", { method: "POST", body: {} });
+    }
+
     async hindiBooks() {
       return this.request("/hindi/books", { auth: false });
     }

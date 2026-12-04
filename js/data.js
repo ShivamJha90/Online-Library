@@ -1725,6 +1725,14 @@
       kicker: "हिंदी में पढ़ें",
       level: "हिंदी · मुफ़्त",
       blurb: "हिंदी की अमर कृतियाँ — मुफ़्त, बिना शुल्क, सीधे ब्राउज़र में।"
+    },
+    {
+      key: "academic",
+      label: "Academic",
+      kicker: "CSE · Cyber · AI · IoT",
+      level: "Course reference · circulation desk",
+      blurb: "Textbooks and reference titles for CSE, cyber security, data science, AI, ML and IoT, with real shelf availability and a librarian-managed loan desk.",
+      route: "academic"
     }
   ];
 
@@ -4522,6 +4530,113 @@
     },
     /* Discount vouchers issued with certificates, keyed by certificate ID. */
     rewardClaims: {},
+    /* Academic circulation. Bundled records live in js/academic.js; this list
+       holds only books published from the librarian desk. Loans are kept in
+       one flat ledger so a student and a librarian see the same record. */
+    academicBooks: [],
+    academicCounts: {},
+    /* Readers connect to one institution with the join code the librarian
+       shares. The roster is what the desk reviews, including the class or
+       branch details and the last time each reader opened the library. */
+    academicMembers: [
+      {
+        id: "member-student-maya",
+        userId: "student-maya",
+        libraryCode: "SC-ACAD",
+        name: "Maya Chen",
+        email: "maya@scholarscroll.local",
+        role: "college",
+        className: "",
+        section: "A",
+        branch: "B.Tech CSE",
+        erpId: "0261CYS009",
+        cardNumber: "",
+        remindersEnabled: true,
+        verified: true,
+        status: "active",
+        joinedAt: isoFromNow(-45),
+        lastAccessAt: isoFromNow(-1)
+      }
+    ],
+    /* Code-gated templates, test papers and practice sheets published by a
+       librarian. Only members of the same library code can open them. */
+    academicResources: [
+      {
+        id: "resource-demo-ostep-practice",
+        libraryCode: "SC-ACAD",
+        title: "Operating Systems practice sheet",
+        type: "practice-sheet",
+        subject: "Operating systems",
+        description: "Chapter-by-chapter OSTEP homework prompts for revision before the systems paper.",
+        url: "https://pages.cs.wisc.edu/~remzi/OSTEP/Homework/homework.html",
+        addedBy: "admin-elena",
+        addedAt: isoFromNow(-12)
+      },
+      {
+        id: "resource-demo-dbms-template",
+        libraryCode: "SC-ACAD",
+        title: "DBMS normalisation checklist",
+        type: "template",
+        subject: "Databases",
+        description: "A one-page checklist for functional dependencies, normal forms and schema review.",
+        url: "https://www.db-book.com/",
+        addedBy: "admin-elena",
+        addedAt: isoFromNow(-8)
+      }
+    ],
+    /* A local outbox of reminder emails. The optional backend can deliver the
+       same notes over SMTP; static mode keeps them here as a readable record. */
+    academicReminders: [],
+    academicLoans: [
+      {
+        id: "loan-demo-maya-algorithms",
+        bookKey: "academic-introduction-to-algorithms",
+        bookTitle: "Introduction to Algorithms",
+        userId: "student-maya",
+        studentName: "Maya Chen",
+        erpId: "0261CYS009",
+        email: "maya@scholarscroll.local",
+        pickupDate: dayFromNow(-5),
+        dueAt: isoFromNow(5),
+        returnedAt: null,
+        status: "active",
+        purpose: "Algorithms revision for the end-semester paper.",
+        format: "physical",
+        finePerDay: 5,
+        createdAt: isoFromNow(-6),
+        source: "demo"
+      },
+      {
+        id: "loan-demo-maya-networks",
+        bookKey: "academic-computer-networks",
+        bookTitle: "Computer Networks",
+        userId: "student-maya",
+        studentName: "Maya Chen",
+        erpId: "0261CYS009",
+        email: "maya@scholarscroll.local",
+        pickupDate: dayFromNow(-20),
+        dueAt: isoFromNow(-3),
+        returnedAt: null,
+        status: "active",
+        purpose: "Lab assignment on routing protocols.",
+        format: "physical",
+        finePerDay: 5,
+        createdAt: isoFromNow(-21),
+        source: "demo"
+      }
+    ],
+    libraryProfile: {
+      name: "ScholarScroll Academic Library",
+      kind: "College library",
+      code: "SC-ACAD",
+      erpPattern: "^0261CYS\\d{3}$",
+      erpHint: "0261CYS followed by three digits, for example 0261CYS009",
+      defaultLoanDays: 14,
+      finePerDay: 5,
+      contactEmail: "library@scholarscroll.local",
+      maxLoans: 4,
+      reminderDaysBefore: 2
+    },
     preferences: {
       searchQuery: "",
       shareBaseUrl: "",

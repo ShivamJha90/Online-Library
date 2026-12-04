@@ -11,6 +11,7 @@ library and SQLite. It provides:
 * paid premium plans, orders and entitlements
 * single-use, email-bound certificate discount vouchers
 * a cached Hindi catalogue/text proxy for public-domain Archive.org scans
+* an academic catalogue, shared circulation policy and loan ledger
 * static hosting for the ScholarScroll front end
 
 Run it with:
@@ -31,6 +32,12 @@ SCHOLARSCROLL_DB                SQLite file path (default <data>/scholarscroll.s
 SCHOLARSCROLL_HINDI_FIXTURES    optional folder of "<key>.txt" fixtures used
                                 instead of downloading Hindi texts (tests/offline)
 SCHOLARSCROLL_HINDI_CACHE_DAYS  cache lifetime for downloaded texts (default 30)
+SCHOLARSCROLL_SMTP_HOST         SMTP host for academic reminder email (optional)
+SCHOLARSCROLL_SMTP_PORT         SMTP port (default 25; 587 with TLS is common)
+SCHOLARSCROLL_SMTP_USER         SMTP username (optional)
+SCHOLARSCROLL_SMTP_PASSWORD     SMTP password (optional)
+SCHOLARSCROLL_SMTP_FROM         From address (default library@scholarscroll.local)
+SCHOLARSCROLL_SMTP_TLS          "0" disables STARTTLS (default on)
 """
 
 from __future__ import annotations
@@ -42,14 +49,17 @@ import mimetypes
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
 import sys
+import threading
 import time
 import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -72,6 +82,13 @@ SESSION_VALID_DAYS = 30
 MAX_JSON_BODY = 1024 * 1024
 MAX_HINDI_BYTES = 8 * 1024 * 1024
 HINDI_USER_AGENT = "ScholarScroll/1.0 (local library demo; +https://github.com/ShivamJha90/Online-Library)"
+
+SMTP_HOST = os.environ.get("SCHOLARSCROLL_SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("SCHOLARSCROLL_SMTP_PORT") or "25")
+SMTP_USER = os.environ.get("SCHOLARSCROLL_SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SCHOLARSCROLL_SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SCHOLARSCROLL_SMTP_FROM") or "library@scholarscroll.local"
+SMTP_TLS = os.environ.get("SCHOLARSCROLL_SMTP_TLS", "1") != "0"
 
 PLANS = {
     "monthly": {
@@ -438,6 +455,13 @@ def clean_text(value: object, limit: int = 200) -> str:
     return str(value or "").strip()[:limit]
 
 
+def as_int(value: object, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 class ApiError(Exception):
     def __init__(self, message: str, status: int = 400, code: str = "bad_request"):
         super().__init__(message)
@@ -538,10 +562,100 @@ CREATE TABLE IF NOT EXISTS hindi_texts (
     fetched_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS academic_profile (
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    name             TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    code             TEXT NOT NULL,
+    erp_pattern      TEXT NOT NULL,
+    erp_hint         TEXT NOT NULL,
+    default_loan_days INTEGER NOT NULL,
+    fine_per_day     INTEGER NOT NULL,
+    contact_email    TEXT NOT NULL,
+    max_loans        INTEGER NOT NULL,
+    reminder_days_before INTEGER NOT NULL DEFAULT 2,
+    updated_at       TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS academic_members (
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    library_code      TEXT NOT NULL,
+    name              TEXT NOT NULL,
+    email             TEXT NOT NULL,
+    role              TEXT NOT NULL DEFAULT 'college',
+    class_name        TEXT NOT NULL DEFAULT '',
+    section           TEXT NOT NULL DEFAULT '',
+    branch            TEXT NOT NULL DEFAULT '',
+    erp_id            TEXT NOT NULL DEFAULT '',
+    card_number       TEXT NOT NULL DEFAULT '',
+    reminders_enabled INTEGER NOT NULL DEFAULT 1,
+    verified          INTEGER NOT NULL DEFAULT 0,
+    status            TEXT NOT NULL DEFAULT 'active',
+    joined_at         TEXT NOT NULL,
+    last_access_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS academic_resources (
+    id           TEXT PRIMARY KEY,
+    library_code TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    created_by   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS academic_reminders (
+    id         TEXT PRIMARY KEY,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    loan_id    TEXT NOT NULL DEFAULT '',
+    email      TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    subject    TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    status     TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS academic_books (
+    key        TEXT PRIMARY KEY,
+    payload    TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS academic_loans (
+    id             TEXT PRIMARY KEY,
+    book_key       TEXT NOT NULL,
+    book_title     TEXT NOT NULL,
+    library_code   TEXT NOT NULL DEFAULT '',
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    student_name   TEXT NOT NULL,
+    erp_id         TEXT NOT NULL,
+    email          TEXT NOT NULL,
+    purpose        TEXT NOT NULL DEFAULT '',
+    format         TEXT NOT NULL DEFAULT 'physical',
+    pickup_date    TEXT NOT NULL,
+    requested_days INTEGER NOT NULL,
+    due_at         TEXT,
+    returned_at    TEXT,
+    status         TEXT NOT NULL,
+    fine_per_day   INTEGER NOT NULL DEFAULT 0,
+    renewals       INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT NOT NULL,
+    approved_at    TEXT,
+    closed_at      TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_devices_user ON devices(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_vouchers_user ON vouchers(user_id);
+CREATE INDEX IF NOT EXISTS idx_academic_loans_user ON academic_loans(user_id);
+CREATE INDEX IF NOT EXISTS idx_academic_loans_book ON academic_loans(book_key);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_academic_members_user ON academic_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_academic_resources_code ON academic_resources(library_code);
+CREATE INDEX IF NOT EXISTS idx_academic_reminders_user ON academic_reminders(user_id);
 """
 
 SEED_USERS = [
@@ -561,12 +675,32 @@ SEED_USERS = [
     },
 ]
 
+DEFAULT_ACADEMIC_PROFILE = {
+    "name": "ScholarScroll Academic Library",
+    "kind": "College library",
+    "code": "SC-ACAD",
+    "erp_pattern": r"^0261CYS\d{3}$",
+    "erp_hint": "0261CYS followed by three digits, for example 0261CYS009",
+    "default_loan_days": 14,
+    "fine_per_day": 5,
+    "contact_email": "library@scholarscroll.local",
+    "max_loans": 4,
+}
+
+
+def ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in columns:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
 
 def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = connect()
     try:
         conn.executescript(SCHEMA)
+        ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
+        ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
         now = iso()
         for seed in SEED_USERS:
             row = conn.execute("SELECT id FROM users WHERE email = ?", (seed["email"],)).fetchone()
@@ -579,6 +713,18 @@ def init_db() -> None:
             conn.execute(
                 "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
                 (seed["id"], now),
+            )
+        profile = conn.execute("SELECT id FROM academic_profile WHERE id = 1").fetchone()
+        if not profile:
+            p = DEFAULT_ACADEMIC_PROFILE
+            conn.execute(
+                """INSERT INTO academic_profile
+                   (id, name, kind, code, erp_pattern, erp_hint, default_loan_days,
+                    fine_per_day, contact_email, max_loans, reminder_days_before, updated_at)
+                   VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (p["name"], p["kind"], p["code"], p["erp_pattern"], p["erp_hint"],
+                 p["default_loan_days"], p["fine_per_day"], p["contact_email"],
+                 p["max_loans"], 2, now),
             )
         conn.commit()
     finally:
@@ -657,6 +803,345 @@ def vouchers_for(conn: sqlite3.Connection, user_id: str) -> list[dict]:
             }
         )
     return result
+
+
+def academic_profile(conn: sqlite3.Connection) -> dict:
+    row = conn.execute("SELECT * FROM academic_profile WHERE id = 1").fetchone()
+    if not row:
+        p = DEFAULT_ACADEMIC_PROFILE
+        return {
+            "name": p["name"],
+            "kind": p["kind"],
+            "code": p["code"],
+            "erpPattern": p["erp_pattern"],
+            "erpHint": p["erp_hint"],
+            "defaultLoanDays": p["default_loan_days"],
+            "finePerDay": p["fine_per_day"],
+            "contactEmail": p["contact_email"],
+            "maxLoans": p["max_loans"],
+            "reminderDaysBefore": 2,
+        }
+    return {
+        "name": row["name"],
+        "kind": row["kind"],
+        "code": row["code"],
+        "erpPattern": row["erp_pattern"],
+        "erpHint": row["erp_hint"],
+        "defaultLoanDays": row["default_loan_days"],
+        "finePerDay": row["fine_per_day"],
+        "contactEmail": row["contact_email"],
+        "maxLoans": row["max_loans"],
+        "reminderDaysBefore": row["reminder_days_before"],
+        "updatedAt": row["updated_at"],
+    }
+
+
+def academic_books_for(conn: sqlite3.Connection) -> list[dict]:
+    result = []
+    for row in conn.execute("SELECT * FROM academic_books ORDER BY created_at DESC"):
+        try:
+            book = json.loads(row["payload"])
+        except (TypeError, ValueError):
+            continue
+        if isinstance(book, dict) and book.get("key") and book.get("title"):
+            book.setdefault("source", "academic")
+            book.setdefault("collection", "Academic library")
+            result.append(book)
+    return result
+
+
+def academic_loan_public(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "bookKey": row["book_key"],
+        "bookTitle": row["book_title"],
+        "libraryCode": row["library_code"] if "library_code" in row.keys() else "",
+        "userId": row["user_id"],
+        "studentName": row["student_name"],
+        "erpId": row["erp_id"],
+        "email": row["email"],
+        "purpose": row["purpose"],
+        "format": row["format"],
+        "pickupDate": row["pickup_date"],
+        "requestedDays": row["requested_days"],
+        "dueAt": row["due_at"],
+        "returnedAt": row["returned_at"],
+        "status": row["status"],
+        "finePerDay": row["fine_per_day"],
+        "renewals": row["renewals"],
+        "createdAt": row["created_at"],
+        "approvedAt": row["approved_at"],
+        "closedAt": row["closed_at"],
+        "source": "server",
+    }
+
+
+def academic_loans_for(conn: sqlite3.Connection, user_id: str | None = None) -> list[dict]:
+    if user_id:
+        rows = conn.execute(
+            "SELECT * FROM academic_loans WHERE user_id = ? ORDER BY created_at DESC",
+            (user_id,),
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM academic_loans ORDER BY created_at DESC").fetchall()
+    return [academic_loan_public(row) for row in rows]
+
+
+def academic_issued_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT book_key, COUNT(*) AS issued FROM academic_loans "
+        "WHERE status IN ('requested', 'active') GROUP BY book_key"
+    ).fetchall()
+    return {row["book_key"]: row["issued"] for row in rows}
+
+
+def academic_member_public(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "userId": row["user_id"],
+        "libraryCode": row["library_code"],
+        "name": row["name"],
+        "email": row["email"],
+        "role": row["role"],
+        "className": row["class_name"],
+        "section": row["section"],
+        "branch": row["branch"],
+        "erpId": row["erp_id"],
+        "cardNumber": row["card_number"],
+        "remindersEnabled": bool(row["reminders_enabled"]),
+        "verified": bool(row["verified"]),
+        "status": row["status"],
+        "joinedAt": row["joined_at"],
+        "lastAccessAt": row["last_access_at"],
+    }
+
+
+def academic_member_for(conn: sqlite3.Connection, user_id: str) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM academic_members WHERE user_id = ?", (user_id,)
+    ).fetchone()
+
+
+def academic_members_for(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM academic_members WHERE status != 'removed' ORDER BY joined_at DESC"
+    ).fetchall()
+    return [academic_member_public(row) for row in rows]
+
+
+def academic_resources_for(conn: sqlite3.Connection, library_code: str) -> list[dict]:
+    result = []
+    for row in conn.execute(
+        "SELECT * FROM academic_resources WHERE library_code = ? ORDER BY created_at DESC",
+        (library_code,),
+    ):
+        try:
+            payload = json.loads(row["payload"])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(payload, dict) or not payload.get("title"):
+            continue
+        payload["id"] = row["id"]
+        payload["libraryCode"] = row["library_code"]
+        payload["addedBy"] = row["created_by"]
+        payload["addedAt"] = row["created_at"]
+        result.append(payload)
+    return result
+
+
+def academic_reminder_public(row: sqlite3.Row) -> dict:
+    keys = row.keys()
+    return {
+        "id": row["id"],
+        "key": row["dedupe_key"],
+        "loanId": row["loan_id"],
+        "userId": row["user_id"],
+        "email": row["email"],
+        "kind": row["kind"],
+        "subject": row["subject"],
+        "body": row["body"],
+        "status": row["status"],
+        "sentAt": row["created_at"],
+        "bookTitle": row["book_title"] if "book_title" in keys else "",
+        "name": row["member_name"] if "member_name" in keys else "",
+        "libraryCode": row["member_library_code"] if "member_library_code" in keys else "",
+    }
+
+
+def academic_reminders_for(conn: sqlite3.Connection, user_id: str | None = None) -> list[dict]:
+    query = (
+        "SELECT r.*, COALESCE(l.book_title, '') AS book_title, "
+        "COALESCE(u.name, '') AS member_name, COALESCE(m.library_code, '') AS member_library_code "
+        "FROM academic_reminders r "
+        "LEFT JOIN academic_loans l ON l.id = r.loan_id "
+        "LEFT JOIN users u ON u.id = r.user_id "
+        "LEFT JOIN academic_members m ON m.user_id = r.user_id "
+    )
+    if user_id:
+        rows = conn.execute(
+            query + "WHERE r.user_id = ? ORDER BY r.created_at DESC LIMIT 200",
+            (user_id,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            query + "ORDER BY r.created_at DESC LIMIT 300"
+        ).fetchall()
+    return [academic_reminder_public(row) for row in rows]
+
+
+def send_reminder_email(email: str, subject: str, body: str) -> str:
+    """Deliver over SMTP when configured, otherwise keep a simulated record."""
+    if not SMTP_HOST:
+        return "simulated"
+    try:
+        message = EmailMessage()
+        message["From"] = SMTP_FROM
+        message["To"] = email
+        message["Subject"] = subject
+        message.set_content(body)
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=12) as client:
+            if SMTP_TLS:
+                client.starttls()
+            if SMTP_USER:
+                client.login(SMTP_USER, SMTP_PASSWORD)
+            client.send_message(message)
+        return "sent"
+    except Exception:  # noqa: BLE001 - a mail failure must not break the ledger
+        traceback.print_exc()
+        return "failed"
+
+
+def academic_reminder_candidates(
+    conn: sqlite3.Connection, profile: dict, now: datetime | None = None
+) -> list[dict]:
+    now = now or utc_now()
+    today = now.date()
+    today_key = today.isoformat()
+    days_before = max(1, min(7, as_int(profile.get("reminderDaysBefore") or 2, 2)))
+    members = conn.execute(
+        "SELECT * FROM academic_members WHERE status = 'active' AND reminders_enabled = 1"
+    ).fetchall()
+    result: list[dict] = []
+    seen: set[str] = set()
+
+    def push(loan: sqlite3.Row, member: sqlite3.Row, kind: str, subject: str, lead: str) -> None:
+        key = f"{loan['id']}:{kind}:{today_key}"
+        if key in seen:
+            return
+        seen.add(key)
+        due_row = loan["due_at"]
+        due = parse_iso(due_row)
+        due_text = due.date().isoformat() if due else "date pending"
+        body = "\n".join([
+            f"Hello {member['name'] or loan['student_name'] or 'reader'},",
+            "",
+            lead,
+            "",
+            f"Book: {loan['book_title'] or 'Academic title'}",
+            f"{'Digital access ends' if loan['format'] == 'digital' else 'Return by'}: {due_text}",
+            "",
+            f"Library: {profile.get('name') or 'Academic library'} ({profile.get('code') or ''})",
+            f"Library desk: {profile.get('contactEmail') or 'contact your librarian'}",
+            "",
+            "You can turn these reminders off from your academic library membership card.",
+        ])
+        result.append({
+            "key": key,
+            "kind": kind,
+            "loanId": loan["id"],
+            "userId": member["user_id"],
+            "name": member["name"],
+            "email": member["email"] or loan["email"] or "",
+            "bookTitle": loan["book_title"] or "Academic title",
+            "dueAt": due_row,
+            "format": loan["format"] or "physical",
+            "libraryCode": member["library_code"],
+            "subject": subject,
+            "body": body,
+        })
+
+    for member in members:
+        loans = conn.execute(
+            "SELECT * FROM academic_loans WHERE user_id = ? AND status = 'active' AND returned_at IS NULL",
+            (member["user_id"],),
+        ).fetchall()
+        for loan in loans:
+            due = parse_iso(loan["due_at"])
+            if not due:
+                continue
+            diff = (due.date() - today).days
+            if diff < 0:
+                push(loan, member, "overdue",
+                     "Your digital access has expired" if loan["format"] == "digital" else "Your library book is overdue",
+                     "Your access to this digital edition has ended. Borrow it again or contact the desk if you still need it." if loan["format"] == "digital"
+                     else "This loan is past its return date. Please return the copy and settle any fine at the desk.")
+            elif diff == 0:
+                push(loan, member, "due-today",
+                     "Your digital access ends today" if loan["format"] == "digital" else "Your library book is due today",
+                     "Your access to this digital edition ends today." if loan["format"] == "digital"
+                     else "Please return this copy to the library today.")
+            elif diff == days_before:
+                push(loan, member, "due-soon",
+                     "Your digital access ends soon" if loan["format"] == "digital" else "Your library book is due soon",
+                     f"Your access to this digital edition ends in {diff} day(s)." if loan["format"] == "digital"
+                     else f"This copy is due back in {diff} day(s).")
+            approved = parse_iso(loan["approved_at"])
+            if approved and approved.date() == today:
+                push(loan, member, "borrowed", "A book was issued to you today",
+                     "Your digital edition is ready. Access starts today and ends on the date below." if loan["format"] == "digital"
+                     else "This copy has been issued to you. Collect it from the shelf if you have not already.")
+    return result
+
+
+def run_academic_reminders(conn: sqlite3.Connection, profile: dict) -> list[dict]:
+    sent: list[dict] = []
+    for reminder in academic_reminder_candidates(conn, profile):
+        exists = conn.execute(
+            "SELECT 1 FROM academic_reminders WHERE dedupe_key = ?", (reminder["key"],)
+        ).fetchone()
+        if exists:
+            continue
+        status = send_reminder_email(reminder["email"], reminder["subject"], reminder["body"]) if reminder["email"] else "skipped"
+        reminder_id = f"academic-reminder-{secrets.token_hex(8)}"
+        created = iso()
+        conn.execute(
+            """INSERT INTO academic_reminders
+               (id, dedupe_key, user_id, loan_id, email, kind, subject, body, status, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (reminder_id, reminder["key"], reminder["userId"], reminder["loanId"],
+             reminder["email"], reminder["kind"], reminder["subject"], reminder["body"], status, created),
+        )
+        sent.append({
+            **reminder,
+            "id": reminder_id,
+            "status": status,
+            "sentAt": created,
+        })
+    conn.commit()
+    return sent
+
+
+def academic_reminder_worker(stop: threading.Event) -> None:
+    """Deliver due academic notes even when no librarian is on the desk.
+
+    The schedule is day-based and every note has a dedupe key, so an hourly
+    pass is safe: it sends the issue-day note, the note exactly
+    `reminder_days_before` days before the due date, the due-date note and the
+    overdue/access-expired note once each. Without SMTP the same pass records
+    simulated rows, which keeps the desk outbox complete in demo mode.
+    """
+    while not stop.is_set():
+        try:
+            conn = connect()
+            try:
+                profile = academic_profile(conn)
+                run_academic_reminders(conn, profile)
+            finally:
+                conn.close()
+        except Exception:
+            traceback.print_exc()
+        if stop.wait(3600):
+            break
 
 
 def orders_for(conn: sqlite3.Connection, user_id: str, limit: int = 30) -> list[dict]:
@@ -1173,7 +1658,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "serverTime": iso(),
                         "maxDevices": MAX_DEVICES,
                         "hindiBooks": len(HINDI_BOOKS),
-                        "features": ["auth", "devices", "premium", "vouchers", "hindi"],
+                        "features": ["auth", "devices", "premium", "vouchers", "hindi", "academic"],
                     },
                 )
                 return
@@ -1331,6 +1816,549 @@ class ApiHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"ok": True, "devices": devices_for(conn, user["id"])})
             return
 
+        # ---- academic circulation -------------------------------------
+        if path == "/api/academic/state" and method == "GET":
+            # Public visitors may read the shelf and aggregate copy counts.
+            # Loans, the roster, reminders and code-gated resources are only
+            # returned to a signed-in reader or librarian.
+            profile = academic_profile(conn)
+            header = self.headers.get("Authorization", "")
+            has_bearer = header.lower().startswith("bearer ") and header[7:].strip()
+            member = None
+            members: list[dict] = []
+            resources: list[dict] = []
+            reminders: list[dict] = []
+            loans: list[dict] = []
+            role = "guest"
+            if has_bearer:
+                user, _ = require_auth(conn, self)
+                role = user["role"]
+                is_admin = role == "admin"
+                loans = academic_loans_for(conn, None if is_admin else user["id"])
+                if is_admin:
+                    members = academic_members_for(conn)
+                    resources = academic_resources_for(conn, profile["code"])
+                    reminders = academic_reminders_for(conn)
+                else:
+                    row = academic_member_for(conn, user["id"])
+                    if row and row["status"] != "removed":
+                        conn.execute(
+                            "UPDATE academic_members SET last_access_at = ? WHERE user_id = ?",
+                            (iso(), user["id"]),
+                        )
+                        conn.commit()
+                        member = academic_member_public(
+                            conn.execute("SELECT * FROM academic_members WHERE user_id = ?", (user["id"],)).fetchone()
+                        )
+                        resources = academic_resources_for(conn, member["libraryCode"])
+                    reminders = academic_reminders_for(conn, user["id"])
+            books = academic_books_for(conn)
+            if role != "admin":
+                # A desk-published digital edition is only readable through an
+                # active loan, so never hand its file URL to guests or readers
+                # who have not been approved. Bundled open-access titles are
+                # served by the client and are not part of this list.
+                allowed_digital = set()
+                now = utc_now()
+                for loan in loans:
+                    if loan.get("format") != "digital" or loan.get("status") != "active":
+                        continue
+                    if loan.get("returnedAt"):
+                        continue
+                    due = parse_iso(loan.get("dueAt"))
+                    if due and due < now:
+                        continue
+                    if loan.get("bookKey"):
+                        allowed_digital.add(loan["bookKey"])
+                books = [
+                    (
+                        {**book, "digitalUrl": "", "digitalLabel": ""}
+                        if book.get("digitalUrl") and book.get("key") not in allowed_digital
+                        else book
+                    )
+                    for book in books
+                ]
+            self.send_json(
+                200,
+                {
+                    "profile": profile,
+                    "books": books,
+                    "loans": loans,
+                    "counts": academic_issued_counts(conn),
+                    "member": member,
+                    "members": members,
+                    "resources": resources,
+                    "reminders": reminders,
+                    "role": role,
+                },
+            )
+            return
+
+        if path == "/api/academic/books" and method == "POST":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can publish academic titles.", 403, "admin_required")
+            payload = self.read_json()
+            book = payload.get("book")
+            if not isinstance(book, dict):
+                raise ApiError("A book record is required.", 400, "book_invalid")
+            key = clean_text(book.get("key"), 120)
+            title = clean_text(book.get("title"), 160)
+            author = clean_text(book.get("author"), 140)
+            if not key or len(title) < 2 or len(author) < 2:
+                raise ApiError("A key, title and author are required.", 400, "book_invalid")
+            book["key"] = key
+            book["title"] = title
+            book["author"] = author
+            book.setdefault("source", "academic")
+            conn.execute(
+                """INSERT INTO academic_books (key, payload, created_by, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET payload = excluded.payload""",
+                (key, json.dumps(book, ensure_ascii=False), user["id"], iso()),
+            )
+            conn.commit()
+            self.send_json(201, {"ok": True, "book": book})
+            return
+
+        if path.startswith("/api/academic/books/") and method == "DELETE":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can remove academic titles.", 403, "admin_required")
+            key = path.rsplit("/", 1)[-1]
+            open_loans = conn.execute(
+                "SELECT COUNT(*) AS total FROM academic_loans WHERE book_key = ? AND status IN ('requested', 'active')",
+                (key,),
+            ).fetchone()["total"]
+            if open_loans:
+                raise ApiError("This title still has open requests or loans.", 409, "book_has_loans")
+            conn.execute("DELETE FROM academic_books WHERE key = ?", (key,))
+            conn.commit()
+            self.send_json(200, {"ok": True, "key": key})
+            return
+
+        if path == "/api/academic/profile" and method == "POST":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can change the circulation policy.", 403, "admin_required")
+            payload = self.read_json()
+            profile = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+            name = clean_text(profile.get("name"), 120)
+            kind = clean_text(profile.get("kind"), 60) or "College library"
+            code = re.sub(r"[^A-Z0-9-]", "", clean_text(profile.get("code"), 30).upper()) or "LIB-01"
+            pattern = clean_text(profile.get("erpPattern"), 120) or DEFAULT_ACADEMIC_PROFILE["erp_pattern"]
+            hint = clean_text(profile.get("erpHint"), 120) or DEFAULT_ACADEMIC_PROFILE["erp_hint"]
+            email = clean_text(profile.get("contactEmail"), 160)
+            try:
+                re.compile(pattern)
+            except re.error:
+                raise ApiError("The ERP pattern is not a valid regular expression.", 400, "erp_pattern_invalid")
+            if not name:
+                raise ApiError("A library name is required.", 400, "profile_invalid")
+            if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+                raise ApiError("Enter a valid contact email address.", 400, "email_invalid")
+            loan_days = max(1, min(90, as_int(profile.get("defaultLoanDays") or 14, 14)))
+            fine = max(0, min(100, as_int(profile.get("finePerDay") or 0, 0)))
+            max_loans = max(1, min(20, as_int(profile.get("maxLoans") or 4, 4)))
+            reminder_days = max(1, min(7, as_int(profile.get("reminderDaysBefore") or 2, 2)))
+            previous = academic_profile(conn)
+            now = iso()
+            conn.execute(
+                """UPDATE academic_profile
+                   SET name = ?, kind = ?, code = ?, erp_pattern = ?, erp_hint = ?,
+                       default_loan_days = ?, fine_per_day = ?, contact_email = ?,
+                       max_loans = ?, reminder_days_before = ?, updated_at = ?
+                   WHERE id = 1""",
+                (name, kind, code, pattern, hint, loan_days, fine, email, max_loans, reminder_days, now),
+            )
+            if code != previous["code"]:
+                # Existing members keep their membership when the librarian
+                # rotates the join code, and published resources stay visible.
+                conn.execute(
+                    "UPDATE academic_members SET library_code = ? WHERE status = 'active'",
+                    (code,),
+                )
+                conn.execute(
+                    "UPDATE academic_resources SET library_code = ?",
+                    (code,),
+                )
+                conn.execute(
+                    "UPDATE academic_loans SET library_code = ? WHERE status IN ('requested', 'active')",
+                    (code,),
+                )
+            conn.commit()
+            self.send_json(200, {"ok": True, "profile": academic_profile(conn)})
+            return
+
+        # ---- academic membership, roster and code-gated resources ------
+        if path == "/api/academic/join" and method == "POST":
+            user, _ = require_auth(conn, self)
+            payload = self.read_json()
+            profile = academic_profile(conn)
+            kind = str(profile.get("kind") or "").lower()
+            default_role = "school" if "school" in kind else "public" if "public" in kind else "college"
+            role = clean_text(payload.get("role") or payload.get("memberRole"), 20)
+            role = role if role in ("school", "college", "public") else default_role
+            name = clean_text(payload.get("studentName") or user["name"], 50)
+            email = clean_text(payload.get("email") or user["email"], 160).lower()
+            code = re.sub(r"[^A-Z0-9-]", "", clean_text(payload.get("libraryCode"), 30).upper())
+            class_name = clean_text(payload.get("className"), 10)
+            section = clean_text(payload.get("section"), 3).upper()
+            branch = clean_text(payload.get("branch"), 50)
+            erp_id = clean_text(payload.get("erpId"), 32).upper()
+            card_number = re.sub(r"[^A-Z0-9-]", "", clean_text(payload.get("cardNumber"), 24).upper())
+            reminders_enabled = 0 if payload.get("remindersEnabled") is False else 1
+
+            if not re.match(r"^[A-Za-z][A-Za-z .'-]{2,49}$", name):
+                raise ApiError("Use 3-50 letters, spaces, apostrophes, dots or hyphens for the name.", 400, "name_invalid")
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+                raise ApiError("Enter a valid email address.", 400, "email_invalid")
+            if not code:
+                raise ApiError("Enter the join code your librarian shared.", 400, "code_required")
+            if code != profile["code"]:
+                raise ApiError("That join code does not match this library.", 403, "code_invalid")
+            if role == "school":
+                if not re.match(r"^(?:[1-9]|1[0-2]|KG|LKG|UKG)$", class_name, re.I):
+                    raise ApiError("Enter a class from 1 to 12.", 400, "class_invalid")
+                if not re.match(r"^[A-Z0-9]{1,3}$", section):
+                    raise ApiError("Enter a section, for example A.", 400, "section_invalid")
+            elif role == "college":
+                if len(branch) < 2:
+                    raise ApiError("Enter your branch or programme.", 400, "branch_invalid")
+                if not re.match(r"^[A-Z0-9]{1,3}$", section):
+                    raise ApiError("Enter a section, for example A.", 400, "section_invalid")
+                try:
+                    if not re.match(profile["erpPattern"], erp_id):
+                        raise ApiError(f"Enter an ERP ID like {profile['erpHint']}.", 400, "erp_invalid")
+                except re.error:
+                    raise ApiError("The library ERP pattern is invalid. Ask the librarian to fix it.", 500, "erp_pattern_invalid")
+            else:
+                if not re.match(r"^[A-Z0-9-]{4,24}$", card_number):
+                    raise ApiError("Enter a library card or membership number.", 400, "card_invalid")
+
+            existing = academic_member_for(conn, user["id"])
+            now = iso()
+            member_id = existing["id"] if existing else f"academic-member-{secrets.token_hex(8)}"
+            joined_at = existing["joined_at"] if existing and existing["status"] != "removed" else now
+            verified = 0 if (not existing or existing["status"] == "removed") else existing["verified"]
+            conn.execute(
+                """INSERT INTO academic_members
+                   (id, user_id, library_code, name, email, role, class_name, section, branch,
+                    erp_id, card_number, reminders_enabled, verified, status, joined_at, last_access_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     library_code = excluded.library_code, name = excluded.name, email = excluded.email,
+                     role = excluded.role, class_name = excluded.class_name, section = excluded.section,
+                     branch = excluded.branch, erp_id = excluded.erp_id, card_number = excluded.card_number,
+                     reminders_enabled = excluded.reminders_enabled, status = 'active',
+                     last_access_at = excluded.last_access_at""",
+                (member_id, user["id"], code, name, email, role, class_name if role == "school" else "",
+                 section if role in ("school", "college") else "", branch if role == "college" else "",
+                 erp_id if role == "college" else "", card_number if role == "public" else "",
+                 reminders_enabled, verified, joined_at, now),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM academic_members WHERE user_id = ?", (user["id"],)).fetchone()
+            self.send_json(201, {"ok": True, "member": academic_member_public(row)})
+            return
+
+        if path == "/api/academic/membership/leave" and method == "POST":
+            user, _ = require_auth(conn, self)
+            existing = academic_member_for(conn, user["id"])
+            if not existing:
+                raise ApiError("You are not connected to this library.", 404, "member_not_found")
+            conn.execute(
+                "UPDATE academic_members SET status = 'removed', verified = 0, last_access_at = ? WHERE user_id = ?",
+                (iso(), user["id"]),
+            )
+            conn.commit()
+            self.send_json(200, {"ok": True})
+            return
+
+        if path == "/api/academic/reminders/preferences" and method == "POST":
+            user, _ = require_auth(conn, self)
+            payload = self.read_json()
+            existing = academic_member_for(conn, user["id"])
+            if not existing:
+                raise ApiError("Connect to a library before changing reminders.", 404, "member_not_found")
+            enabled = 0 if payload.get("enabled") is False else 1
+            conn.execute(
+                "UPDATE academic_members SET reminders_enabled = ? WHERE user_id = ?",
+                (enabled, user["id"]),
+            )
+            conn.commit()
+            self.send_json(200, {"ok": True, "remindersEnabled": bool(enabled)})
+            return
+
+        if path == "/api/academic/members" and method == "GET":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can view the member roster.", 403, "admin_required")
+            self.send_json(200, {"members": academic_members_for(conn)})
+            return
+
+        if path.startswith("/api/academic/members/") and method == "POST":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can change the roster.", 403, "admin_required")
+            parts = [part for part in path.strip("/").split("/") if part]
+            if len(parts) != 5:
+                raise ApiError("Member route not found.", 404, "not_found")
+            target_user_id, action = parts[3], parts[4]
+            row = conn.execute("SELECT * FROM academic_members WHERE user_id = ?", (target_user_id,)).fetchone()
+            if not row:
+                raise ApiError("That member was not found.", 404, "member_not_found")
+            if action == "verify":
+                conn.execute("UPDATE academic_members SET verified = 1 WHERE user_id = ?", (target_user_id,))
+            elif action == "unverify":
+                conn.execute("UPDATE academic_members SET verified = 0 WHERE user_id = ?", (target_user_id,))
+            elif action == "remove":
+                conn.execute("UPDATE academic_members SET status = 'removed', verified = 0 WHERE user_id = ?", (target_user_id,))
+            else:
+                raise ApiError("Unknown member action.", 400, "member_action_invalid")
+            conn.commit()
+            updated = conn.execute("SELECT * FROM academic_members WHERE user_id = ?", (target_user_id,)).fetchone()
+            self.send_json(200, {"ok": True, "member": academic_member_public(updated)})
+            return
+
+        if path == "/api/academic/resources" and method == "GET":
+            user, _ = require_auth(conn, self)
+            profile = academic_profile(conn)
+            if user["role"] == "admin":
+                code = profile["code"]
+            else:
+                member = academic_member_for(conn, user["id"])
+                if not member or member["status"] == "removed":
+                    raise ApiError("Connect to your library to open its resources.", 403, "join_required")
+                code = member["library_code"]
+            self.send_json(200, {"resources": academic_resources_for(conn, code)})
+            return
+
+        if path == "/api/academic/resources" and method == "POST":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can publish resources.", 403, "admin_required")
+            payload = self.read_json()
+            resource = payload.get("resource") if isinstance(payload.get("resource"), dict) else payload
+            title = clean_text(resource.get("title"), 160)
+            resource_type = clean_text(resource.get("type"), 30) or "other"
+            subject = clean_text(resource.get("subject"), 80) or "General"
+            description = clean_text(resource.get("description"), 500)
+            url = clean_text(resource.get("url"), 400)
+            if len(title) < 2:
+                raise ApiError("Enter a resource title.", 400, "resource_invalid")
+            if not re.match(r"^https://", url, re.I) and not re.match(r"^assets/[A-Za-z0-9/_.-]+$", url):
+                raise ApiError("Use an https link, or an assets/ path supplied with the site.", 400, "resource_url_invalid")
+            profile = academic_profile(conn)
+            resource_id = f"academic-resource-{secrets.token_hex(8)}"
+            conn.execute(
+                """INSERT INTO academic_resources (id, library_code, payload, created_by, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (resource_id, profile["code"], json.dumps({
+                    "title": title, "type": resource_type, "subject": subject,
+                    "description": description, "url": url,
+                }, ensure_ascii=False), user["id"], iso()),
+            )
+            conn.commit()
+            resources = academic_resources_for(conn, profile["code"])
+            created = next((item for item in resources if item.get("id") == resource_id), None)
+            self.send_json(201, {"ok": True, "resource": created})
+            return
+
+        if path.startswith("/api/academic/resources/") and method == "DELETE":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can remove resources.", 403, "admin_required")
+            resource_id = path.rsplit("/", 1)[-1]
+            conn.execute("DELETE FROM academic_resources WHERE id = ?", (resource_id,))
+            conn.commit()
+            self.send_json(200, {"ok": True, "id": resource_id})
+            return
+
+        if path == "/api/academic/reminders" and method == "GET":
+            user, _ = require_auth(conn, self)
+            reminders = academic_reminders_for(conn, None if user["role"] == "admin" else user["id"])
+            self.send_json(200, {"reminders": reminders})
+            return
+
+        if path == "/api/academic/reminders/run" and method == "POST":
+            user, _ = require_auth(conn, self)
+            if user["role"] != "admin":
+                raise ApiError("Only a librarian can send reminders.", 403, "admin_required")
+            profile = academic_profile(conn)
+            reminders = run_academic_reminders(conn, profile)
+            self.send_json(200, {"ok": True, "reminders": reminders, "smtp": bool(SMTP_HOST)})
+            return
+
+        if path == "/api/academic/loans" and method == "POST":
+            user, _ = require_auth(conn, self)
+            payload = self.read_json()
+            profile = academic_profile(conn)
+            member = academic_member_for(conn, user["id"])
+            if user["role"] != "admin" and (not member or member["status"] == "removed"):
+                raise ApiError("Connect to your library with its join code before requesting a book.", 403, "join_required")
+            member_role = member["role"] if member else "college"
+            member_code = member["library_code"] if member else profile["code"]
+            requested_code = re.sub(r"[^A-Z0-9-]", "", clean_text(payload.get("libraryCode") or member_code, 30).upper())
+            if requested_code and requested_code != profile["code"]:
+                raise ApiError("That join code does not match this library.", 403, "code_invalid")
+            book_key = clean_text(payload.get("bookKey"), 160)
+            book_title = clean_text(payload.get("bookTitle"), 200)
+            student_name = clean_text(payload.get("studentName"), 50)
+            erp_id = clean_text(payload.get("erpId"), 32).upper()
+            email = clean_text(payload.get("email"), 160).lower()
+            purpose = clean_text(payload.get("purpose"), 240)
+            pickup = clean_text(payload.get("pickupDate"), 10)
+            book_format = "digital" if payload.get("format") == "digital" else "physical"
+            try:
+                days = int(payload.get("requestedDays") or payload.get("durationDays") or profile["defaultLoanDays"])
+            except (TypeError, ValueError):
+                days = profile["defaultLoanDays"]
+            days = max(1, min(90, days))
+            try:
+                copies = int(payload.get("bookCopies") or 0)
+            except (TypeError, ValueError):
+                copies = 0
+            try:
+                fine = max(0, int(payload.get("finePerDay") or profile["finePerDay"]))
+            except (TypeError, ValueError):
+                fine = profile["finePerDay"]
+
+            if not book_key or len(book_title) < 2:
+                raise ApiError("Choose an academic book first.", 400, "book_invalid")
+            if not re.match(r"^[A-Za-z][A-Za-z .'-]{2,49}$", student_name):
+                raise ApiError("Use 3-50 letters, spaces, apostrophes, dots or hyphens for the name.", 400, "name_invalid")
+            if member_role == "college":
+                try:
+                    if not re.match(profile["erpPattern"], erp_id):
+                        raise ApiError(f"Enter an ERP ID like {profile['erpHint']}.", 400, "erp_invalid")
+                except re.error:
+                    raise ApiError("The library ERP pattern is invalid. Ask the librarian to fix it.", 500, "erp_pattern_invalid")
+            elif member:
+                erp_id = member["card_number"] or member["erp_id"] or ""
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+                raise ApiError("Enter a valid email address.", 400, "email_invalid")
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", pickup):
+                raise ApiError("Choose a pickup date in YYYY-MM-DD form.", 400, "pickup_invalid")
+            today = utc_now().date()
+            try:
+                pickup_date = datetime.strptime(pickup, "%Y-%m-%d").date()
+            except ValueError:
+                raise ApiError("That pickup date is not valid.", 400, "pickup_invalid")
+            if pickup_date < today:
+                raise ApiError("Pickup cannot be in the past.", 400, "pickup_past")
+            if pickup_date > today + timedelta(days=30):
+                raise ApiError("Pickup must be within the next 30 days.", 400, "pickup_future")
+            if re.search(r"(password|passwd|pwd|otp|one[- ]time|cvv|card\s*number|\b\d{13,19}\b)", f"{student_name} {erp_id} {purpose}", re.I):
+                raise ApiError("Do not enter passwords, OTPs or card numbers in a request.", 400, "sensitive_content")
+
+            open_count = conn.execute(
+                "SELECT COUNT(*) AS total FROM academic_loans WHERE user_id = ? AND status IN ('requested', 'active')",
+                (user["id"],),
+            ).fetchone()["total"]
+            if open_count >= profile["maxLoans"]:
+                raise ApiError(f"You can hold at most {profile['maxLoans']} academic books at once.", 409, "loan_limit")
+            duplicate = conn.execute(
+                "SELECT 1 FROM academic_loans WHERE user_id = ? AND book_key = ? AND status IN ('requested', 'active')",
+                (user["id"], book_key),
+            ).fetchone()
+            if duplicate:
+                raise ApiError("You already have this title requested or on loan.", 409, "duplicate_loan")
+            if copies:
+                issued = conn.execute(
+                    "SELECT COUNT(*) AS total FROM academic_loans WHERE book_key = ? AND status IN ('requested', 'active')",
+                    (book_key,),
+                ).fetchone()["total"]
+                if issued >= copies:
+                    raise ApiError("All copies are currently issued.", 409, "no_copies")
+
+            loan_id = f"academic-loan-{secrets.token_hex(8)}"
+            now = iso()
+            conn.execute(
+                """INSERT INTO academic_loans
+                   (id, book_key, book_title, library_code, user_id, student_name, erp_id, email, purpose,
+                    format, pickup_date, requested_days, status, fine_per_day, renewals, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, 0, ?)""",
+                (loan_id, book_key, book_title, member_code, user["id"], student_name, erp_id, email,
+                 purpose, book_format, pickup, days, fine, now),
+            )
+            if member:
+                conn.execute(
+                    "UPDATE academic_members SET last_access_at = ? WHERE user_id = ?",
+                    (now, user["id"]),
+                )
+            conn.commit()
+            row = conn.execute("SELECT * FROM academic_loans WHERE id = ?", (loan_id,)).fetchone()
+            self.send_json(201, {"ok": True, "loan": academic_loan_public(row)})
+            return
+
+        if path.startswith("/api/academic/loans/") and method == "POST":
+            user, _ = require_auth(conn, self)
+            parts = [part for part in path.strip("/").split("/") if part]
+            if len(parts) != 5:
+                raise ApiError("Loan route not found.", 404, "not_found")
+            loan_id, action = parts[3], parts[4]
+            row = conn.execute("SELECT * FROM academic_loans WHERE id = ?", (loan_id,)).fetchone()
+            if not row:
+                raise ApiError("That academic loan was not found.", 404, "loan_not_found")
+            is_admin = user["role"] == "admin"
+            is_owner = row["user_id"] == user["id"]
+            if not is_admin and not is_owner:
+                raise ApiError("You cannot change another reader's loan.", 403, "forbidden")
+            if action in ("approve", "reject", "renew") and not is_admin:
+                raise ApiError("Only a librarian can perform that action.", 403, "admin_required")
+            now = iso()
+            if action == "approve":
+                if row["status"] != "requested":
+                    raise ApiError("Only a pending request can be approved.", 409, "loan_state")
+                due = iso(utc_now() + timedelta(days=max(1, int(row["requested_days"] or 1))))
+                conn.execute(
+                    "UPDATE academic_loans SET status = 'active', due_at = ?, approved_at = ? WHERE id = ?",
+                    (due, now, loan_id),
+                )
+            elif action == "reject":
+                if row["status"] != "requested":
+                    raise ApiError("Only a pending request can be declined.", 409, "loan_state")
+                conn.execute(
+                    "UPDATE academic_loans SET status = 'rejected', closed_at = ? WHERE id = ?",
+                    (now, loan_id),
+                )
+            elif action == "cancel":
+                if row["status"] != "requested":
+                    raise ApiError("Only a pending request can be cancelled.", 409, "loan_state")
+                conn.execute(
+                    "UPDATE academic_loans SET status = 'cancelled', closed_at = ? WHERE id = ?",
+                    (now, loan_id),
+                )
+            elif action == "return":
+                if row["status"] != "active":
+                    raise ApiError("Only an active loan can be returned.", 409, "loan_state")
+                conn.execute(
+                    "UPDATE academic_loans SET status = 'returned', returned_at = ? WHERE id = ?",
+                    (now, loan_id),
+                )
+            elif action == "renew":
+                if row["status"] != "active":
+                    raise ApiError("Only an active loan can be renewed.", 409, "loan_state")
+                base = parse_iso(row["due_at"]) or utc_now()
+                if base < utc_now():
+                    base = utc_now()
+                new_due = iso(base + timedelta(days=max(1, int(row["requested_days"] or 1))))
+                conn.execute(
+                    "UPDATE academic_loans SET due_at = ?, renewals = renewals + 1 WHERE id = ?",
+                    (new_due, loan_id),
+                )
+            else:
+                raise ApiError("Unknown loan action.", 400, "loan_action_invalid")
+            conn.commit()
+            if action == "approve":
+                # The same-day "book issued" note is queued as soon as a
+                # librarian approves the request.
+                run_academic_reminders(conn, academic_profile(conn))
+            updated = conn.execute("SELECT * FROM academic_loans WHERE id = ?", (loan_id,)).fetchone()
+            self.send_json(200, {"ok": True, "loan": academic_loan_public(updated)})
+            return
+
         # ---- premium ---------------------------------------------------
         if path == "/api/premium/entitlements" and method == "GET":
             user, _ = require_auth(conn, self)
@@ -1481,11 +2509,20 @@ def main() -> int:
     print("  Demo: maya@scholarscroll.local / reader2026")
     print("        elena@scholarscroll.local / admin2026")
     print("Press Ctrl+C to stop.")
+    stop_reminders = threading.Event()
+    reminder_thread = threading.Thread(
+        target=academic_reminder_worker,
+        args=(stop_reminders,),
+        daemon=True,
+        name="academic-reminders",
+    )
+    reminder_thread.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopping ScholarScroll backend.")
     finally:
+        stop_reminders.set()
         server.server_close()
     return 0
 
