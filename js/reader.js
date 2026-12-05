@@ -827,11 +827,9 @@
           }
         }
       };
-      if (typeof window.requestIdleCallback === "function") {
-        this.prefetchTimer = window.requestIdleCallback(run, { timeout: 3500 });
-      } else {
-        this.prefetchTimer = window.setTimeout(run, 900);
-      }
+      // Warm the neighbours quickly rather than waiting for a long idle
+      // window; a reader often turns the next page within a second or two.
+      this.prefetchTimer = window.setTimeout(run, 140);
     }
 
     spreadSignature() {
@@ -909,6 +907,47 @@
       return this.renderSpreadPair(pair, { focusPage: page });
     }
 
+    /**
+     * A page turn should begin in the same frame as the gesture. Neighbour
+     * pages are normally already rasterised into the cache, so this paints the
+     * destination synchronously instead of awaiting PDF.js. When the cache is
+     * cold it returns false and the caller falls back to the async render.
+     */
+    applyCachedSpreadPair(pair, focusPage) {
+      if (!this.spread) return false;
+      const [left, right] = pair;
+      const leftCanvas = this.spreadLeft?.querySelector("canvas");
+      const rightCanvas = this.spreadRight?.querySelector("canvas");
+      const leftCached = left ? this.cachedSpreadCanvas(left) : null;
+      const rightCached = right ? this.cachedSpreadCanvas(right) : null;
+      if ((left && !leftCached) || (right && !rightCached)) return false;
+      if (left) {
+        this.spreadLeft.hidden = false;
+        this.copySpreadCanvas(leftCanvas, leftCached, left);
+      } else if (leftCanvas) {
+        this.spreadLeft.hidden = true;
+        leftCanvas.hidden = true;
+      }
+      if (right) {
+        this.spreadRight.hidden = false;
+        this.copySpreadCanvas(rightCanvas, rightCached, right);
+      } else if (rightCanvas) {
+        this.spreadRight.hidden = true;
+        rightCanvas.hidden = true;
+      }
+      this.spreadPages = { left, right };
+      this.currentPage = focusPage && (focusPage === left || focusPage === right)
+        ? focusPage
+        : (left || right || 1);
+      this.targetPage = this.currentPage;
+      this.lastSpreadSignature = this.spreadSignature();
+      this.lastViewSignature = this.viewSignature(this.currentPage);
+      this.spread.hidden = false;
+      if (this.stack) this.stack.hidden = true;
+      this.viewport.classList.add("is-spread");
+      return true;
+    }
+
     async turnSpread(direction) {
       if (!this.document || this.spreadAnimating) return false;
       const current = { ...this.spreadPages };
@@ -920,26 +959,14 @@
       if (!oldCanvas) return false;
       this.spreadAnimating = true;
       try {
-        // Snapshot the sheet that is about to lift *before* the destination is
-        // painted over the visible canvases. Copying pixels is instant, so the
-        // turn starts as soon as the destination pair is ready.
+        // Snapshot the sheet that is about to lift and start the turn in this
+        // same frame. The destination pair is painted underneath while the
+        // sheet is already moving, so a cold cache never freezes the gesture.
         this.copySpreadCanvas(this.spreadFlipFront, oldCanvas, oldPage);
-        await this.renderSpreadPair(target, {
-          focusPage: direction > 0 ? (target[0] || target[1]) : (target[1] || target[0]),
-          report: false
-        });
-        // The reverse of the lifting sheet shows the page revealed on the
-        // destination spread: the new left page going forward, the new right
-        // page going back.
-        const backCanvas = (direction > 0 ? this.spreadLeft : this.spreadRight)?.querySelector("canvas");
-        if (backCanvas) {
-          this.copySpreadCanvas(this.spreadFlipBack, backCanvas, direction > 0 ? target[0] : target[1]);
-        }
         if (this.destroyed) return false;
         const flip = this.spreadFlip;
-        const pageCanvas = (direction > 0 ? this.spreadRight : this.spreadLeft)?.querySelector("canvas");
-        if (!flip || !pageCanvas) return false;
-        const pageRect = pageCanvas.getBoundingClientRect();
+        if (!flip) return false;
+        const pageRect = oldCanvas.getBoundingClientRect();
         const spreadRect = this.spread.getBoundingClientRect();
         flip.style.left = `${pageRect.left - spreadRect.left}px`;
         flip.style.top = `${pageRect.top - spreadRect.top}px`;
@@ -950,6 +977,29 @@
         flip.hidden = false;
         void flip.offsetWidth;
         flip.classList.add("is-turning");
+
+        const focusPage = direction > 0 ? (target[0] || target[1]) : (target[1] || target[0]);
+        const copyBackFace = () => {
+          // The reverse of the lifting sheet shows the page revealed on the
+          // destination spread: the new left page going forward, the new right
+          // page going back.
+          const backCanvas = (direction > 0 ? this.spreadLeft : this.spreadRight)?.querySelector("canvas");
+          if (backCanvas && !flip.hidden) {
+            this.copySpreadCanvas(this.spreadFlipBack, backCanvas, direction > 0 ? target[0] : target[1]);
+          }
+        };
+        let paintPromise;
+        if (this.applyCachedSpreadPair(target, focusPage)) {
+          copyBackFace();
+          paintPromise = Promise.resolve(true);
+        } else {
+          paintPromise = this.renderSpreadPair(target, { focusPage, report: false })
+            .then((painted) => {
+              if (painted) copyBackFace();
+              return painted;
+            });
+        }
+
         await new Promise((resolve) => {
           let settled = false;
           const done = () => {
@@ -968,6 +1018,7 @@
         });
         flip.hidden = true;
         flip.className = "pdf-spread-flip";
+        await paintPromise.catch(() => {});
         this.spreadPages = { left: target[0], right: target[1] };
         this.currentPage = direction > 0
           ? (target[0] || target[1] || oldPage)
@@ -1745,6 +1796,11 @@
       this.toolbarHideTimer = null;
       this.pinch = null;
       this.pinchPreview = 1;
+      this.pencilMenuOpen = false;
+      this.drawMode = false;
+      this.drawings = new Map();
+      this.drawStroke = null;
+      this.drawSaveTimer = null;
       this.handleResize = this.handleResize.bind(this);
       this.handleKeydown = this.handleKeydown.bind(this);
       this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
@@ -1760,6 +1816,7 @@
       // toolbar starts above the viewport and looks missing.
       window.scrollTo(0, 0);
       this.bindElements();
+      this.loadDrawings();
       this.bindControls();
       this.renderWatermark();
       // Refresh the forensic stamp every minute so a shared screenshot can be
@@ -1779,11 +1836,15 @@
         this.currentBytes = source.bytes ? source.bytes.slice(0) : null;
         this.currentMimeType = source.mimeType;
         this.currentSourceIdentity = source.sourceIdentity;
-        this.offlineInput.checked = source.cached;
-        this.offlineInput.disabled = book.source === "custom";
-        this.offlineStatus.textContent = book.source === "custom"
-          ? "Administrator PDF stored in IndexedDB"
-          : source.cached ? "Loaded from this device" : "Online reader session";
+        if (this.offlineInput) {
+          this.offlineInput.checked = source.cached;
+          this.offlineInput.disabled = book.source === "custom";
+        }
+        if (this.offlineStatus) {
+          this.offlineStatus.textContent = book.source === "custom"
+            ? "Administrator PDF stored in IndexedDB"
+            : source.cached ? "Loaded from this device" : "Online reader session";
+        }
 
         const record = this.state.getRecord(book.key);
         const completed = Boolean(this.isComplete?.(book.key));
@@ -1854,7 +1915,6 @@
             <div class="reader-toolbar-actions">
               <button class="reader-tool-button" id="reader-page-bookmark" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg><span id="reader-page-bookmark-label">Bookmark page</span></button>
               <button class="reader-tool-button reader-complete" id="reader-complete" type="button" aria-label="Mark book complete"><b aria-hidden="true">✓</b><span>Mark complete</span></button>
-              <label class="offline-control"><input id="reader-offline" type="checkbox"><span class="toggle-track" aria-hidden="true"><i></i></span><span>Available Offline</span></label>
               <div class="reader-zoom-controls" role="group" aria-label="Zoom controls">
                 <button class="reader-zoom-button" type="button" data-reader-zoom="out" aria-label="Zoom out">−</button>
                 <button class="reader-zoom-value" type="button" data-reader-zoom="reset" aria-label="Reset zoom"><span data-reader-zoom-label>100%</span></button>
@@ -1879,13 +1939,24 @@
             </div>
             <div class="reader-progress-track" aria-hidden="true"><div class="reader-progress-fill" id="reader-progress-fill"></div></div>
           </header>
-          <button class="reader-floating-pencil" id="reader-floating-notes" type="button" aria-label="Toggle reading notes" aria-controls="reader-notes" aria-expanded="false">✎</button>
+          <div class="reader-pencil-menu" id="reader-pencil-menu" role="menu" aria-label="Pencil tools" hidden>
+            <button type="button" role="menuitem" data-pencil-action="notes"><span aria-hidden="true">✎</span><span><strong>Make notes</strong><small>Write beside the page</small></span></button>
+            <button type="button" role="menuitem" data-pencil-action="draw"><span aria-hidden="true">✐</span><span><strong>Draw</strong><small>Write or sketch on the page</small></span></button>
+          </div>
+          <button class="reader-floating-pencil" id="reader-floating-notes" type="button" aria-label="Open pencil tools" aria-haspopup="menu" aria-controls="reader-pencil-menu" aria-expanded="false">✎</button>
+          <div class="reader-draw-toolbar" id="reader-draw-toolbar" role="toolbar" aria-label="Drawing tools" hidden>
+            <span class="reader-draw-status" id="reader-draw-status">Drawing on page 1</span>
+            <button type="button" data-draw-action="undo">Undo</button>
+            <button type="button" data-draw-action="clear">Clear</button>
+            <button type="button" data-draw-action="done" class="is-primary">Done</button>
+          </div>
           <div class="reader-watermark" id="reader-watermark" aria-hidden="true" hidden></div>
           <div class="reader-workspace">
             <main class="reader-stage" id="reader-stage">
               <div class="reader-loading" id="reader-loading" role="status"><span class="reader-spinner" aria-hidden="true"></span><p id="reader-loading-text">Checking browser storage…</p></div>
               <canvas id="pdf-canvas" tabindex="0" hidden aria-label="PDF page canvas"></canvas>
               <article class="text-reader-content" id="text-reader-content" tabindex="0" hidden aria-label="Protected book text"></article>
+              <canvas id="reader-draw-layer" class="reader-draw-layer" aria-label="Freehand drawing layer" hidden></canvas>
               <p class="reader-security-note">Protected in-app view · every page is watermarked to your account · scroll to read, swipe sideways to turn pages</p>
             </main>
             <aside class="reader-notes" id="reader-notes" aria-label="Page notes">
@@ -1956,6 +2027,10 @@
       this.themeToggle = document.querySelector("#reader-theme-toggle");
       this.fullscreenToggle = document.querySelector("#reader-fullscreen");
       this.floatingPencil = document.querySelector("#reader-floating-notes");
+      this.pencilMenu = document.querySelector("#reader-pencil-menu");
+      this.drawToolbar = document.querySelector("#reader-draw-toolbar");
+      this.drawStatus = document.querySelector("#reader-draw-status");
+      this.drawLayer = document.querySelector("#reader-draw-layer");
       this.zoomRange = document.querySelector("#reader-zoom-range");
       this.zoomRangeSetting = this.zoomRange?.closest("[data-reader-pdf-setting]") || null;
       this.zoomLabels = [...document.querySelectorAll("[data-reader-zoom-label]")];
@@ -1978,7 +2053,6 @@
       if (!this.root) return;
       this.root.classList.toggle("notes-closed", closed);
       this.notesToggle?.setAttribute("aria-expanded", String(!closed));
-      this.floatingPencil?.setAttribute("aria-expanded", String(!closed));
       if (this.notesPanel) {
         if (closed) this.notesPanel.setAttribute("inert", "");
         else this.notesPanel.removeAttribute("inert");
@@ -2018,7 +2092,7 @@
           this.engine?.scrollToChapter?.(Number(chapter.dataset.readerChapter));
         }
       });
-      this.offlineInput.addEventListener("change", () => this.toggleOffline(this.offlineInput.checked));
+      this.offlineInput?.addEventListener("change", () => this.toggleOffline(this.offlineInput.checked));
       this.notesToggle.addEventListener("click", () => {
         this.setNotesClosed(!this.root.classList.contains("notes-closed"));
       });
@@ -2042,8 +2116,33 @@
       this.fullscreenToggle.addEventListener("click", () => this.toggleFullscreen());
       document.addEventListener("fullscreenchange", this.handleFullscreenChange);
       this.lineHeightInput.addEventListener("change", () => this.changePreference("lineHeight", Number(this.lineHeightInput.value)));
-      this.floatingPencil?.addEventListener("click", () => {
-        this.setNotesClosed(!this.root.classList.contains("notes-closed"));
+      this.floatingPencil?.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.togglePencilMenu();
+      });
+      this.pencilMenu?.addEventListener("click", (event) => {
+        const action = event.target.closest("[data-pencil-action]")?.dataset.pencilAction;
+        if (!action) return;
+        this.closePencilMenu();
+        if (action === "notes") {
+          this.setDrawMode(false);
+          this.setNotesClosed(false);
+        } else if (action === "draw") {
+          this.setDrawMode(true);
+        }
+      });
+      this.drawToolbar?.addEventListener("click", (event) => {
+        const action = event.target.closest("[data-draw-action]")?.dataset.drawAction;
+        if (!action) return;
+        if (action === "undo") this.undoDrawing();
+        else if (action === "clear") this.clearDrawing();
+        else if (action === "done") this.setDrawMode(false);
+      });
+      this.bindDrawing();
+      document.addEventListener("pointerdown", (event) => {
+        if (!this.pencilMenuOpen) return;
+        if (this.pencilMenu?.contains(event.target) || this.floatingPencil?.contains(event.target)) return;
+        this.closePencilMenu();
       });
       this.zoomRange?.addEventListener("input", () => {
         this.changePreference("pdfZoom", Number(this.zoomRange.value) / 100);
@@ -2079,6 +2178,202 @@
       window.addEventListener("keydown", this.handleKeydown);
     }
 
+    /* ---------------------------------------------------------------------
+       Pencil tools: a small menu above the corner pencil offers "Make notes"
+       and "Draw". Drawing paints freehand ink on a transparent canvas that
+       floats over the current page, stores strokes per page and keeps them on
+       this device so a sketch survives closing the reader.
+       --------------------------------------------------------------------- */
+    togglePencilMenu(force) {
+      const open = typeof force === "boolean" ? force : !this.pencilMenuOpen;
+      this.pencilMenuOpen = open;
+      if (this.pencilMenu) this.pencilMenu.hidden = !open;
+      this.floatingPencil?.setAttribute("aria-expanded", String(open));
+    }
+
+    closePencilMenu() {
+      this.togglePencilMenu(false);
+    }
+
+    drawingPage() {
+      return Number(this.lastLocation?.page) || Number(this.notePage) || 1;
+    }
+
+    drawingStorageKey() {
+      return `scholarscroll-drawing-v1:${this.book?.key || "book"}`;
+    }
+
+    loadDrawings() {
+      try {
+        const raw = window.localStorage.getItem(this.drawingStorageKey());
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+        this.drawings = new Map(Object.entries(parsed));
+      } catch {
+        this.drawings = new Map();
+      }
+    }
+
+    saveDrawings() {
+      try {
+        const plain = {};
+        for (const [page, strokes] of this.drawings) {
+          if (Array.isArray(strokes) && strokes.length) plain[page] = strokes;
+        }
+        window.localStorage.setItem(this.drawingStorageKey(), JSON.stringify(plain));
+      } catch {
+        /* Private-mode quota failures are harmless; the ink stays on screen. */
+      }
+    }
+
+    updateDrawStatus() {
+      if (this.drawStatus) this.drawStatus.textContent = `Drawing on page ${this.drawingPage()}`;
+    }
+
+    resizeDrawLayer() {
+      if (!this.drawLayer || !this.viewport) return;
+      const rect = this.viewport.getBoundingClientRect();
+      this.drawLayer.style.left = `${rect.left}px`;
+      this.drawLayer.style.top = `${rect.top}px`;
+      this.drawLayer.style.width = `${rect.width}px`;
+      this.drawLayer.style.height = `${rect.height}px`;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      this.drawLayer.width = Math.max(1, Math.round(rect.width * ratio));
+      this.drawLayer.height = Math.max(1, Math.round(rect.height * ratio));
+      const context = this.drawLayer.getContext("2d");
+      if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.lineWidth = 2.4;
+      context.strokeStyle = "#d94848";
+      this.drawContext = context;
+      this.redrawDrawing();
+    }
+
+    redrawDrawing() {
+      if (!this.drawContext || !this.drawLayer) return;
+      const width = this.drawLayer.clientWidth || this.drawLayer.getBoundingClientRect().width;
+      const height = this.drawLayer.clientHeight || this.drawLayer.getBoundingClientRect().height;
+      const context = this.drawContext;
+      context.clearRect(0, 0, width, height);
+      context.lineWidth = 2.4;
+      context.strokeStyle = "#d94848";
+      const strokes = this.drawings.get(String(this.drawingPage())) || [];
+      for (const stroke of strokes) {
+        if (!Array.isArray(stroke) || stroke.length < 2) continue;
+        context.beginPath();
+        stroke.forEach((point, index) => {
+          const x = point.x * width;
+          const y = point.y * height;
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.stroke();
+      }
+    }
+
+    setDrawMode(active) {
+      if (!this.drawLayer || !this.drawToolbar) return;
+      const next = Boolean(active);
+      this.drawMode = next;
+      this.root?.classList.toggle("is-drawing", next);
+      this.drawLayer.hidden = !next;
+      this.drawToolbar.hidden = !next;
+      this.floatingPencil?.classList.toggle("is-active", next);
+      this.floatingPencil?.setAttribute("aria-expanded", String(next));
+      this.closePencilMenu();
+      if (next) {
+        this.setNotesClosed(true);
+        this.setToolbarHidden(false);
+        window.clearTimeout(this.toolbarHideTimer);
+        this.updateDrawStatus();
+        this.resizeDrawLayer();
+        this.drawLayer.focus?.({ preventScroll: true });
+      } else {
+        this.drawStroke = null;
+        this.saveDrawings();
+        this.updateDrawStatus();
+      }
+    }
+
+    bindDrawing() {
+      const layer = this.drawLayer;
+      if (!layer) return;
+      const pointFor = (event) => {
+        const rect = layer.getBoundingClientRect();
+        if (!rect.width || !rect.height) return { x: 0, y: 0 };
+        return {
+          x: clamp((event.clientX - rect.left) / rect.width, 0, 1),
+          y: clamp((event.clientY - rect.top) / rect.height, 0, 1)
+        };
+      };
+      const paintSegment = (from, to) => {
+        const context = this.drawContext;
+        if (!context) return;
+        const rect = layer.getBoundingClientRect();
+        context.beginPath();
+        context.moveTo(from.x * rect.width, from.y * rect.height);
+        context.lineTo(to.x * rect.width, to.y * rect.height);
+        context.stroke();
+      };
+      layer.addEventListener("pointerdown", (event) => {
+        if (!this.drawMode) return;
+        event.preventDefault();
+        event.stopPropagation();
+        layer.setPointerCapture?.(event.pointerId);
+        const point = pointFor(event);
+        this.drawStroke = [point];
+        this.drawStrokePage = this.drawingPage();
+      });
+      layer.addEventListener("pointermove", (event) => {
+        if (!this.drawMode || !this.drawStroke) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const point = pointFor(event);
+        const previous = this.drawStroke[this.drawStroke.length - 1];
+        this.drawStroke.push(point);
+        paintSegment(previous, point);
+      });
+      const finish = (event) => {
+        if (!this.drawStroke) return;
+        event?.preventDefault?.();
+        const stroke = this.drawStroke;
+        this.drawStroke = null;
+        const page = this.drawStrokePage || this.drawingPage();
+        if (stroke.length < 2) return;
+        const key = String(page);
+        const strokes = this.drawings.get(key) || [];
+        strokes.push(stroke);
+        this.drawings.set(key, strokes);
+        this.saveDrawings();
+        this.redrawDrawing();
+      };
+      layer.addEventListener("pointerup", finish);
+      layer.addEventListener("pointercancel", finish);
+      layer.addEventListener("pointerleave", (event) => {
+        if (event.buttons === 0) finish(event);
+      });
+    }
+
+    undoDrawing() {
+      const key = String(this.drawingPage());
+      const strokes = this.drawings.get(key) || [];
+      if (!strokes.length) return;
+      strokes.pop();
+      if (strokes.length) this.drawings.set(key, strokes);
+      else this.drawings.delete(key);
+      this.redrawDrawing();
+      this.saveDrawings();
+    }
+
+    clearDrawing() {
+      this.drawings.delete(String(this.drawingPage()));
+      this.redrawDrawing();
+      this.saveDrawings();
+    }
+
     /**
      * Page turning by touch and trackpad. Vertical panning and wheel scrolling
      * stay native so pages flow into one another; horizontal swipes or
@@ -2089,6 +2384,7 @@
       let touch = null;
 
       stage.addEventListener("touchstart", (event) => {
+        if (this.drawMode) return;
         if (event.touches.length === 2) {
           touch = null;
           if (this.book?.reader?.engine === "pdf") {
@@ -2111,6 +2407,7 @@
       }, { passive: true });
 
       stage.addEventListener("touchmove", (event) => {
+        if (this.drawMode) return;
         if (!this.pinch || event.touches.length !== 2) return;
         event.preventDefault();
         const [a, b] = event.touches;
@@ -2121,6 +2418,7 @@
       }, { passive: false });
 
       stage.addEventListener("touchend", (event) => {
+        if (this.drawMode) return;
         if (this.pinch) {
           if (event.touches.length < 2) {
             const next = Math.round(this.pinchPreview * 10) / 10;
@@ -2150,6 +2448,10 @@
     }
 
     handleWheelNavigation(event) {
+      if (this.drawMode) {
+        event.preventDefault();
+        return;
+      }
       if (event.ctrlKey) return;
       const horizontallyScrollable = this.viewport.scrollWidth > this.viewport.clientWidth + 4;
       const verticallyScrollable = this.viewport.scrollHeight > this.viewport.clientHeight + 8;
@@ -2314,7 +2616,7 @@
       this.toolbarHideTimer = window.setTimeout(() => {
         if (!this.root?.classList.contains("is-fullscreen")) return;
         this.setToolbarHidden(true);
-      }, 4000);
+      }, 3000);
     }
 
     changePreference(key, value) {
@@ -2430,6 +2732,10 @@
       const pageChanged = this.notePage !== location.page;
       if (pageChanged) this.saveNoteNow();
       this.lastLocation = location;
+      if (this.drawMode) {
+        this.updateDrawStatus();
+        this.redrawDrawing();
+      }
       this.pageInput.value = String(location.page);
       this.pageInput.max = String(location.totalPages);
       this.pageTotal.textContent = `/ ${location.totalPages}`;
@@ -2542,7 +2848,7 @@
 
     async toggleOffline(enabled) {
       if (this.destroyed || this.book.source === "custom") return;
-      this.offlineInput.disabled = true;
+      if (this.offlineInput) this.offlineInput.disabled = true;
       try {
         if (enabled) {
           // PDFs open through PDF.js range requests, so the full file may not
@@ -2572,11 +2878,11 @@
           this.notify("Offline copy removed from this browser.", "info");
         }
       } catch (error) {
-        this.offlineInput.checked = !enabled;
+        if (this.offlineInput) this.offlineInput.checked = !enabled;
         this.offlineStatus.textContent = "Offline storage failed";
         this.notify(error.message || "Could not update offline availability.", "error");
       } finally {
-        this.offlineInput.disabled = false;
+        if (this.offlineInput) this.offlineInput.disabled = false;
       }
     }
 
@@ -2633,6 +2939,7 @@
         this.saveNoteNow();
         this.engine?.resize?.();
         if (this.engine?.type === "text") this.buildChapters();
+        if (this.drawMode) this.resizeDrawLayer();
         // The notes column animates over 180 ms, so the first measurement can
         // still see the old stage width. Measure once more after it settles so
         // a rotated PDF fills the screen instead of keeping a half-width page.
@@ -2641,6 +2948,7 @@
           if (this.destroyed) return;
           this.engine?.resize?.();
           if (this.engine?.type === "text") this.buildChapters();
+          if (this.drawMode) this.resizeDrawLayer();
         }, 240);
       }, 180);
     }
@@ -2672,9 +2980,21 @@
         event.preventDefault();
         this.toggleFullscreen();
       }
-      if (event.key === "Escape" && !this.settingsPanel.hidden) {
-        this.settingsPanel.hidden = true;
-        this.settingsToggle.setAttribute("aria-expanded", "false");
+      if (event.key === "Escape") {
+        if (this.drawMode) {
+          event.preventDefault();
+          this.setDrawMode(false);
+          return;
+        }
+        if (this.pencilMenuOpen) {
+          event.preventDefault();
+          this.closePencilMenu();
+          return;
+        }
+        if (!this.settingsPanel.hidden) {
+          this.settingsPanel.hidden = true;
+          this.settingsToggle.setAttribute("aria-expanded", "false");
+        }
       }
     }
 

@@ -451,7 +451,8 @@ figure {
 /* Shared page headings */
 .dashboard-page,
 .content-page {
-  padding: 28px clamp(22px, 2.8vw, 40px) 46px;
+  /* Leave room for the floating dock so the final card is never hidden. */
+  padding: 28px clamp(22px, 2.8vw, 40px) 96px;
 }
 
 .page-intro {
@@ -2073,6 +2074,19 @@ body.reader-mode {
   -webkit-touch-callout: none;
 }
 
+/* Reader chrome is always dark, even when the library itself uses the light
+   theme, so give the shell its own light-on-dark palette. */
+.reader-shell {
+  --text: #eef2f7;
+  --text-soft: #cbd5e1;
+  --muted: #9fb0c3;
+  --line: rgba(220, 228, 238, 0.14);
+  --line-strong: rgba(220, 228, 238, 0.24);
+  --panel: rgba(255, 255, 255, 0.06);
+  --panel-soft: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
 .reader-shell:fullscreen {
   width: 100vw;
   height: 100vh;
@@ -2122,12 +2136,13 @@ body.reader-mode {
 }
 
 .reader-book-identity strong {
+  color: #f3f6fa;
   font-size: 0.69rem;
 }
 
 .reader-book-identity small {
   margin-top: 1px;
-  color: var(--muted);
+  color: #a3b2c4;
   font-size: 0.5rem;
 }
 
@@ -3156,9 +3171,31 @@ body.reader-mode {
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
-.live-book-card:hover .live-cover {
-  transform: translateY(-4px);
-  box-shadow: 0 17px 31px rgba(0, 0, 0, 0.46);
+.live-book-card:hover .live-cover,
+.live-book-card:hover .live-cover-fallback {
+  transform: translateY(-5px) rotateY(-7deg) rotateX(2deg);
+  box-shadow: 0 20px 34px rgba(0, 0, 0, 0.48);
+}
+
+.live-book-card:hover .live-cover-stage {
+  border-color: rgba(242, 201, 76, 0.32);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.26);
+}
+
+.live-cover-stage {
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.live-cover,
+.live-cover-fallback {
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.25, 1), box-shadow 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-book-card:hover .live-cover,
+  .live-book-card:hover .live-cover-fallback {
+    transform: translateY(-3px);
+  }
 }
 
 .live-cover-fallback {
@@ -3186,6 +3223,7 @@ body.reader-mode {
   height: 100%;
   min-height: 100%;
   place-items: center;
+  perspective: 900px;
 }
 
 .cover-frame > * {
@@ -3211,10 +3249,16 @@ body.reader-mode {
 .cover-plate {
   position: relative;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background:
-    radial-gradient(circle at 74% 10%, hsla(var(--cover-hue, 210), 68%, 74%, 0.42), transparent 58%),
-    linear-gradient(155deg, hsl(var(--cover-hue, 210), 44%, 31%), hsl(calc(var(--cover-hue, 210) + 28), 48%, 15%));
-  box-shadow: 0 13px 27px rgba(0, 0, 0, 0.35);
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 7px),
+    radial-gradient(circle at 74% 8%, hsla(var(--cover-hue, 210), 72%, 76%, 0.46), transparent 56%),
+    radial-gradient(circle at 12% 96%, hsla(calc(var(--cover-hue, 210) + 40), 60%, 60%, 0.28), transparent 52%),
+    linear-gradient(155deg, hsl(var(--cover-hue, 210), 46%, 34%), hsl(calc(var(--cover-hue, 210) + 28), 52%, 13%));
+  box-shadow:
+    0 13px 27px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.06),
+    inset 0 0 0 5px rgba(0, 0, 0, 0.18);
   color: #f8f4e8;
 }
 
@@ -3222,14 +3266,15 @@ body.reader-mode {
   position: absolute;
   inset: 0 auto 0 9%;
   width: 2px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 5px 0 14px rgba(0, 0, 0, 0.28);
   content: "";
 }
 
 .cover-plate::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.16), transparent 38%, rgba(0, 0, 0, 0.16));
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.2), transparent 36%, rgba(0, 0, 0, 0.2));
   content: "";
   pointer-events: none;
 }
@@ -3238,26 +3283,59 @@ body.reader-mode {
   position: relative;
   z-index: 1;
   display: flex;
+  width: 82%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  width: 100%;
+  padding: 1.1em 0.7em;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  outline: 1px solid rgba(0, 0, 0, 0.18);
+  outline-offset: 3px;
   text-align: center;
 }
 
-.cover-plate-mark {
-  display: grid;
-  width: 1.9em;
-  height: 1.9em;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-  color: rgba(255, 255, 255, 0.82);
+.cover-plate-kicker {
+  color: rgba(248, 244, 232, 0.72);
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 0.62em;
+  font-size: 0.44em;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.cover-plate-ornament {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  color: rgba(248, 244, 232, 0.8);
+}
+
+.cover-plate-ornament i {
+  width: 1.6em;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.cover-plate-ornament b {
+  display: grid;
+  width: 1.75em;
+  height: 1.75em;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 0.56em;
   font-weight: 800;
-  letter-spacing: 0.02em;
+}
+
+.cover-plate-rule {
+  width: 42%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
 }
 
 .cover-plate strong {
@@ -3267,6 +3345,7 @@ body.reader-mode {
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.32;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -3276,11 +3355,11 @@ body.reader-mode {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
-  color: rgba(248, 244, 232, 0.72);
+  color: rgba(248, 244, 232, 0.78);
   font-family: "Inter", system-ui, sans-serif;
-  font-size: 0.58em;
+  font-size: 0.54em;
   font-style: normal;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   line-height: 1.4;
   text-transform: uppercase;
   -webkit-box-orient: vertical;
@@ -4562,7 +4641,7 @@ body.reader-mode {
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 24px;
 }
 
@@ -4711,7 +4790,7 @@ body.reader-mode {
 .milestone-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: 10px;
+  gap: 14px;
 }
 
 .milestone-card {
@@ -8613,8 +8692,8 @@ button.milestone-card:hover {
 .dashboard-quotes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 18px;
+  gap: 18px;
+  margin-top: 20px;
 }
 
 .quote-card {
@@ -8902,12 +8981,48 @@ button.milestone-card:hover {
   margin-top: 4px;
 }
 
+.track-cover {
+  position: relative;
+  display: grid;
+  width: 34px;
+  height: 50px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 4px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32);
+}
+
+.track-cover > * {
+  grid-area: 1 / 1;
+}
+
+.track-cover-plate {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background:
+    radial-gradient(circle at 70% 12%, hsla(var(--cover-hue, 210), 70%, 72%, 0.5), transparent 60%),
+    linear-gradient(155deg, hsl(var(--cover-hue, 210), 44%, 34%), hsl(calc(var(--cover-hue, 210) + 28), 50%, 14%));
+  color: rgba(255, 255, 255, 0.82);
+  font-family: "Merriweather", Georgia, serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .track-covers img {
+  position: relative;
+  z-index: 1;
   width: 34px;
   height: 50px;
   border-radius: 4px;
   object-fit: cover;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.track-covers img.is-loaded {
+  opacity: 1;
 }
 
 .reading-track-shelf {
@@ -11267,6 +11382,30 @@ html.instant-scroll {
     0 0 0 1px rgba(31, 71, 131, 0.06) inset;
 }
 
+/* The dock glides out of the way on a downward scroll and returns on the
+   first upward flick. The transform keeps it composited, so the page does not
+   reflow while it moves. */
+.icon-sidebar {
+  transition: transform 300ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+html.dock-hidden .icon-sidebar {
+  transform: translate(-50%, calc(100% + 30px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-sidebar {
+    transition: opacity 160ms ease;
+  }
+
+  html.dock-hidden .icon-sidebar {
+    transform: translateX(-50%);
+  }
+}
+
 .icon-sidebar .sidebar-logo,
 .icon-sidebar .sidebar-bottom {
   display: none !important;
@@ -11471,7 +11610,7 @@ body.reader-mode .app-frame {
 }
 
 /* Full-screen reading: the toolbar slides away, a small pencil stays in the
-   corner, and moving to the top edge brings the toolbar back for 4 seconds. */
+   corner, and moving to the top edge brings the toolbar back for 3 seconds. */
 .reader-shell.is-fullscreen {
   grid-template-rows: 72px minmax(0, 1fr);
   transition: grid-template-rows 220ms ease;
@@ -11517,6 +11656,149 @@ body.reader-mode .app-frame {
 .reader-floating-pencil:focus-visible {
   background: rgba(242, 201, 76, 0.18);
   transform: translateY(-1px) scale(1.04);
+}
+
+.reader-floating-pencil.is-active {
+  background: var(--yellow);
+  color: #1a1205;
+  border-color: transparent;
+}
+
+/* The pencil opens a two-choice sheet: notes or freehand drawing. */
+.reader-pencil-menu {
+  position: fixed;
+  z-index: 41;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 48px);
+  display: grid;
+  min-width: 214px;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgba(242, 201, 76, 0.3);
+  border-radius: 16px;
+  background: rgba(13, 20, 30, 0.94);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: pencil-menu-in 160ms ease;
+}
+
+.reader-pencil-menu[hidden] {
+  display: none;
+}
+
+.reader-pencil-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #f5f0e6;
+  text-align: left;
+}
+
+.reader-pencil-menu button:hover,
+.reader-pencil-menu button:focus-visible {
+  background: rgba(242, 201, 76, 0.14);
+}
+
+.reader-pencil-menu button > span:first-child {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(242, 201, 76, 0.16);
+  color: var(--yellow-soft);
+  font-size: 1rem;
+}
+
+.reader-pencil-menu strong {
+  display: block;
+  font-size: 0.64rem;
+}
+
+.reader-pencil-menu small {
+  display: block;
+  color: rgba(245, 240, 230, 0.68);
+  font-size: 0.53rem;
+}
+
+@keyframes pencil-menu-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Freehand ink sits above the page but below the toolbar and pencil. */
+.reader-draw-layer {
+  position: fixed;
+  z-index: 15;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.reader-draw-layer[hidden] {
+  display: none;
+}
+
+.reader-draw-toolbar {
+  position: fixed;
+  z-index: 42;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  display: flex;
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 9px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(242, 201, 76, 0.3);
+  border-radius: 999px;
+  background: rgba(13, 20, 30, 0.92);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.reader-draw-toolbar[hidden] {
+  display: none;
+}
+
+.reader-draw-status {
+  padding: 0 8px;
+  color: rgba(232, 237, 244, 0.72);
+  font-size: 0.54rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.reader-draw-toolbar button {
+  padding: 6px 12px;
+  cursor: pointer;
+  border: 1px solid rgba(220, 228, 238, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  color: #e8edf4;
+  font-size: 0.56rem;
+  font-weight: 700;
+}
+
+.reader-draw-toolbar button:hover,
+.reader-draw-toolbar button:focus-visible {
+  background: rgba(242, 201, 76, 0.14);
+}
+
+.reader-draw-toolbar button.is-primary {
+  border-color: transparent;
+  background: var(--yellow);
+  color: #1a1205;
 }
 
 .reader-toolbar #reader-notes-toggle {
@@ -11679,8 +11961,9 @@ body.reader-mode .app-frame {
   z-index: 10;
   pointer-events: none;
   transform-style: preserve-3d;
-  transition: transform 720ms cubic-bezier(0.2, 0.7, 0.25, 1);
+  transition: transform 560ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: transform;
+  contain: layout paint;
 }
 
 .pdf-spread-flip[hidden] {

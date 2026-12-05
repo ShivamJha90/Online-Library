@@ -917,7 +917,7 @@
 
     removeAcademicBook(bookKey) {
       const active = this.academicLoansFor(bookKey).filter((loan) => ["requested", "active"].includes(loan.status));
-      if (active.length) return { ok: false, reason: "This title still has open requests or loans." };
+      if (active.length) return { ok: false, reason: "This title still has open requests or issues." };
       this.commit((state) => {
         state.academicBooks = (state.academicBooks || []).filter((book) => book.key !== bookKey);
         state.academicCounts && delete state.academicCounts[bookKey];
@@ -2090,8 +2090,8 @@
       this.routes = {
         store: { title: "ScholarScroll · Live Public Library", description: "Search 79,000+ public-domain books, read securely in the browser, and keep notes and progress.", public: true, sidebar: null, header: "store", render: () => this.renderStorefront() },
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
-        academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML and IoT with real shelf availability, loan periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
-        "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve loan requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
+        academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML and IoT with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
+        "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
@@ -2162,6 +2162,7 @@
       window.addEventListener("focus", () => {
         this.ensureDeviceSession();
       });
+      this.initDockAutoHide();
       window.addEventListener("unhandledrejection", (event) => {
         console.error("Unhandled ScholarScroll promise rejection.", event.reason);
       });
@@ -3278,6 +3279,47 @@
       window.requestAnimationFrame(() => root.classList.remove("instant-scroll"));
     }
 
+    /**
+     * The floating dock follows reading intent: a downward scroll gets it out
+     * of the way, a small upward flick brings it back. A tiny accumulator stops
+     * trackpad jitter from flickering the bar.
+     */
+    initDockAutoHide() {
+      const root = document.documentElement;
+      let lastY = Math.max(0, window.scrollY || 0);
+      let accumulated = 0;
+      let ticking = false;
+      const apply = () => {
+        ticking = false;
+        if (document.body.classList.contains("reader-mode")) {
+          root.classList.remove("dock-hidden");
+          return;
+        }
+        const y = Math.max(0, window.scrollY || 0);
+        const delta = y - lastY;
+        lastY = y;
+        if (y <= 14) {
+          accumulated = 0;
+          root.classList.remove("dock-hidden");
+          return;
+        }
+        if (Math.abs(delta) < 0.5) return;
+        accumulated = delta > 0
+          ? Math.max(0, accumulated) + delta
+          : Math.min(0, accumulated) + delta;
+        if (delta > 0 && accumulated > 10 && y > 120) root.classList.add("dock-hidden");
+        else if (delta < 0 && accumulated < -6) root.classList.remove("dock-hidden");
+      };
+      const onScroll = () => {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(apply);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("hashchange", () => root.classList.remove("dock-hidden"));
+      this.revealDock = () => root.classList.remove("dock-hidden");
+    }
+
     scrollToSection(sectionId) {
       const target = sectionId ? document.getElementById(sectionId) : null;
       if (!target) return;
@@ -3319,7 +3361,7 @@
                   <span class="track-level">${escapeHTML(track.level || "")}</span>
                   <span class="track-blurb">${escapeHTML(track.blurb)}</span>
                   <span class="track-footer"><span>${books.length} ${pluralize(books.length, "title")}</span><span class="track-arrow" aria-hidden="true">→</span></span>
-                  <span class="track-covers" aria-hidden="true">${books.slice(0, 3).map((book) => `<img src="${escapeHTML(book.coverUrl || "")}" alt="" loading="lazy" decoding="async">`).join("")}</span>
+                  <span class="track-covers" aria-hidden="true">${books.slice(0, 3).map((book) => this.trackCoverMarkup(book)).join("")}</span>
                 </button>
               `;
             }).join("")}
@@ -4150,10 +4192,10 @@
      * immediately even though the full text is several hundred kilobytes.
      */
     prefetchReadable(event) {
-      const trigger = event.target?.closest?.("[data-action='read-book']");
+      const trigger = event.target?.closest?.("[data-action='read-book'], [data-action='view-book']");
       if (!trigger) return;
       const book = this.findBook(trigger.dataset.bookKey);
-      if (!book?.reader || book.reader.engine !== "text") return;
+      if (!book?.reader) return;
       if (!this.store.currentUser) return;
       if (book.premium && !this.store.hasPremiumAccess(book.key)) return;
       if (book.hindi && this.backend?.available) return;
@@ -4161,7 +4203,52 @@
       this.prefetchedBooks ||= new Map();
       if (now - (this.prefetchedBooks.get(book.key) || 0) < 120000) return;
       this.prefetchedBooks.set(book.key, now);
+      if (book.reader.engine === "pdf") {
+        // A 512 KB range request per hovered card would be wasteful; warm the
+        // PDF only once the reader actually presses or focuses the card.
+        if (event.type === "pointerover") return;
+        this.prefetchPdf(book, true);
+        return;
+      }
       window.LibraryReaders?.prefetchText?.(book);
+    }
+
+    /**
+     * Pull the first PDF byte range into the HTTP cache before the reader
+     * opens. Vercel answers Range requests with 206, so a hover or a tap can
+     * shave the first network round trip off the PDF.js start-up.
+     */
+    prefetchPdf(book, immediate = false) {
+      const url = String(book?.reader?.sourceUrl || "").trim();
+      if (!url || book.reader?.engine !== "pdf") return;
+      if (navigator.connection?.saveData) return;
+      this.prefetchedPdf ||= new Map();
+      const now = Date.now();
+      if (now - (this.prefetchedPdf.get(book.key) || 0) < 120000) return;
+      this.prefetchedPdf.set(book.key, now);
+      const run = () => {
+        const controller = new AbortController();
+        // A short guard stops a stale prefetch from holding the connection if
+        // the reader has already started its own range request.
+        const timer = window.setTimeout(() => controller.abort(), 6000);
+        fetch(url, {
+          headers: { Range: "bytes=0-524287" },
+          credentials: "omit",
+          cache: "force-cache",
+          referrerPolicy: "no-referrer",
+          signal: controller.signal
+        }).then((response) => {
+          // A server that ignores Range still returns 200; cancel the body so
+          // the prefetch never becomes a full hidden download.
+          if (response.status === 200) response.body?.cancel?.().catch(() => {});
+        }).catch(() => {}).finally(() => window.clearTimeout(timer));
+      };
+      if (immediate) run();
+      else if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(run, { timeout: 1400 });
+      } else {
+        window.setTimeout(run, 260);
+      }
     }
 
     startReader(book) {
@@ -4305,6 +4392,9 @@
     openBookDetails(bookKey) {
       const book = this.findBook(bookKey);
       if (!book) return;
+      // The details sheet is the last stop before the reader, so warm the PDF
+      // while the reader is deciding whether to press "Read now".
+      if (book.reader?.engine === "pdf") this.prefetchPdf(book);
       const saved = this.store.currentUser ? this.store.isSaved(book.key) : false;
       const subjects = (book.subjects || []).slice(0, 4);
       const needsPremium = Boolean(book.premium && this.store.currentUser && !this.store.hasPremiumAccess(book.key));
@@ -4698,7 +4788,7 @@
           ? (book.premium ? "Premium PDF edition" : book.reader?.engine === "text" ? "Free text edition" : "Free PDF edition")
           : `${compactNumber(book.downloadCount)} downloads`;
       return `
-        <article class="live-book-card">
+        <article class="live-book-card" data-action="view-book" data-book-key="${escapeHTML(book.key)}">
           <div class="live-cover-stage">
             <button class="live-cover-button" type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}" aria-label="View ${escapeHTML(book.title)}">${this.coverMarkup(book, "live-cover")}</button>
             ${this.store.currentUser ? `<button class="bookmark-button ${saved ? "active" : ""}" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}" aria-label="${saved ? "Remove" : "Save"} ${escapeHTML(book.title)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg></button>` : ""}
@@ -4706,6 +4796,19 @@
           </div>
           <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${editionLabel}${pages ? ` · ${pages}` : ""}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
         </article>
+      `;
+    }
+
+    /** Tiny decorative jackets for the reading-track cards. */
+    trackCoverMarkup(book) {
+      const sources = this.coverSources(book);
+      const hue = coverHue(book.key || book.title || "");
+      const initial = String(book.title || "?").trim().charAt(0).toUpperCase();
+      return `
+        <span class="track-cover">
+          <span class="track-cover-plate" data-cover-fallback style="--cover-hue:${hue}">${escapeHTML(initial)}</span>
+          ${sources.length ? `<img data-cover-image data-cover-srcs="${escapeHTML(JSON.stringify(sources))}" src="${escapeHTML(sources[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}
+        </span>
       `;
     }
 
@@ -4719,8 +4822,10 @@
         <span class="cover-frame">
           <span class="live-cover-fallback cover-plate" data-cover-fallback style="--cover-hue:${hue}" aria-hidden="true">
             <span class="cover-plate-frame">
-              <span class="cover-plate-mark">S</span>
+              <span class="cover-plate-kicker">ScholarScroll Classics</span>
+              <span class="cover-plate-ornament" aria-hidden="true"><i></i><b>S</b><i></i></span>
               <strong>${escapeHTML(shortTitle)}</strong>
+              <span class="cover-plate-rule" aria-hidden="true"></span>
               <em>${escapeHTML(author)}</em>
             </span>
           </span>
@@ -5203,12 +5308,12 @@
           <header class="academic-hero">
             <div class="academic-hero-copy">
               <p class="page-kicker">Academic library · circulation desk</p>
-              <h1>Course books, on the shelf and on loan.</h1>
-              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning and IoT reference titles. Every record carries a real shelf code, copy count, loan period and per-day fine. Request a physical copy or open an available open-access edition.</p>
+              <h1>Course books, on the shelf and on issue.</h1>
+              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning and IoT reference titles. Every record carries a real shelf code, copy count, issue period and per-day fine. Request a physical copy or open an available open-access edition.</p>
               <div class="academic-hero-actions">
                 <button class="button" type="button" data-action="scroll-section" data-section="academic-shelf">Browse the academic shelf</button>
                 ${user
-                  ? `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="academic-loans">My loans${openLoans.length ? ` · ${openLoans.length}` : ""}</button>`
+                  ? `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="academic-loans">My Issues${openLoans.length ? ` · ${openLoans.length}` : ""}</button>`
                   : `<button class="button button-secondary" type="button" data-action="open-login">Sign in to request a book</button>`}
                 ${user?.role === "admin" ? `<a class="button button-secondary" href="#academic-desk">Librarian desk</a>` : ""}
               </div>
@@ -5221,8 +5326,8 @@
                 <span><b>${totalCopies}</b> copies</span>
                 <span><b>${onLoan}</b> issued</span>
               </div>
-              <p>${profile.defaultLoanDays}-day standard loan · ₹${profile.finePerDay} per overdue day · ${profile.maxLoans} books per reader</p>
-              ${overdueLoans.length ? `<span class="academic-hero-alert">${overdueLoans.length} ${pluralize(overdueLoans.length, "loan")} overdue</span>` : ""}
+              <p>${profile.defaultLoanDays}-day standard issue · ₹${profile.finePerDay} per overdue day · ${profile.maxLoans} books per reader</p>
+              ${overdueLoans.length ? `<span class="academic-hero-alert">${overdueLoans.length} ${pluralize(overdueLoans.length, "issue")} overdue</span>` : ""}
             </aside>
           </header>
 
@@ -5340,7 +5445,7 @@
 
       let primaryAction = "";
       if (myLoan) {
-        primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">${myLoan.status === "requested" ? "Request pending" : "On loan · ticket"}</button>`;
+        primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">${myLoan.status === "requested" ? "Request pending" : "Issued · ticket"}</button>`;
       } else if (book.referenceOnly) {
         primaryAction = `<button class="button button-secondary" type="button" disabled>Reference only</button>`;
       } else if (summary.available <= 0) {
@@ -5348,7 +5453,7 @@
       } else if (!user) {
         primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Sign in to request</button>`;
       } else {
-        primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Request loan</button>`;
+        primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Request issue</button>`;
       }
 
       let digitalAction = "";
@@ -5376,7 +5481,7 @@
               <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
               <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
               <div><dt>Shelf</dt><dd>${escapeHTML(book.shelf || "—")}</dd></div>
-              <div><dt>Loan</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days · ₹${Number(book.finePerDay ?? profile.finePerDay) || 0}/day</dd></div>
+              <div><dt>Issue</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days · ₹${Number(book.finePerDay ?? profile.finePerDay) || 0}/day</dd></div>
             </dl>
             <div class="academic-card-actions">
               ${primaryAction}
@@ -5409,7 +5514,7 @@
             <div class="academic-membership-copy">
               <p class="page-kicker">Your library</p>
               <h2 id="academic-membership-title">Connect with your institution</h2>
-              <p>Sign in, then enter the join code your librarian shares. The code keeps your loans, templates and reminders inside your own school, college or public library.</p>
+              <p>Sign in, then enter the join code your librarian shares. The code keeps your issues, templates and reminders inside your own school, college or public library.</p>
             </div>
             <div class="academic-membership-side">
               <button class="button" type="button" data-action="open-login">Sign in to connect</button>
@@ -5424,7 +5529,7 @@
               <div class="academic-membership-copy">
                 <p class="page-kicker">Librarian account</p>
                 <h2 id="academic-membership-title">Share your join code</h2>
-                <p>Students and patrons use this code to connect to ${escapeHTML(profile.name)}. It is separate from any login password and unlocks the roster, loans and code-gated resources.</p>
+                <p>Students and patrons use this code to connect to ${escapeHTML(profile.name)}. It is separate from any login password and unlocks the roster, issues and code-gated resources.</p>
               </div>
               <div class="academic-membership-side">
                 <span class="academic-join-code">${escapeHTML(profile.code)}</span>
@@ -5517,15 +5622,15 @@
           <header class="section-heading">
             <div>
               <p class="page-kicker">Your circulation record</p>
-              <h2 id="academic-loans-title">${user ? "Loans and reservations" : "Sign in to borrow"}</h2>
+              <h2 id="academic-loans-title">${user ? "Issues and reservations" : "Sign in to borrow"}</h2>
             </div>
-            ${user ? `<span>${myLoans.filter((loan) => loan.status === "active").length} on loan · ${myLoans.filter((loan) => loan.status === "requested").length} pending</span>` : ""}
+            ${user ? `<span>${myLoans.filter((loan) => loan.status === "active").length} issued · ${myLoans.filter((loan) => loan.status === "requested").length} pending</span>` : ""}
           </header>
           ${!user
             ? `<div class="academic-empty academic-empty-inline"><p>Requests are tied to your account so a librarian can verify the ERP ID and keep one record. Sign in with a student account to reserve a copy.</p><button class="button button-small" type="button" data-action="open-login">Sign in</button></div>`
             : recent.length
               ? `<div class="academic-loan-list">${recent.map((loan) => this.academicLoanCard(loan, profile)).join("")}</div>`
-              : `<div class="academic-empty academic-empty-inline"><p>No academic loans yet. Request a physical copy or open a digital edition from the shelf below.</p></div>`}
+              : `<div class="academic-empty academic-empty-inline"><p>No academic issues yet. Request a physical copy or open a digital edition from the shelf below.</p></div>`}
         </section>
       `;
     }
@@ -5591,7 +5696,7 @@
               <p>Approve ERP-validated requests, issue physical or digital copies for a fixed period, record returns and keep every fine in one ledger. ${this.backend?.available ? "Changes are mirrored to the Python/SQLite backend." : "Local demo mode stores changes in this browser; connect the backend for shared records."}</p>
             </div>
             <div class="academic-desk-actions">
-              <button class="button button-secondary button-small" type="button" data-action="export-academic-records">Export loan register</button>
+              <button class="button button-secondary button-small" type="button" data-action="export-academic-records">Export issue register</button>
               <a class="button button-small" href="#academic" data-route-link>View public shelf</a>
             </div>
           </header>
@@ -5599,7 +5704,7 @@
           <div class="academic-desk-stats">
             ${this.academicDeskStat("Titles", books.length, `${totalCopies} copies`)}
             ${this.academicDeskStat("Pending", pending.length, "requests to review")}
-            ${this.academicDeskStat("On loan", active.length, `${overdue.length} overdue`)}
+            ${this.academicDeskStat("Issued", active.length, `${overdue.length} overdue`)}
             ${this.academicDeskStat("Fines due", `₹${fines}`, "at today's rate")}
             ${this.academicDeskStat("Members", members.length, `${unverified} awaiting verification`)}
             ${this.academicDeskStat("Reminders", remindersOn, "members opted in")}
@@ -5643,7 +5748,7 @@
           </section>
 
           <section class="academic-desk-section" aria-labelledby="academic-active-title">
-            <header class="section-heading"><div><p class="page-kicker">Issued copies</p><h2 id="academic-active-title">On loan</h2></div><span>${active.length} active</span></header>
+            <header class="section-heading"><div><p class="page-kicker">Issued copies</p><h2 id="academic-active-title">Issued</h2></div><span>${active.length} active</span></header>
             ${active.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Student</th><th>Book</th><th>Format</th><th>Due</th><th>Fine</th><th>Actions</th></tr></thead><tbody>${active.map((loan) => {
               const book = this.store.academicBook(loan.bookKey);
               const status = data.loanStatus(loan, profile);
@@ -5670,7 +5775,7 @@
                 <label>Course topic<input class="form-control" name="subject" maxlength="80" placeholder="Algorithms"></label>
                 <label>Shelf code<input class="form-control" name="shelf" maxlength="24" placeholder="CSE-A5"></label>
                 <label>Copies<input class="form-control" name="copies" type="number" min="1" max="99" value="2"></label>
-                <label>Loan days<input class="form-control" name="loanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
+                <label>Issue days<input class="form-control" name="loanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
                 <label>Fine per day (₹)<input class="form-control" name="finePerDay" type="number" min="0" max="100" value="${profile.finePerDay}"></label>
                 <label>Format<select class="form-control" name="format"><option value="physical">Physical only</option><option value="both">Physical and digital</option><option value="digital">Digital only</option></select></label>
                 <label>Digital URL<input class="form-control" name="digitalUrl" type="url" placeholder="https://…/book.pdf"></label>
@@ -5691,7 +5796,7 @@
                 <label>ERP pattern<input class="form-control" name="erpPattern" maxlength="120" value="${escapeHTML(profile.erpPattern)}" required></label>
                 <label>ERP hint<input class="form-control" name="erpHint" maxlength="120" value="${escapeHTML(profile.erpHint)}"></label>
                 <label>Contact email<input class="form-control" name="contactEmail" type="email" maxlength="160" value="${escapeHTML(profile.contactEmail)}"></label>
-                <label>Default loan days<input class="form-control" name="defaultLoanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
+                <label>Default issue days<input class="form-control" name="defaultLoanDays" type="number" min="1" max="90" value="${profile.defaultLoanDays}"></label>
                 <label>Fine per day (₹)<input class="form-control" name="finePerDay" type="number" min="0" max="100" value="${profile.finePerDay}"></label>
                 <label>Max books per reader<input class="form-control" name="maxLoans" type="number" min="1" max="20" value="${profile.maxLoans}"></label>
                 <label>Reminder days before due<input class="form-control" name="reminderDaysBefore" type="number" min="1" max="7" value="${profile.reminderDaysBefore || 2}"><small>An automatic email goes out this many days before the due date.</small></label>
@@ -5726,7 +5831,7 @@
           <section class="academic-desk-section" aria-labelledby="academic-reminder-admin-title">
             <header class="section-heading"><div><p class="page-kicker">Automatic email</p><h2 id="academic-reminder-admin-title">Reminder schedule</h2></div><div class="academic-row-actions"><button class="button button-secondary button-small" type="button" data-action="view-academic-reminders">Outbox</button><button class="button button-small" type="button" data-action="run-academic-reminders">Send reminders now</button></div></header>
             <p class="academic-desk-note">A note goes out on the day a copy is issued, ${profile.reminderDaysBefore || 2} ${pluralize(profile.reminderDaysBefore || 2, "day")} before the due date, and on the due date. Readers can switch reminders off from their membership card. ${this.backend?.available ? "The backend sends over SMTP when mail settings are configured." : "Static mode records every note in a local outbox."}</p>
-            ${reminderLog.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Reader</th><th>Book</th><th>Note</th><th>Status</th><th>Recorded</th></tr></thead><tbody>${reminderLog.map((reminder) => `<tr><td><strong>${escapeHTML(reminder.name || "")}</strong><small>${escapeHTML(reminder.email || "")}</small></td><td>${escapeHTML(reminder.bookTitle || "Academic title")}</td><td>${escapeHTML(reminder.subject || reminder.kind || "")}</td><td><span class="academic-status-chip academic-status-${reminder.kind === "overdue" ? "overdue" : "active"}">${escapeHTML(reminder.status || "queued")}</span></td><td>${formatDateTime(reminder.sentAt)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No reminders recorded yet. The schedule starts as soon as a loan is approved.</p></div>`}
+            ${reminderLog.length ? `<div class="academic-table-wrap"><table class="academic-table"><thead><tr><th>Reader</th><th>Book</th><th>Note</th><th>Status</th><th>Recorded</th></tr></thead><tbody>${reminderLog.map((reminder) => `<tr><td><strong>${escapeHTML(reminder.name || "")}</strong><small>${escapeHTML(reminder.email || "")}</small></td><td>${escapeHTML(reminder.bookTitle || "Academic title")}</td><td>${escapeHTML(reminder.subject || reminder.kind || "")}</td><td><span class="academic-status-chip academic-status-${reminder.kind === "overdue" ? "overdue" : "active"}">${escapeHTML(reminder.status || "queued")}</span></td><td>${formatDateTime(reminder.sentAt)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No reminders recorded yet. The schedule starts as soon as an issue is approved.</p></div>`}
           </section>
 
           <section class="academic-desk-section" aria-labelledby="academic-register-title">
@@ -5789,7 +5894,7 @@
               <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
               <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
               <div><dt>Copies</dt><dd>${summary.available} of ${summary.total} on shelf</dd></div>
-              <div><dt>Loan period</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days</dd></div>
+              <div><dt>Issue period</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days</dd></div>
               <div><dt>Overdue fine</dt><dd>₹${Number(book.finePerDay ?? profile.finePerDay) || 0} per day</dd></div>
               <div><dt>Format</dt><dd>${escapeHTML(book.referenceOnly ? "Reference only" : book.format === "both" ? "Physical and digital" : book.format === "digital" ? "Digital" : "Physical")}</dd></div>
             </dl>
@@ -5803,7 +5908,7 @@
               ${digital && !isPdf && digitalLink ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Open digital edition</button>` : ""}
               <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
             </div>
-            <p class="academic-detail-note">Physical copies are collected from ${escapeHTML(book.shelf || "the academic shelf")} after librarian approval. Bundled open-access editions open directly; desk-published digital editions unlock only for an approved digital loan and close when that loan's due date passes.</p>
+            <p class="academic-detail-note">Physical copies are collected from ${escapeHTML(book.shelf || "the academic shelf")} after librarian approval. Bundled open-access editions open directly; desk-published digital editions unlock only for an approved digital issue and close when that issue's due date passes.</p>
           </div>
         </div>
       `, "[data-action='close-modal']");
@@ -5862,7 +5967,7 @@
           <div class="academic-request-head">
             <div class="academic-request-cover">${this.coverMarkup(book, "academic-cover-image")}</div>
             <div>
-              <p class="page-kicker">Academic loan request</p>
+              <p class="page-kicker">Academic issue request</p>
               <h2 id="dialog-title">${escapeHTML(book.title)}</h2>
               <p class="detail-byline">${escapeHTML(book.author)} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
               <p class="academic-request-availability academic-availability-${summary.state}">${escapeHTML(data.availabilityLabel(book, summary))}</p>
@@ -5876,12 +5981,12 @@
               ${identityField}
               <label>Email<input class="form-control" name="email" type="email" maxlength="160" value="${escapeHTML(member.email || user.email)}" required></label>
               <label>${canChooseDigital && !canChoosePhysical ? "Access starts" : "Pickup date"}<input class="form-control" name="pickupDate" type="date" value="${pickup}" min="${data.isoDate(new Date())}" required></label>
-              <label>Loan duration (days)<input class="form-control" name="durationDays" type="number" min="1" max="${maxDays}" value="${maxDays}" required><small>Maximum ${maxDays} days for this title.</small></label>
+              <label>Issue duration (days)<input class="form-control" name="durationDays" type="number" min="1" max="${maxDays}" value="${maxDays}" required><small>Maximum ${maxDays} days for this title.</small></label>
               ${canChooseDigital && canChoosePhysical ? `<label>Copy format<select class="form-control" name="format"><option value="physical">Physical copy</option><option value="digital">Digital edition</option></select></label>` : `<input type="hidden" name="format" value="${canChooseDigital ? "digital" : "physical"}">`}
             </div>
             <label>Purpose<textarea class="form-control" name="purpose" maxlength="240" rows="3" placeholder="Course, paper or project this copy supports."></textarea><small>Never enter passwords, OTPs or card numbers.</small></label>
             <div class="academic-form-errors" data-academic-form-errors></div>
-            <p class="academic-request-policy">By requesting, you accept a ${maxDays}-day loan and a ₹${Number(book.finePerDay ?? profile.finePerDay) || 0} per-day fine after the due date. The librarian's approval is required before a physical copy is issued.</p>
+            <p class="academic-request-policy">By requesting, you accept a ${maxDays}-day issue and a ₹${Number(book.finePerDay ?? profile.finePerDay) || 0} per-day fine after the due date. The librarian's approval is required before a physical copy is issued.</p>
             <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button" type="submit">Send request</button></div>
           </form>
         </div>
@@ -5987,12 +6092,12 @@
       this.modal.open(`
         <div class="academic-ticket">
           <header class="academic-ticket-head">
-            <div><p class="page-kicker">${escapeHTML(profile.name)}</p><h2 id="dialog-title">${loan.status === "requested" ? "Reservation ticket" : loan.status === "active" ? "Loan ticket" : "Circulation record"}</h2><p>${escapeHTML(ticketCode)}</p></div>
+            <div><p class="page-kicker">${escapeHTML(profile.name)}</p><h2 id="dialog-title">${loan.status === "requested" ? "Reservation ticket" : loan.status === "active" ? "Issue ticket" : "Circulation record"}</h2><p>${escapeHTML(ticketCode)}</p></div>
             <span class="academic-status-chip academic-status-${status.key}">${escapeHTML(status.label)}</span>
           </header>
           <div class="academic-ticket-grid">
             <div class="academic-ticket-book"><span class="academic-subject-tag">${escapeHTML(book?.category || "Academic")}</span><strong>${escapeHTML(loan.bookTitle || book?.title || "Academic title")}</strong><small>${escapeHTML(book?.shelf || "Shelf pending")} · ${escapeHTML(loan.format === "digital" ? "Digital access" : "Physical copy")}</small></div>
-            <div class="academic-ticket-qr">${this.qrMarkup(`ScholarScroll academic ticket\n${ticketCode}\n${loan.studentName || ""}\n${loan.bookTitle || ""}\n${due}`, "Academic loan ticket QR code")}</div>
+            <div class="academic-ticket-qr">${this.qrMarkup(`ScholarScroll academic ticket\n${ticketCode}\n${loan.studentName || ""}\n${loan.bookTitle || ""}\n${due}`, "Academic issue ticket QR code")}</div>
             <dl>
               <div><dt>Student</dt><dd>${escapeHTML(loan.studentName || "")}</dd></div>
               <div><dt>ERP ID</dt><dd>${escapeHTML(loan.erpId || "")}</dd></div>
@@ -6002,7 +6107,7 @@
             </dl>
           </div>
           ${loan.status === "requested" ? `<p class="academic-ticket-note">Keep this ticket. A librarian will approve the request before a physical copy is issued or digital access starts.</p>` : ""}
-          ${status.key === "overdue" ? `<p class="academic-ticket-alert">This loan is ${status.overdueDays} ${pluralize(status.overdueDays, "day")} overdue. The fine shown is calculated at today's date.</p>` : ""}
+          ${status.key === "overdue" ? `<p class="academic-ticket-alert">This issue is ${status.overdueDays} ${pluralize(status.overdueDays, "day")} overdue. The fine shown is calculated at today's date.</p>` : ""}
           <div class="modal-actions">
             <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
             <button class="button button-secondary" type="button" data-action="print-academic-ticket">Print ticket</button>
@@ -6029,11 +6134,11 @@
           return;
         }
         if (!activeDigital) {
-          this.toast.show("A librarian must approve your digital loan before this edition opens.", "warning", 5400);
+          this.toast.show("A librarian must approve your digital issue before this edition opens.", "warning", 5400);
           return;
         }
         if (expired) {
-          this.toast.show("Your digital access period has ended. Ask the desk to renew the loan.", "warning", 5600);
+          this.toast.show("Your digital access period has ended. Ask the desk to renew the issue.", "warning", 5600);
           return;
         }
       }
@@ -6176,7 +6281,7 @@
           <header class="academic-join-head">
             <p class="page-kicker">${escapeHTML(roleLabel)} membership</p>
             <h2 id="dialog-title">Connect to ${escapeHTML(profile.name)}</h2>
-            <p>Enter the join code your librarian shared. It is separate from your ScholarScroll login and only unlocks this library's loans, templates and reminders.</p>
+            <p>Enter the join code your librarian shared. It is separate from your ScholarScroll login and only unlocks this library's issues, templates and reminders.</p>
           </header>
           <form data-form="academic-join" novalidate>
             <input type="hidden" name="memberRole" value="${escapeHTML(role)}">
@@ -6235,7 +6340,7 @@
           <p class="page-kicker">Library membership</p>
           <h2 id="dialog-title">Leave ${escapeHTML(this.store.academicProfile().name)}?</h2>
           <p>Your saved books and reading history stay on your account. This library will no longer appear on your shelf and code-gated resources will lock.</p>
-          ${openLoans ? `<p class="academic-ticket-alert">You still have ${openLoans} open ${pluralize(openLoans, "loan")}. Return them at the desk before leaving if you want a clean record.</p>` : ""}
+          ${openLoans ? `<p class="academic-ticket-alert">You still have ${openLoans} open ${pluralize(openLoans, "issue")}. Return them at the desk before leaving if you want a clean record.</p>` : ""}
           <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Keep membership</button><button class="button" type="button" data-action="confirm-leave-academic-library">Leave library</button></div>
         </div>
       `, "[data-action='close-modal']");
@@ -6253,7 +6358,7 @@
         }
       }
       this.modal.close();
-      this.toast.show("You left the library. Your loan history stays with the librarian.", "info", 5000);
+      this.toast.show("You left the library. Your issue history stays with the librarian.", "info", 5000);
       this.refreshView();
     }
 
@@ -6433,7 +6538,7 @@
         <div class="academic-confirm">
           <p class="page-kicker">Library roster</p>
           <h2 id="dialog-title">Disconnect ${escapeHTML(member.name)}?</h2>
-          <p>They will lose access to this library's code-gated resources and reminder emails. Their loan history stays on the register.</p>
+          <p>They will lose access to this library's code-gated resources and reminder emails. Their issue history stays on the register.</p>
           <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Keep member</button><button class="button" type="button" data-action="confirm-remove-academic-member" data-user-id="${escapeHTML(member.userId)}">Disconnect member</button></div>
         </div>
       `, "[data-action='close-modal']");
@@ -6515,18 +6620,18 @@
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "scholarscroll-academic-loans.csv";
+      link.download = "scholarscroll-academic-issues.csv";
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      this.toast.show("Loan register exported as CSV.", "success", 4200);
+      this.toast.show("Issue register exported as CSV.", "success", 4200);
     }
 
     confirmRemoveAcademicBook(bookKey) {
       const book = this.store.academicBook(bookKey);
       if (!book) return;
-      this.modal.open(`<div class="modal-heading"><p class="page-kicker">Remove academic title</p><h2 id="dialog-title">Remove “${escapeHTML(book.title)}”?</h2><p>This removes the catalogue record. Closed loan history is kept for the register; open requests or loans block removal.</p></div><div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button button-danger" type="button" data-action="confirm-remove-academic-book" data-book-key="${escapeHTML(bookKey)}">Remove title</button></div>`, "[data-action='close-modal']");
+      this.modal.open(`<div class="modal-heading"><p class="page-kicker">Remove academic title</p><h2 id="dialog-title">Remove “${escapeHTML(book.title)}”?</h2><p>This removes the catalogue record. Closed issue history is kept for the register; open requests or issues block removal.</p></div><div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Cancel</button><button class="button button-danger" type="button" data-action="confirm-remove-academic-book" data-book-key="${escapeHTML(bookKey)}">Remove title</button></div>`, "[data-action='close-modal']");
     }
 
     async removeAcademicBook(bookKey) {
@@ -6616,7 +6721,7 @@
       const fine = before ? window.LibraryAcademic?.loanFine(before, this.store.academicProfile(), new Date()).fine || 0 : 0;
       const loan = this.store.returnAcademicLoan(loanId);
       if (!loan) {
-        this.toast.show("That copy is not currently on loan.", "warning");
+        this.toast.show("That copy is not currently issued.", "warning");
         return;
       }
       if (this.backend?.available) {
@@ -6634,7 +6739,7 @@
     async renewAcademicLoan(loanId) {
       const loan = this.store.renewAcademicLoan(loanId);
       if (!loan) {
-        this.toast.show("Only an active loan can be renewed.", "warning");
+        this.toast.show("Only an active issue can be renewed.", "warning");
         return;
       }
       if (this.backend?.available) {

@@ -1731,7 +1731,7 @@
       label: "Academic",
       kicker: "CSE · Cyber · AI · IoT",
       level: "Course reference · circulation desk",
-      blurb: "Textbooks and reference titles for CSE, cyber security, data science, AI, ML and IoT, with real shelf availability and a librarian-managed loan desk.",
+      blurb: "Textbooks and reference titles for CSE, cyber security, data science, AI, ML and IoT, with real shelf availability and a librarian-managed issue desk.",
       route: "academic"
     }
   ];
