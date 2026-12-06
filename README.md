@@ -16,6 +16,7 @@
 - Shareable certificate links (`#verify/<token>`), loading skeletons, and graceful API error states. Book share links are intentionally not offered: books are personal to the signed-in account.
 - **A jacket on every card.** Each card paints a generated ScholarScroll Classics plate (kicker, ornament, title and author, tinted by the book) behind the remote cover, so a slow, blocked or missing Gutenberg image never leaves an empty card. The whole card, not just the cover or Read button, opens the title.
 - **Scroll-aware floating dock.** The translucent bottom navigation glides out of the way on a downward scroll and returns on the first upward flick, leaving the page unobstructed while reading lists.
+- **Physical-feeling depth.** Cards and jackets lean toward the pointer, a soft highlight follows the cursor across the cover, and dashboards/shelves lift in 3D on hover. Every effect is decorative and disappears under `prefers-reduced-motion`.
 - Saved books keep a metadata snapshot so the collection still renders while the API is offline.
 - **Resilient shelves.** Requests retry once with a 7-second timeout, and successful results are cached in `localStorage`. If Gutendex is slow or unreachable, the storefront shows the saved shelf (or a bundled 12-book starter shelf) with a friendly notice and toast instead of a blank section or a bare “Retry”. The catalog also retries automatically when the browser comes back online or the tab becomes visible.
 

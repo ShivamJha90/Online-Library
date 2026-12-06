@@ -741,8 +741,11 @@
 
     copySpreadCanvas(target, source, pageNumber) {
       if (!target || !source) return false;
-      target.width = source.width;
-      target.height = source.height;
+      // Resizing a canvas reallocates its backing store and forces a fresh GPU
+      // upload, so only do it when the geometry actually changed. Page turns
+      // reuse the same canvas at a stable size and just blit new pixels in.
+      if (target.width !== source.width) target.width = source.width;
+      if (target.height !== source.height) target.height = source.height;
       target.style.width = source.style.width || source._cssWidth || `${source.width}px`;
       target.style.height = source.style.height || source._cssHeight || `${source.height}px`;
       const context = target.getContext("2d", { alpha: false });
@@ -988,17 +991,32 @@
             this.copySpreadCanvas(this.spreadFlipBack, backCanvas, direction > 0 ? target[0] : target[1]);
           }
         };
-        let paintPromise;
-        if (this.applyCachedSpreadPair(target, focusPage)) {
-          copyBackFace();
-          paintPromise = Promise.resolve(true);
-        } else {
-          paintPromise = this.renderSpreadPair(target, { focusPage, report: false })
+        // Hand the turn to the compositor first, then paint the destination on
+        // the next committed frame. The lifting sheet already covers that half
+        // of the spread, so the canvas copies never stall the first frames.
+        const paintDestination = () => {
+          if (this.destroyed) return Promise.resolve(false);
+          if (this.applyCachedSpreadPair(target, focusPage)) {
+            copyBackFace();
+            return Promise.resolve(true);
+          }
+          return this.renderSpreadPair(target, { focusPage, report: false })
             .then((painted) => {
               if (painted) copyBackFace();
               return painted;
             });
-        }
+        };
+        const paintPromise = new Promise((resolve) => {
+          // Reduced-motion users get an instant swap, so paint before the turn
+          // ends rather than waiting on a compositor frame that never animates.
+          if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+            resolve(paintDestination());
+            return;
+          }
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => resolve(paintDestination()));
+          });
+        });
 
         await new Promise((resolve) => {
           let settled = false;

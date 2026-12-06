@@ -2140,6 +2140,9 @@
       document.addEventListener("pointerover", (event) => this.prefetchReadable(event), { passive: true });
       document.addEventListener("pointerdown", (event) => this.prefetchReadable(event), { passive: true });
       document.addEventListener("focusin", (event) => this.prefetchReadable(event));
+      // Physical-feeling jacket tilt on hover-capable pointers.
+      document.addEventListener("pointermove", (event) => this.tiltBookCover(event), { passive: true });
+      document.addEventListener("pointerout", (event) => this.resetBookCover(event), { passive: true });
       window.addEventListener("storage", (event) => this.handleStorageChange(event));
       window.addEventListener("online", () => {
         this.updateNetworkState(true);
@@ -4211,6 +4214,57 @@
         return;
       }
       window.LibraryReaders?.prefetchText?.(book);
+    }
+
+    /**
+     * Tip a shelf jacket toward the pointer so browsing feels like handling a
+     * physical book. Only mouse/pen pointers move the cover; touch readers get
+     * the calm resting pose, and reduced-motion users keep it still.
+     */
+    tiltBookCover(event) {
+      if (event.pointerType && event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+      const target = event.target;
+      if (!target?.closest?.(".live-book-card")) return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+      this.pendingTilt = {
+        target,
+        clientX: event.clientX,
+        clientY: event.clientY
+      };
+      if (this.tiltFrame) return;
+      this.tiltFrame = window.requestAnimationFrame(() => {
+        this.tiltFrame = null;
+        const pending = this.pendingTilt;
+        this.pendingTilt = null;
+        if (!pending) return;
+        const card = pending.target.closest?.(".live-book-card");
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return;
+        const x = clamp((pending.clientX - rect.left) / rect.width, 0, 1);
+        const y = clamp((pending.clientY - rect.top) / rect.height, 0, 1);
+        card.style.setProperty("--cover-tilt-x", `${((0.5 - y) * 11).toFixed(2)}deg`);
+        card.style.setProperty("--cover-tilt-y", `${((x - 0.5) * 18).toFixed(2)}deg`);
+        card.style.setProperty("--cover-shine-x", `${(x * 100).toFixed(1)}%`);
+        card.style.setProperty("--cover-shine-y", `${(y * 100).toFixed(1)}%`);
+        card.classList.add("cover-tilting");
+      });
+    }
+
+    resetBookCover(event) {
+      const card = event.target?.closest?.(".live-book-card");
+      if (!card) return;
+      if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+      this.pendingTilt = null;
+      if (this.tiltFrame) {
+        window.cancelAnimationFrame(this.tiltFrame);
+        this.tiltFrame = null;
+      }
+      card.classList.remove("cover-tilting");
+      card.style.removeProperty("--cover-tilt-x");
+      card.style.removeProperty("--cover-tilt-y");
+      card.style.removeProperty("--cover-shine-x");
+      card.style.removeProperty("--cover-shine-y");
     }
 
     /**
