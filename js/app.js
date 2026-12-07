@@ -242,6 +242,28 @@
         else if (![6, 7].includes(candidate.schemaVersion)) return this.config.createInitialState();
       }
       const initial = this.config.createInitialState();
+      const localAccounts = (Array.isArray(candidate.localAccounts) ? candidate.localAccounts : [])
+        .filter((account) => account && account.id && account.email && account.passwordHash)
+        .map((account) => ({
+          id: String(account.id),
+          name: String(account.name || "ScholarScroll reader").slice(0, 80),
+          email: String(account.email).trim().toLowerCase().slice(0, 160),
+          role: account.role === "admin" ? "admin" : "student",
+          initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
+          passwordHash: String(account.passwordHash),
+          securityQuestion: String(account.securityQuestion || "What is your favourite book?").slice(0, 160),
+          securityAnswerHash: String(account.securityAnswerHash || ""),
+          recoveryPassword: String(account.recoveryPassword || ""),
+          createdAt: account.createdAt || null,
+          local: true
+        }));
+      // Register device-created accounts before the per-user ledgers below are
+      // rebuilt, otherwise their reading history would be dropped on reload.
+      localAccounts.forEach((account) => {
+        if (!this.config.users.some((user) => user.id === account.id || user.email.toLowerCase() === account.email)) {
+          this.config.users.push({ ...account });
+        }
+      });
       const validUser = this.config.users.some((user) => user.id === candidate.session?.currentUserId);
       const demoUserId = "student-maya";
       this.persistenceAvailable = true;
@@ -251,6 +273,10 @@
           currentUserId: validUser ? candidate.session.currentUserId : null,
           authenticatedAt: validUser ? candidate.session.authenticatedAt || null : null
         },
+        localAccounts,
+        authRecovery: candidate.authRecovery && typeof candidate.authRecovery === "object"
+          ? clone(candidate.authRecovery)
+          : {},
         catalogRecords: candidate.catalogRecords && typeof candidate.catalogRecords === "object" ? clone(candidate.catalogRecords) : {},
         customBooks: Array.isArray(candidate.customBooks) ? candidate.customBooks.map((book) => ({ ...book })) : [],
         readingActivity: {},
@@ -617,6 +643,62 @@
       });
     }
 
+    /** Persist a device-created account so it survives a reload. */
+    addLocalAccount(account) {
+      const clean = {
+        id: String(account.id),
+        name: String(account.name),
+        email: String(account.email).trim().toLowerCase(),
+        role: account.role === "admin" ? "admin" : "student",
+        initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
+        passwordHash: String(account.passwordHash),
+        securityQuestion: String(account.securityQuestion || ""),
+        securityAnswerHash: String(account.securityAnswerHash || ""),
+        recoveryPassword: String(account.recoveryPassword || ""),
+        createdAt: account.createdAt || new Date().toISOString(),
+        local: true
+      };
+      this.commit((state) => {
+        state.localAccounts = (state.localAccounts || []).filter((item) => (
+          item.id !== clean.id && String(item.email).toLowerCase() !== clean.email
+        ));
+        state.localAccounts.push(clean);
+      });
+      return clean;
+    }
+
+    authRecoveryFor(email) {
+      const key = String(email || "").trim().toLowerCase();
+      if (!key) return {};
+      return this.state.authRecovery?.[key] || {};
+    }
+
+    updateAuthRecovery(email, updater) {
+      const key = String(email || "").trim().toLowerCase();
+      if (!key) return {};
+      let result = {};
+      this.commit((state) => {
+        state.authRecovery ||= {};
+        const next = { ...(state.authRecovery[key] || {}) };
+        result = updater(next) || next;
+        state.authRecovery[key] = next;
+      });
+      return result;
+    }
+
+    clearAuthRecovery(email) {
+      const key = String(email || "").trim().toLowerCase();
+      if (!key) return;
+      this.commit((state) => {
+        if (state.authRecovery) delete state.authRecovery[key];
+      });
+    }
+
+    accountLockedUntil(email) {
+      const value = Number(this.authRecoveryFor(email).lockedUntil) || 0;
+      return value > Date.now() ? value : 0;
+    }
+
     setSearchQuery(query) {
       this.state.preferences.searchQuery = String(query || "");
       this.scheduleSave();
@@ -646,6 +728,9 @@
           email: String(user.email || ""),
           role: user.role === "admin" ? "admin" : "student",
           initials: String(user.initials || "").slice(0, 2).toUpperCase() || "SS",
+          securityQuestion: user.securityQuestion || "",
+          securityAnswerHash: user.securityAnswerHash || "",
+          recoveryPassword: user.recoveryPassword || "",
           server: true
         };
         this.config.users.push(existing);
@@ -654,6 +739,9 @@
         existing.email = user.email || existing.email;
         existing.role = user.role === "admin" ? "admin" : existing.role;
         existing.initials = user.initials || existing.initials;
+        if (user.securityQuestion) existing.securityQuestion = user.securityQuestion;
+        if (user.securityAnswerHash) existing.securityAnswerHash = user.securityAnswerHash;
+        if (user.recoveryPassword) existing.recoveryPassword = user.recoveryPassword;
         if (user.server) existing.server = true;
       }
       this.commit((state) => {
@@ -1868,12 +1956,24 @@
     }
   }
 
+  const AUTH_LOCK_MESSAGE = "Error! So many invalid attempts to login to your account. The user have to wait for a day to retry logging in or can directly ask for the librarian (if is connected to any library) to share them the password.";
+  const AUTH_LOCK_MS = 24 * 60 * 60 * 1000;
+  const AUTH_MAX_FAILURES = 5;
+  const AUTH_QUESTIONS = [
+    "What is your favourite colour?",
+    "What is your favourite book?",
+    "What is your favourite city?",
+    "What is your favourite food?",
+    "What was the name of your first pet?",
+    "What is your favourite teacher's name?"
+  ];
+
+  const normalizeSecurityAnswer = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+
   /** Demo-only client authentication boundary. */
   class AuthenticationService {
     constructor(store) {
       this.store = store;
-      this.failures = 0;
-      this.lockedUntil = 0;
     }
 
     async hash(value) {
@@ -1883,19 +1983,70 @@
       return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     }
 
+    async hashAnswer(value) {
+      return this.hash(normalizeSecurityAnswer(value));
+    }
+
+    findAccount(email) {
+      const key = String(email || "").trim().toLowerCase();
+      if (!key) return null;
+      return Config.users.find((candidate) => String(candidate.email || "").toLowerCase() === key) || null;
+    }
+
+    accountLocked(email) {
+      return this.store.accountLockedUntil(email) > 0;
+    }
+
+    async registerLocal({ name, email, password, role = "student", securityQuestion, securityAnswer }) {
+      const cleanName = String(name || "").trim();
+      const cleanEmail = String(email || "").trim().toLowerCase();
+      if (cleanName.length < 2) throw new Error("Enter your name.");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) throw new Error("Enter a valid email address.");
+      if (String(password || "").length < 8) throw new Error("Use a password of at least 8 characters.");
+      if (!securityQuestion || !normalizeSecurityAnswer(securityAnswer)) {
+        throw new Error("Choose a security question and save your answer.");
+      }
+      if (this.findAccount(cleanEmail)) throw new Error("An account already exists for this email.");
+      const initials = cleanName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "SS";
+      const account = {
+        id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        name: cleanName,
+        email: cleanEmail,
+        role: role === "admin" ? "admin" : "student",
+        initials,
+        passwordHash: await this.hash(password),
+        securityQuestion: String(securityQuestion),
+        securityAnswerHash: await this.hashAnswer(securityAnswer),
+        recoveryPassword: String(password),
+        createdAt: new Date().toISOString(),
+        local: true
+      };
+      Config.users.push({ ...account });
+      this.store.ensureUser(account);
+      this.store.addLocalAccount(account);
+      return Config.users.find((user) => user.id === account.id) || account;
+    }
+
+    async verifySecurityAnswer(user, answer) {
+      if (!user?.securityAnswerHash) return false;
+      return (await this.hashAnswer(answer)) === user.securityAnswerHash;
+    }
+
     async signIn(email, password) {
-      if (Date.now() < this.lockedUntil) throw new Error("Too many failed attempts. Wait a few seconds and retry.");
-      const user = Config.users.find((candidate) => candidate.email.toLowerCase() === String(email).trim().toLowerCase());
+      const key = String(email || "").trim().toLowerCase();
+      if (this.accountLocked(key)) throw new Error(AUTH_LOCK_MESSAGE);
+      const user = this.findAccount(key);
       const passwordHash = await this.hash(password);
       if (!user || passwordHash !== user.passwordHash) {
-        this.failures += 1;
-        if (this.failures >= 5) {
-          this.lockedUntil = Date.now() + 10000;
-          this.failures = 0;
-        }
+        const attempts = Number(this.store.authRecoveryFor(key).failedAttempts) || 0;
+        this.store.updateAuthRecovery(key, (record) => {
+          record.failedAttempts = attempts + 1;
+          if (record.failedAttempts >= AUTH_MAX_FAILURES) record.lockedUntil = Date.now() + AUTH_LOCK_MS;
+        });
+        if (attempts + 1 >= AUTH_MAX_FAILURES) throw new Error(AUTH_LOCK_MESSAGE);
         throw new Error("The email or password is incorrect.");
       }
-      this.failures = 0;
+      this.store.clearAuthRecovery(key);
       this.store.setSession(user.id);
       return user;
     }
@@ -1969,10 +2120,13 @@
       window.requestAnimationFrame(() => (focusSelector ? this.dialog.querySelector(focusSelector) : this.dialog.querySelector("button, input"))?.focus());
     }
 
-    close() {
+    close(force = false) {
+      if (!force && Date.now() < (this.closeGuardUntil || 0)) return;
+      this.closeGuardUntil = 0;
       if (typeof this.dialog.close === "function" && this.dialog.open) this.dialog.close();
       else this.dialog.removeAttribute("open");
       this.content.innerHTML = "";
+      if (typeof this.onClose === "function") this.onClose();
       if (this.lastFocus?.isConnected) {
         this.lastFocus.focus({ preventScroll: true });
         this.lastFocus = null;
@@ -2027,7 +2181,12 @@
       this.cache = new ReaderModule.DocumentCacheService();
       this.router = new HashRouter((route) => this.renderRoute(route));
       this.modal = new ModalController(document.querySelector("#app-dialog"), document.querySelector("#dialog-content"));
+      this.modal.onClose = () => this.stopAuthTimers();
       this.toast = new ToastController(document.querySelector("#toast-region"));
+      this.recoveryEmail = "";
+      this.recoveryTimer = null;
+      this.passwordRevealTimer = null;
+      this.revealedPassword = "";
       this.reader = null;
       // Password visibility is a deliberate reader choice: once shown it
       // stays shown across both auth forms and reloads until it is hidden
@@ -3813,6 +3972,12 @@
         "premium-backend-help": () => this.openPremiumBackendHelp(),
         "demo-login": () => this.demoLogin(trigger.dataset.role),
         "toggle-password": () => this.togglePasswordVisibility(),
+        "open-forgot": () => this.openForgotPassword(),
+        "forgot-send-otp": () => this.startOtpRecovery(),
+        "forgot-resend-otp": () => this.resendOtp(),
+        "forgot-back": () => this.openForgotPassword(),
+        "copy-revealed-password": () => this.copyRevealedPassword(),
+        "view-member-credentials": () => this.openMemberCredentials(trigger.dataset.userId),
         "select-suggestion": () => this.selectSuggestion(trigger.dataset.bookKey),
         "close-modal": () => this.modal.close(),
         "logout": () => this.logout(),
@@ -3857,6 +4022,18 @@
       if (form.dataset.form === "register") {
         event.preventDefault();
         await this.submitRegister(form);
+      }
+      if (form.dataset.form === "forgot-email") {
+        event.preventDefault();
+        this.submitForgotEmail(form);
+      }
+      if (form.dataset.form === "forgot-question") {
+        event.preventDefault();
+        await this.submitForgotAnswer(form);
+      }
+      if (form.dataset.form === "forgot-otp") {
+        event.preventDefault();
+        await this.submitForgotOtp(form);
       }
       if (form.dataset.form === "pdf-upload") {
         event.preventDefault();
@@ -4010,7 +4187,26 @@
       document.querySelector(".auth-form .password-field input")?.focus({ preventScroll: true });
     }
 
+    authQuestionOptions(selected = "") {
+      return AUTH_QUESTIONS.map((question) => (
+        `<option value="${escapeHTML(question)}" ${question === selected ? "selected" : ""}>${escapeHTML(question)}</option>`
+      )).join("");
+    }
+
+    authQuestionFor(account) {
+      return account?.securityQuestion || AUTH_QUESTIONS[1];
+    }
+
+    stopAuthTimers() {
+      window.clearInterval(this.recoveryTimer);
+      window.clearInterval(this.passwordRevealTimer);
+      this.recoveryTimer = null;
+      this.passwordRevealTimer = null;
+    }
+
     openLogin() {
+      this.stopAuthTimers();
+      this.recoveryEmail = "";
       const server = Boolean(this.backend?.available);
       this.modal.open(`
         <div class="login-layout">
@@ -4021,10 +4217,13 @@
             <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
             <p class="form-error" id="login-error" role="alert"></p>
             <button class="button" type="submit">Sign in</button>
-            <button class="button button-secondary" type="button" data-action="open-register">Create an account</button>
+            <div class="auth-links">
+              <button class="auth-link" type="button" data-action="open-forgot">Forgot password?</button>
+              <button class="auth-link" type="button" data-action="open-register">New User? Sign In</button>
+            </div>
             <p class="auth-hint">${server
               ? "Accounts, purchases, vouchers and the two-device limit are checked by the ScholarScroll server."
-              : "The library server is offline. Accounts already stored in this browser still work; new registration needs the server."}</p>
+              : "Accounts created on this device work offline. You can also sign up right here in local demo mode."}</p>
           </form>
         </div>
       `, "input[name='email']");
@@ -4032,25 +4231,485 @@
     }
 
     openRegister() {
+      this.stopAuthTimers();
       const server = Boolean(this.backend?.available);
       this.modal.open(`
         <div class="login-layout">
-          <div class="login-intro"><span class="login-mark">S</span><p class="page-kicker">New member</p><h2 id="dialog-title">Create your account</h2><p>Your account is stored by the ScholarScroll server. Use the same email on your certificate voucher.</p></div>
+          <div class="login-intro"><span class="login-mark">S</span><p class="page-kicker">New member</p><h2 id="dialog-title">Create your account</h2><p>Choose a security question now. It is the first step if you ever forget your password.</p></div>
           <form class="auth-form" data-form="register">
             <label>Your name<input class="form-control" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Your name" required></label>
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" maxlength="160" placeholder="you@example.com" required></label>
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
             <label>Sign up as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
+            <label>Security question<select class="form-control" name="securityQuestion">${this.authQuestionOptions()}</select></label>
+            <label>Your answer<input class="form-control" name="securityAnswer" type="text" autocomplete="off" maxlength="120" placeholder="Only you should know this" required><small class="field-hint">Answers are not case-sensitive. This is only used for password recovery.</small></label>
             <p class="form-error" id="register-error" role="alert"></p>
-            <button class="button" type="submit" ${server ? "" : "disabled"}>Create account</button>
+            <button class="button" type="submit">Create account</button>
             <button class="button button-secondary" type="button" data-action="open-login">Back to sign in</button>
             <p class="auth-hint">${server
-              ? "Registration is handled by the Python/SQLite server. Passwords are hashed with PBKDF2; never reuse a real password in a demo."
-              : "Registration needs the backend. Start it locally with run-server.cmd, or connect this site with ?backend=https://your-api.example.com."}</p>
+              ? "Registration is handled by the Python/SQLite server. Your recovery answer is stored as a hash."
+              : "The server is offline, so this account will be saved securely in this browser."}</p>
           </form>
         </div>
       `, "input[name='name']");
       this.applyPasswordVisibility();
+    }
+
+    openForgotPassword() {
+      this.stopAuthTimers();
+      this.recoveryEmail = "";
+      this.modal.open(`
+        <div class="login-layout">
+          <div class="login-intro"><span class="login-mark">?</span><p class="page-kicker">Account recovery</p><h2 id="dialog-title">Forgot your password?</h2><p>First verify your security answer. If that fails, ScholarScroll sends a one-time code to your registered email.</p></div>
+          <form class="auth-form" data-form="forgot-email">
+            <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+            <p class="form-error" id="forgot-email-error" role="alert"></p>
+            <button class="button" type="submit">Continue</button>
+            <button class="button button-secondary" type="button" data-action="open-login">Back to sign in</button>
+            <p class="auth-hint">We never reveal a password until your identity is confirmed.</p>
+          </form>
+        </div>
+      `, "input[name='email']");
+    }
+
+    openSecurityQuestion(account, message = "") {
+      this.stopAuthTimers();
+      this.recoveryEmail = account.email;
+      const question = this.authQuestionFor(account);
+      this.modal.open(`
+        <div class="login-layout">
+          <div class="login-intro"><span class="login-mark">Q</span><p class="page-kicker">Security question</p><h2 id="dialog-title">Confirm it is you</h2><p>Answer the question saved with <b>${escapeHTML(account.email)}</b>. A correct answer signs you in and reveals your password for five seconds.</p></div>
+          <form class="auth-form" data-form="forgot-question">
+            <input type="hidden" name="email" value="${escapeHTML(account.email)}">
+            <div class="recovery-question"><span>Your question</span><strong>${escapeHTML(question)}</strong></div>
+            <label>Your answer<input class="form-control" name="securityAnswer" type="text" autocomplete="off" maxlength="120" placeholder="Type your answer" required></label>
+            <p class="auth-status" id="forgot-question-status" role="status">${escapeHTML(message)}</p>
+            <p class="form-error" id="forgot-question-error" role="alert"></p>
+            <button class="button" type="submit">Answer and sign in</button>
+            <button class="button button-secondary" type="button" data-action="forgot-send-otp">Send OTP to my email instead</button>
+            <button class="button button-secondary" type="button" data-action="forgot-back">Use a different account</button>
+          </form>
+        </div>
+      `, "input[name='securityAnswer']");
+    }
+
+    submitForgotEmail(form) {
+      const error = form.querySelector("#forgot-email-error");
+      const email = String(new FormData(form).get("email") || "").trim().toLowerCase();
+      const account = this.auth.findAccount(email);
+      if (error) error.textContent = "";
+      if (!account) {
+        if (error) error.textContent = "No ScholarScroll account uses that email address.";
+        return;
+      }
+      this.recoveryEmail = account.email;
+      if (this.store.accountLockedUntil(account.email)) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      const record = this.store.authRecoveryFor(account.email);
+      // A reader who already failed once (or already has an OTP) should not be
+      // asked the same question again: the next request goes straight to a
+      // one-time code, as the recovery policy promises.
+      if ((Number(record.failedAttempts) || 0) > 0 || (Number(record.otpSentCount) || 0) > 0) {
+        this.startOtpRecovery({ force: true, message: "You already tried this account. A one-time code is being used instead." });
+        return;
+      }
+      this.openSecurityQuestion(account);
+    }
+
+    recordAuthFailure(email) {
+      let locked = false;
+      this.store.updateAuthRecovery(email, (record) => {
+        record.failedAttempts = (Number(record.failedAttempts) || 0) + 1;
+        if (record.failedAttempts >= AUTH_MAX_FAILURES) {
+          record.lockedUntil = Date.now() + AUTH_LOCK_MS;
+          locked = true;
+        }
+      });
+      return locked;
+    }
+
+    lockRecovery(email) {
+      this.store.updateAuthRecovery(email, (record) => {
+        record.failedAttempts = Math.max(Number(record.failedAttempts) || 0, AUTH_MAX_FAILURES);
+        record.lockedUntil = Date.now() + AUTH_LOCK_MS;
+      });
+    }
+
+    async submitForgotAnswer(form) {
+      const error = form.querySelector("#forgot-question-error");
+      const status = form.querySelector("#forgot-question-status");
+      const email = this.recoveryEmail || String(new FormData(form).get("email") || "").trim().toLowerCase();
+      const answer = new FormData(form).get("securityAnswer");
+      const account = this.auth.findAccount(email);
+      if (error) error.textContent = "";
+      if (!account || this.store.accountLockedUntil(email)) {
+        if (account) this.showRecoveryLock(account);
+        else if (error) error.textContent = "This account is no longer available.";
+        return;
+      }
+      const submit = form.querySelector("button[type='submit']");
+      submit.disabled = true;
+      submit.textContent = "Checking…";
+      try {
+        const matches = await this.auth.verifySecurityAnswer(account, answer);
+        if (!matches) {
+          const locked = this.recordAuthFailure(email);
+          if (locked) {
+            this.showRecoveryLock(account);
+            return;
+          }
+          submit.disabled = false;
+          submit.textContent = "Answer and sign in";
+          await this.startOtpRecovery({ force: true, message: "That answer did not match. A one-time code has been sent to your registered email instead." });
+          return;
+        }
+        await this.signInFromRecovery(account);
+      } catch (recoveryError) {
+        if (error) error.textContent = recoveryError.message;
+        submit.disabled = false;
+        submit.textContent = "Answer and sign in";
+      }
+    }
+
+    generateOtp() {
+      if (window.crypto?.getRandomValues) {
+        const values = new Uint32Array(1);
+        window.crypto.getRandomValues(values);
+        return String(100000 + (values[0] % 900000));
+      }
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    issueOtp(email, { force = false } = {}) {
+      const now = Date.now();
+      let result = {};
+      this.store.updateAuthRecovery(email, (record) => {
+        if (Number(record.lockedUntil) > now) {
+          result = { locked: true };
+          return;
+        }
+        if (!force && record.otp && Number(record.otp.expiresAt) > now) {
+          result = { record: { ...record }, reused: true };
+          return;
+        }
+        const sentCount = Number(record.otpSentCount) || 0;
+        if (sentCount >= 3) {
+          record.failedAttempts = Math.max(Number(record.failedAttempts) || 0, AUTH_MAX_FAILURES);
+          record.lockedUntil = now + AUTH_LOCK_MS;
+          result = { locked: true };
+          return;
+        }
+        const lastSent = Number(record.otpLastSentAt) || 0;
+        if (force && lastSent && now - lastSent < 30 * 1000) {
+          result = { cooldown: Math.ceil((30 * 1000 - (now - lastSent)) / 1000) };
+          return;
+        }
+        record.otp = { code: this.generateOtp(), createdAt: now, expiresAt: now + 3 * 60 * 1000 };
+        record.otpSentCount = sentCount + 1;
+        record.otpLastSentAt = now;
+        record.otpAttempts = 0;
+        result = { record: { ...record }, sent: true };
+      });
+      return result;
+    }
+
+    async startOtpRecovery({ force = true, message = "" } = {}) {
+      const email = this.recoveryEmail;
+      const account = this.auth.findAccount(email);
+      if (!account) {
+        this.openForgotPassword();
+        return;
+      }
+      if (this.store.accountLockedUntil(email)) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      const outcome = this.issueOtp(email, { force });
+      if (outcome.locked) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      if (outcome.cooldown) {
+        const active = this.store.authRecoveryFor(email);
+        if (active.otp && Number(active.otp.expiresAt) > Date.now()) {
+          this.openOtpStep(account, active, "A code is already active. You can request another after the cooldown.");
+          return;
+        }
+        const status = document.querySelector("#forgot-question-status") || document.querySelector("#forgot-email-error");
+        if (status) status.textContent = `Please wait ${outcome.cooldown} seconds before requesting another code.`;
+        return;
+      }
+      const record = outcome.record || this.store.authRecoveryFor(email);
+      this.openOtpStep(account, record, message || "A one-time code has been sent to your registered email.");
+    }
+
+    openOtpStep(account, record, message) {
+      this.stopAuthTimers();
+      this.recoveryEmail = account.email;
+      const otp = record.otp || {};
+      const remaining = Math.max(0, Math.ceil(((Number(otp.expiresAt) || 0) - Date.now()) / 1000));
+      const sentCount = Number(record.otpSentCount) || 0;
+      const secondsLeft = this.formatSeconds(remaining);
+      const resendLeft = Math.max(0, 3 - sentCount);
+      this.modal.open(`
+        <div class="login-layout">
+          <div class="login-intro recovery-intro"><span class="login-mark">OTP</span><p class="page-kicker">One-time code</p><h2 id="dialog-title">Check your inbox</h2><p>We sent a 6-digit code to <b>${escapeHTML(account.email)}</b>. It expires in <b data-otp-expiry>${secondsLeft}</b>.</p><p class="auth-hint">For this demo the same code is shown below. You can request ${resendLeft} more ${pluralize(resendLeft, "code")} at 30-second intervals.</p></div>
+          <form class="auth-form" data-form="forgot-otp">
+            <input type="hidden" name="email" value="${escapeHTML(account.email)}">
+            <div class="otp-demo-box" id="otp-demo-box">
+              <span>Demo email inbox · ${escapeHTML(account.email)}</span>
+              <strong data-otp-code>${escapeHTML(otp.code || "------")}</strong>
+              <small data-otp-expiry>Valid for ${secondsLeft}</small>
+            </div>
+            <p class="auth-status">${escapeHTML(message || "")}</p>
+            <label>Enter the 6-digit code<input class="form-control" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
+            <p class="form-error" id="forgot-otp-error" role="alert"></p>
+            <button class="button" type="submit">Verify and sign in</button>
+            <button class="button button-secondary" type="button" id="forgot-resend" data-action="forgot-resend-otp" ${resendLeft <= 0 ? "disabled" : ""}>Send another code${resendLeft > 0 ? ` (${resendLeft} left)` : ""}</button>
+            <button class="button button-secondary" type="button" data-action="forgot-back">Use a different account</button>
+          </form>
+        </div>
+      `, "input[name='otp']");
+      this.startRecoveryClock(account);
+    }
+
+    formatSeconds(totalSeconds) {
+      const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
+    }
+
+    startRecoveryClock(account) {
+      window.clearInterval(this.recoveryTimer);
+      const tick = () => {
+        const record = this.store.authRecoveryFor(account.email);
+        const otp = record.otp || {};
+        const remaining = Math.max(0, Math.ceil(((Number(otp.expiresAt) || 0) - Date.now()) / 1000));
+        document.querySelectorAll("[data-otp-expiry]").forEach((element) => {
+          element.textContent = remaining > 0 ? (element.tagName === "SMALL" ? `Valid for ${this.formatSeconds(remaining)}` : this.formatSeconds(remaining)) : "Expired";
+        });
+        const box = document.querySelector("#otp-demo-box");
+        if (box) box.classList.toggle("is-expired", remaining <= 0);
+        const resend = document.querySelector("#forgot-resend");
+        if (resend) {
+          const sentCount = Number(record.otpSentCount) || 0;
+          const cooldown = Math.max(0, Math.ceil((30 * 1000 - (Date.now() - (Number(record.otpLastSentAt) || 0))) / 1000));
+          const left = Math.max(0, 3 - sentCount);
+          resend.disabled = left <= 0 || cooldown > 0;
+          resend.textContent = left <= 0 ? "No more codes available" : cooldown > 0 ? `Send another code in ${cooldown}s` : `Send another code (${left} left)`;
+        }
+        if (this.store.accountLockedUntil(account.email)) {
+          window.clearInterval(this.recoveryTimer);
+          this.recoveryTimer = null;
+          this.showRecoveryLock(account);
+        }
+      };
+      tick();
+      this.recoveryTimer = window.setInterval(tick, 1000);
+    }
+
+    async resendOtp() {
+      const email = this.recoveryEmail;
+      const account = this.auth.findAccount(email);
+      if (!account) return;
+      if (this.store.accountLockedUntil(email)) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      const outcome = this.issueOtp(email, { force: true });
+      if (outcome.locked) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      if (outcome.cooldown) {
+        const error = document.querySelector("#forgot-otp-error");
+        if (error) error.textContent = `Please wait ${outcome.cooldown} seconds before requesting another code.`;
+        return;
+      }
+      const record = outcome.record || this.store.authRecoveryFor(email);
+      this.openOtpStep(account, record, "A new one-time code has been sent to your registered email.");
+    }
+
+    async submitForgotOtp(form) {
+      const error = form.querySelector("#forgot-otp-error");
+      const email = this.recoveryEmail || String(new FormData(form).get("email") || "").trim().toLowerCase();
+      const account = this.auth.findAccount(email);
+      const entered = String(new FormData(form).get("otp") || "").trim();
+      if (error) error.textContent = "";
+      if (!account) {
+        if (error) error.textContent = "This account is no longer available.";
+        return;
+      }
+      if (this.store.accountLockedUntil(email)) {
+        this.showRecoveryLock(account);
+        return;
+      }
+      const record = this.store.authRecoveryFor(email);
+      const otp = record.otp || {};
+      if (!otp.code || Date.now() > Number(otp.expiresAt)) {
+        if (error) error.textContent = "That code has expired. Request another one.";
+        return;
+      }
+      if (entered !== String(otp.code)) {
+        const attempts = (Number(record.otpAttempts) || 0) + 1;
+        const locked = this.recordAuthFailure(email);
+        this.store.updateAuthRecovery(email, (next) => {
+          next.otpAttempts = attempts;
+          if (attempts >= 3) {
+            next.failedAttempts = Math.max(Number(next.failedAttempts) || 0, AUTH_MAX_FAILURES);
+            next.lockedUntil = Date.now() + AUTH_LOCK_MS;
+          }
+        });
+        if (locked || attempts >= 3) {
+          this.showRecoveryLock(account);
+          return;
+        }
+        if (error) error.textContent = `That code is not correct. ${3 - attempts} ${pluralize(3 - attempts, "attempt")} left.`;
+        return;
+      }
+      try {
+        await this.signInFromRecovery(account);
+      } catch (recoveryError) {
+        if (error) error.textContent = recoveryError.message;
+      }
+    }
+
+    showRecoveryLock(account) {
+      this.stopAuthTimers();
+      this.modal.open(`
+        <div class="recovery-lock" role="alert">
+          <span class="recovery-lock-mark" aria-hidden="true">!</span>
+          <p class="page-kicker">Account temporarily locked</p>
+          <h2 id="dialog-title">Too many invalid attempts</h2>
+          <p>${escapeHTML(AUTH_LOCK_MESSAGE)}</p>
+          <div class="button-row">
+            <button class="button" type="button" data-action="open-login">Back to sign in</button>
+            <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
+          </div>
+          <p class="auth-hint">Signed in on another device? Your librarian can read the saved password from the member record.</p>
+        </div>
+      `, "[data-action='open-login']");
+    }
+
+    async signInFromRecovery(account) {
+      const password = account.recoveryPassword || account.demoPassword || "";
+      if (!password) {
+        throw new Error("This account was created on the library server. Ask your librarian to share the saved password.");
+      }
+      let serverResult = null;
+      if (account.server && this.backend?.available) {
+        try {
+          serverResult = await this.backend.login({
+            email: account.email,
+            password,
+            deviceId: this.store.deviceId(),
+            deviceLabel: this.store.deviceLabel()
+          });
+        } catch (serverError) {
+          if (serverError?.status !== null) throw serverError;
+        }
+      }
+      this.store.clearAuthRecovery(account.email);
+      if (serverResult) {
+        const signedIn = this.enterServerSession(serverResult);
+        this.finishSignIn(signedIn, { server: true, evicted: serverResult.evictedDevices });
+      } else {
+        const signedIn = await this.auth.signIn(account.email, password);
+        this.finishSignIn(signedIn, { server: false });
+      }
+      this.showRecoveredPassword(password, account);
+    }
+
+    showRecoveredPassword(password, account) {
+      this.stopAuthTimers();
+      this.revealedPassword = password;
+      // Signing in changes the hash, and the route renderer closes open
+      // modals a moment later. Hold the dialog for that transition so the
+      // password card is not dismissed by its own sign-in navigation.
+      this.modal.closeGuardUntil = Date.now() + 1400;
+      let remaining = 5;
+      const render = () => `
+        <div class="password-reveal" role="status">
+          <span class="login-mark">✓</span>
+          <p class="page-kicker">Identity confirmed</p>
+          <h2 id="dialog-title">Welcome back, ${escapeHTML(account.name.split(" ")[0])}</h2>
+          <p>Your saved password is shown below. It will disappear in <b data-reveal-countdown>${remaining}</b> seconds.</p>
+          <div class="revealed-password"><code>${escapeHTML(password)}</code><button class="button button-secondary button-small" type="button" data-action="copy-revealed-password">Copy</button></div>
+          <p class="auth-hint">Only you and your connected librarian can see this saved password. Close this card or wait for the timer.</p>
+        </div>`;
+      this.modal.open(render(), "[data-action='copy-revealed-password']");
+      this.passwordRevealTimer = window.setInterval(() => {
+        remaining -= 1;
+        const counter = document.querySelector("[data-reveal-countdown]");
+        if (counter) counter.textContent = String(Math.max(0, remaining));
+        if (remaining <= 0) {
+          this.stopAuthTimers();
+          this.modal.close();
+        }
+      }, 1000);
+    }
+
+    async copyRevealedPassword() {
+      const text = this.revealedPassword;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        this.toast.show("Password copied for a few seconds — keep it private.", "success", 4000);
+      } catch {
+        this.toast.show("Copy failed. Select the password and copy it manually.", "warning", 5000);
+      }
+    }
+
+    /**
+     * Librarians may read the saved password only while looking at a member
+     * of their own library roster. Nothing on the member's own pages exposes
+     * another reader's credentials.
+     */
+    async openMemberCredentials(userId) {
+      const viewer = this.store.currentUser;
+      if (!viewer || viewer.role !== "admin") {
+        this.toast.show("Only a librarian can view a member's saved password.", "error", 5000);
+        return;
+      }
+      const member = (this.store.academicMembers() || []).find((item) => item.userId === userId);
+      if (!member || member.status === "removed") {
+        this.toast.show("That reader is no longer connected to this library.", "warning", 5000);
+        return;
+      }
+      let account = Config.users.find((user) => user.id === userId)
+        || Config.users.find((user) => String(user.email || "").toLowerCase() === String(member.email || "").toLowerCase())
+        || null;
+      let password = account?.recoveryPassword || "";
+      if (!password && this.backend?.available) {
+        try {
+          const result = await this.backend.memberCredentials(userId);
+          password = result?.password || result?.recoveryPassword || "";
+        } catch (error) {
+          if (error?.status !== null) {
+            this.toast.show(error.message || "The server could not share this password.", "error", 6000);
+            return;
+          }
+        }
+      }
+      this.modal.open(`
+        <div class="password-reveal" role="dialog" aria-labelledby="dialog-title">
+          <span class="login-mark">🔑</span>
+          <p class="page-kicker">Librarian access</p>
+          <h2 id="dialog-title">${escapeHTML(member.name)}</h2>
+          <p>Saved ScholarScroll password for <b>${escapeHTML(member.email)}</b>. Share it with this reader only, then ask them to change it.</p>
+          ${password
+            ? `<div class="revealed-password"><code data-member-password>${escapeHTML(password)}</code><button class="button button-secondary button-small" type="button" data-action="copy-member-password">Copy</button></div>`
+            : `<p class="form-error">This account was created on the library server and has no recoverable password stored on this device. Ask the reader to reset it from the member portal.</p>`}
+          <p class="auth-hint">Only this member and their connected librarian can see this. Other readers, including other librarians, cannot.</p>
+          <div class="button-row"><button class="button" type="button" data-action="close-modal">Close</button></div>
+        </div>
+      `, "[data-action='close-modal']");
+      if (password) {
+        this.revealedPassword = password;
+        const copy = this.modal.content.querySelector("[data-action='copy-member-password']");
+        if (copy) copy.addEventListener("click", () => this.copyRevealedPassword());
+      }
     }
 
     async demoLogin(role) {
@@ -4135,25 +4794,53 @@
     async submitRegister(form) {
       const submit = form.querySelector("button[type='submit']");
       const error = form.querySelector("#register-error");
-      if (!this.backend?.available) {
-        if (error) error.textContent = "Create an account requires the library server. Start it with run-server.cmd or connect a backend URL.";
+      if (error) error.textContent = "";
+      const data = new FormData(form);
+      const name = String(data.get("name") || "").trim();
+      const email = String(data.get("email") || "").trim().toLowerCase();
+      const password = String(data.get("password") || "");
+      const role = this.normalizeAccountRole(data.get("role"));
+      const securityQuestion = String(data.get("securityQuestion") || "").trim();
+      const securityAnswer = String(data.get("securityAnswer") || "").trim();
+      if (!securityQuestion || !normalizeSecurityAnswer(securityAnswer)) {
+        if (error) error.textContent = "Choose a security question and save your answer.";
         return;
       }
-      if (error) error.textContent = "";
       submit.disabled = true;
       submit.textContent = "Creating…";
       try {
-        const data = new FormData(form);
-        const result = await this.backend.register({
-          name: data.get("name"),
-          email: data.get("email"),
-          password: data.get("password"),
-          role: this.normalizeAccountRole(data.get("role")),
-          deviceId: this.store.deviceId(),
-          deviceLabel: this.store.deviceLabel()
-        });
-        const user = this.enterServerSession(result);
-        this.finishSignIn(user, { server: true, evicted: result.evictedDevices });
+        if (this.backend?.available) {
+          const result = await this.backend.register({
+            name,
+            email,
+            password,
+            role,
+            securityQuestion,
+            securityAnswer,
+            deviceId: this.store.deviceId(),
+            deviceLabel: this.store.deviceLabel()
+          });
+          const user = this.enterServerSession(result);
+          // Keep a local recovery mirror so "Forgot password" keeps working
+          // even when the API is offline afterwards.
+          const passwordHash = await this.auth.hash(password);
+          const securityAnswerHash = await this.auth.hashAnswer(securityAnswer);
+          Object.assign(user, { securityQuestion, securityAnswerHash, recoveryPassword: password });
+          this.store.addLocalAccount({
+            ...user,
+            passwordHash,
+            securityQuestion,
+            securityAnswerHash,
+            recoveryPassword: password,
+            server: true
+          });
+          this.finishSignIn(user, { server: true, evicted: result.evictedDevices });
+        } else {
+          const user = await this.auth.registerLocal({ name, email, password, role, securityQuestion, securityAnswer });
+          this.store.setSession(user.id);
+          this.finishSignIn(user, { server: false });
+          this.toast.show("Account created and saved on this device. Your security question is ready for recovery.", "success", 7000);
+        }
       } catch (registerError) {
         if (error) error.textContent = registerError.message;
         submit.disabled = false;
@@ -5866,7 +6553,7 @@
                 <td>${formatDateTime(member.lastAccessAt)}</td>
                 <td>${member.remindersEnabled !== false ? "On" : "Off"}</td>
                 <td>${member.verified ? `<span class="academic-member-chip academic-member-verified">Verified</span>` : `<span class="academic-member-chip academic-member-pending">Unverified</span>`}</td>
-                <td><div class="academic-row-actions">${member.verified ? "" : `<button class="button button-small" type="button" data-action="verify-academic-member" data-user-id="${escapeHTML(member.userId)}">Verify</button>`}<button class="text-button academic-danger-link" type="button" data-action="confirm-remove-academic-member" data-user-id="${escapeHTML(member.userId)}">Disconnect</button></div></td>
+                <td><div class="academic-row-actions">${member.verified ? "" : `<button class="button button-small" type="button" data-action="verify-academic-member" data-user-id="${escapeHTML(member.userId)}">Verify</button>`}<button class="button button-secondary button-small" type="button" data-action="view-member-credentials" data-user-id="${escapeHTML(member.userId)}">Password</button><button class="text-button academic-danger-link" type="button" data-action="confirm-remove-academic-member" data-user-id="${escapeHTML(member.userId)}">Disconnect</button></div></td>
               </tr>`).join("")}</tbody></table></div>` : `<div class="academic-empty academic-empty-inline"><p>No readers have connected yet. Share code <b>${escapeHTML(profile.code)}</b> and their names will appear here.</p></div>`}
           </section>
 

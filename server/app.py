@@ -434,6 +434,72 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+AUTH_LOCK_MESSAGE = (
+    "Error! So many invalid attempts to login to your account. The user have to wait "
+    "for a day to retry logging in or can directly ask for the librarian (if is "
+    "connected to any library) to share them the password."
+)
+AUTH_MAX_FAILURES = 5
+AUTH_LOCK_HOURS = 24
+OTP_TTL_SECONDS = 3 * 60
+OTP_COOLDOWN_SECONDS = 30
+OTP_MAX_SENDS = 3
+
+
+def normalize_answer(value: object) -> str:
+    return re.sub(r"\s+", " ", str(value or "").strip().lower())
+
+
+def hash_answer(value: object) -> str:
+    return hashlib.sha256(normalize_answer(value).encode("utf-8")).hexdigest()
+
+
+def recovery_state(conn: sqlite3.Connection, email: str) -> sqlite3.Row:
+    row = conn.execute("SELECT * FROM recovery_state WHERE email = ?", (email,)).fetchone()
+    if row:
+        return row
+    conn.execute("INSERT INTO recovery_state (email) VALUES (?)", (email,))
+    conn.commit()
+    return conn.execute("SELECT * FROM recovery_state WHERE email = ?", (email,)).fetchone()
+
+
+def recovery_locked(conn: sqlite3.Connection, email: str) -> bool:
+    row = conn.execute("SELECT locked_until FROM recovery_state WHERE email = ?", (email,)).fetchone()
+    until = parse_iso(row["locked_until"]) if row else None
+    return bool(until and until > utc_now())
+
+
+def lock_recovery(conn: sqlite3.Connection, email: str) -> None:
+    conn.execute(
+        """INSERT INTO recovery_state (email, failed_attempts, locked_until)
+           VALUES (?, ?, ?)
+           ON CONFLICT(email) DO UPDATE SET failed_attempts = ?, locked_until = ?""",
+        (email, AUTH_MAX_FAILURES, iso(utc_now() + timedelta(hours=AUTH_LOCK_HOURS)),
+         AUTH_MAX_FAILURES, iso(utc_now() + timedelta(hours=AUTH_LOCK_HOURS))),
+    )
+    conn.commit()
+
+
+def record_recovery_failure(conn: sqlite3.Connection, email: str) -> bool:
+    """Return True when this failure locks the account for a day."""
+    state = recovery_state(conn, email)
+    attempts = int(state["failed_attempts"] or 0) + 1
+    if attempts >= AUTH_MAX_FAILURES:
+        lock_recovery(conn, email)
+        return True
+    conn.execute(
+        "UPDATE recovery_state SET failed_attempts = ? WHERE email = ?",
+        (attempts, email),
+    )
+    conn.commit()
+    return False
+
+
+def clear_recovery_state(conn: sqlite3.Connection, email: str) -> None:
+    conn.execute("DELETE FROM recovery_state WHERE email = ?", (email,))
+    conn.commit()
+
+
 def voucher_percent(certificate_id: str) -> int:
     digest = hashlib.sha256(f"scholarscroll-voucher:{certificate_id}".encode("utf-8")).hexdigest()
     return VOUCHER_PERCENTS[int(digest[:8], 16) % len(VOUCHER_PERCENTS)]
@@ -486,12 +552,15 @@ def connect() -> sqlite3.Connection:
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
-    id            TEXT PRIMARY KEY,
-    name          TEXT NOT NULL,
-    email         TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    role          TEXT NOT NULL DEFAULT 'student',
-    created_at    TEXT NOT NULL
+    id                  TEXT PRIMARY KEY,
+    name                TEXT NOT NULL,
+    email               TEXT NOT NULL UNIQUE,
+    password_hash       TEXT NOT NULL,
+    role                TEXT NOT NULL DEFAULT 'student',
+    security_question   TEXT NOT NULL DEFAULT '',
+    security_answer_hash TEXT NOT NULL DEFAULT '',
+    recovery_password   TEXT NOT NULL DEFAULT '',
+    created_at          TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -656,6 +725,18 @@ CREATE INDEX IF NOT EXISTS idx_academic_loans_book ON academic_loans(book_key);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_academic_members_user ON academic_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_academic_resources_code ON academic_resources(library_code);
 CREATE INDEX IF NOT EXISTS idx_academic_reminders_user ON academic_reminders(user_id);
+
+CREATE TABLE IF NOT EXISTS recovery_state (
+    email            TEXT PRIMARY KEY,
+    failed_attempts  INTEGER NOT NULL DEFAULT 0,
+    locked_until     TEXT,
+    otp_code         TEXT,
+    otp_created_at   TEXT,
+    otp_expires_at   TEXT,
+    otp_sent_count   INTEGER NOT NULL DEFAULT 0,
+    otp_last_sent_at TEXT,
+    otp_attempts     INTEGER NOT NULL DEFAULT 0
+);
 """
 
 SEED_USERS = [
@@ -665,6 +746,8 @@ SEED_USERS = [
         "email": "maya@scholarscroll.local",
         "password": "reader2026",
         "role": "student",
+        "security_question": "What is your favourite book?",
+        "security_answer": "frankenstein",
     },
     {
         "id": "admin-elena",
@@ -672,6 +755,8 @@ SEED_USERS = [
         "email": "elena@scholarscroll.local",
         "password": "admin2026",
         "role": "admin",
+        "security_question": "What is your favourite city?",
+        "security_answer": "london",
     },
 ]
 
@@ -699,6 +784,9 @@ def init_db() -> None:
     conn = connect()
     try:
         conn.executescript(SCHEMA)
+        ensure_column(conn, "users", "security_question", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "security_answer_hash", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "recovery_password", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
         ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
         # Early demo seeds used an institution-shaped example ERP. Remove that
@@ -725,10 +813,30 @@ def init_db() -> None:
         for seed in SEED_USERS:
             row = conn.execute("SELECT id FROM users WHERE email = ?", (seed["email"],)).fetchone()
             if row:
+                # Backfill recovery data for seeds created before this column
+                # existed, without touching a password the user changed.
+                conn.execute(
+                    """UPDATE users
+                       SET security_question = ?, security_answer_hash = ?, recovery_password = ?
+                       WHERE id = ? AND (recovery_password = '' OR recovery_password IS NULL)""",
+                    (
+                        seed["security_question"],
+                        hash_answer(seed["security_answer"]),
+                        seed["password"],
+                        seed["id"],
+                    ),
+                )
                 continue
             conn.execute(
-                "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (seed["id"], seed["name"], seed["email"], hash_password(seed["password"]), seed["role"], now),
+                """INSERT INTO users
+                   (id, name, email, password_hash, role, security_question,
+                    security_answer_hash, recovery_password, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    seed["id"], seed["name"], seed["email"], hash_password(seed["password"]),
+                    seed["role"], seed["security_question"], hash_answer(seed["security_answer"]),
+                    seed["password"], now,
+                ),
             )
             conn.execute(
                 "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
@@ -758,6 +866,7 @@ def user_public(row: sqlite3.Row) -> dict:
         "email": row["email"],
         "role": row["role"],
         "initials": initials_for(row["name"]),
+        "securityQuestion": row["security_question"] if "security_question" in row.keys() else "",
     }
 
 
@@ -1754,14 +1863,24 @@ class ApiHandler(BaseHTTPRequestHandler):
             role = clean_text(payload.get("role"), 24).lower()
             if role not in ("student", "admin"):
                 role = "student"
+            security_question = clean_text(payload.get("securityQuestion"), 160)
+            security_answer = str(payload.get("securityAnswer") or "")
+            if not security_question or not normalize_answer(security_answer):
+                raise ApiError("Choose a security question and save your answer.", 400, "security_required")
             existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
             if existing:
                 raise ApiError("An account already exists for this email.", 409, "email_exists")
             user_id = f"user-{secrets.token_hex(8)}"
             now = iso()
             conn.execute(
-                "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (user_id, name, email, hash_password(password), role, now),
+                """INSERT INTO users
+                   (id, name, email, password_hash, role, security_question,
+                    security_answer_hash, recovery_password, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    user_id, name, email, hash_password(password), role, security_question,
+                    hash_answer(security_answer), password, now,
+                ),
             )
             conn.execute(
                 "INSERT INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
@@ -1793,6 +1912,143 @@ class ApiHandler(BaseHTTPRequestHandler):
             conn.execute("DELETE FROM sessions WHERE token = ?", (session["token"],))
             conn.commit()
             self.send_json(200, {"ok": True})
+            return
+
+        # ---- account recovery ------------------------------------------
+        if path == "/api/auth/recovery/question" and method == "POST":
+            payload = self.read_json()
+            email = clean_text(payload.get("email"), 160).lower()
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                raise ApiError("No ScholarScroll account uses that email address.", 404, "user_not_found")
+            if recovery_locked(conn, email):
+                raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+            self.send_json(200, {
+                "email": email,
+                "securityQuestion": user["security_question"] or "What is your favourite book?",
+                "hasSecurityQuestion": bool(user["security_answer_hash"]),
+            })
+            return
+
+        if path == "/api/auth/recovery/verify" and method == "POST":
+            payload = self.read_json()
+            email = clean_text(payload.get("email"), 160).lower()
+            answer = str(payload.get("securityAnswer") or "")
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                raise ApiError("No ScholarScroll account uses that email address.", 404, "user_not_found")
+            if recovery_locked(conn, email):
+                raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+            if not user["security_answer_hash"]:
+                raise ApiError("This account has no security question. Ask your librarian for help.", 409, "security_missing")
+            if not secrets.compare_digest(hash_answer(answer), user["security_answer_hash"]):
+                if record_recovery_failure(conn, email):
+                    raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+                remaining = max(0, AUTH_MAX_FAILURES - int(recovery_state(conn, email)["failed_attempts"] or 0))
+                raise ApiError(f"That answer did not match. {remaining} attempts left before a day-long lock.", 400, "answer_invalid")
+            password = user["recovery_password"]
+            if not password:
+                raise ApiError("The saved password is unavailable. Ask your librarian to share it.", 409, "password_unavailable")
+            clear_recovery_state(conn, email)
+            self.send_json(200, {"ok": True, "user": user_public(user), "password": password})
+            return
+
+        if path == "/api/auth/recovery/otp" and method == "POST":
+            payload = self.read_json()
+            email = clean_text(payload.get("email"), 160).lower()
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                raise ApiError("No ScholarScroll account uses that email address.", 404, "user_not_found")
+            if recovery_locked(conn, email):
+                raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+            state = recovery_state(conn, email)
+            sent = int(state["otp_sent_count"] or 0)
+            if sent >= OTP_MAX_SENDS:
+                lock_recovery(conn, email)
+                raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+            last = parse_iso(state["otp_last_sent_at"])
+            if last:
+                wait = OTP_COOLDOWN_SECONDS - int((utc_now() - last).total_seconds())
+                if wait > 0:
+                    raise ApiError(f"Please wait {wait} seconds before requesting another code.", 429, "otp_cooldown")
+            code = f"{secrets.randbelow(900000) + 100000}"
+            now_dt = utc_now()
+            expires = now_dt + timedelta(seconds=OTP_TTL_SECONDS)
+            conn.execute(
+                """UPDATE recovery_state
+                   SET otp_code = ?, otp_created_at = ?, otp_expires_at = ?,
+                       otp_sent_count = ?, otp_last_sent_at = ?, otp_attempts = 0
+                   WHERE email = ?""",
+                (code, iso(now_dt), iso(expires), sent + 1, iso(now_dt), email),
+            )
+            conn.commit()
+            delivery = send_reminder_email(
+                email,
+                "Your ScholarScroll password recovery code",
+                f"Your one-time code is {code}. It expires in 3 minutes. "
+                "If you did not request this, ignore this email.",
+            )
+            self.send_json(200, {
+                "email": email,
+                "otp": code,
+                "sentCount": sent + 1,
+                "remaining": max(0, OTP_MAX_SENDS - (sent + 1)),
+                "expiresAt": iso(expires),
+                "delivery": delivery,
+            })
+            return
+
+        if path == "/api/auth/recovery/otp/verify" and method == "POST":
+            payload = self.read_json()
+            email = clean_text(payload.get("email"), 160).lower()
+            entered = clean_text(payload.get("otp"), 12)
+            user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                raise ApiError("No ScholarScroll account uses that email address.", 404, "user_not_found")
+            if recovery_locked(conn, email):
+                raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+            state = recovery_state(conn, email)
+            expires = parse_iso(state["otp_expires_at"])
+            if not state["otp_code"] or not expires or expires <= utc_now():
+                raise ApiError("That code has expired. Request another one.", 400, "otp_expired")
+            if not secrets.compare_digest(str(state["otp_code"]), entered):
+                attempts = int(state["otp_attempts"] or 0) + 1
+                if attempts >= 3:
+                    lock_recovery(conn, email)
+                    raise ApiError(AUTH_LOCK_MESSAGE, 429, "account_locked")
+                conn.execute(
+                    "UPDATE recovery_state SET otp_attempts = ? WHERE email = ?",
+                    (attempts, email),
+                )
+                conn.commit()
+                raise ApiError(f"That code is not correct. {3 - attempts} attempts left.", 400, "otp_invalid")
+            password = user["recovery_password"]
+            if not password:
+                raise ApiError("The saved password is unavailable. Ask your librarian to share it.", 409, "password_unavailable")
+            clear_recovery_state(conn, email)
+            self.send_json(200, {"ok": True, "user": user_public(user), "password": password})
+            return
+
+        # ---- librarian access to a member's saved password -------------
+        if len(parts) == 4 and parts[0] == "api" and parts[1] == "members" and parts[3] == "credentials" and method == "GET":
+            viewer, _ = require_auth(conn, self)
+            if viewer["role"] != "admin":
+                raise ApiError("Only a librarian can view a member's saved password.", 403, "forbidden")
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (parts[2],)).fetchone()
+            if not target:
+                raise ApiError("That reader account was not found.", 404, "user_not_found")
+            membership = conn.execute(
+                "SELECT * FROM academic_members WHERE user_id = ? AND status != 'removed'",
+                (target["id"],),
+            ).fetchone()
+            if not membership:
+                raise ApiError("That reader is not connected to your library.", 403, "not_your_member")
+            self.send_json(200, {
+                "userId": target["id"],
+                "name": target["name"],
+                "email": target["email"],
+                "password": target["recovery_password"],
+            })
             return
 
         if path == "/api/me" and method == "GET":

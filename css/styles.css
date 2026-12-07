@@ -3792,6 +3792,12 @@ body.reader-mode {
   line-height: 1.7;
 }
 
+.login-intro p,
+.password-reveal p,
+.recovery-lock p {
+  overflow-wrap: anywhere;
+}
+
 .auth-form,
 .upload-card {
   display: grid;
@@ -3893,6 +3899,175 @@ body.reader-mode {
   margin: 0;
   color: var(--red);
   font-size: 0.56rem;
+}
+
+/* Password recovery */
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.auth-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yellow);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auth-link:hover,
+.auth-link:focus-visible {
+  text-decoration: underline;
+}
+
+.field-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+.recovery-question {
+  display: grid;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+
+.recovery-question span {
+  color: var(--muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.recovery-question strong {
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.auth-status {
+  min-height: 16px;
+  margin: 0;
+  color: var(--green);
+  font-size: 0.62rem;
+  line-height: 1.55;
+}
+
+.auth-status:empty {
+  display: none;
+}
+
+.otp-demo-box {
+  display: grid;
+  gap: 3px;
+  padding: 15px 17px;
+  border: 1px dashed rgba(242, 201, 76, 0.55);
+  border-radius: 13px;
+  background: rgba(242, 201, 76, 0.1);
+}
+
+.otp-demo-box span,
+.otp-demo-box small {
+  color: var(--text-soft);
+  font-size: 0.6rem;
+}
+
+.otp-demo-box strong {
+  color: var(--yellow);
+  font-size: 1.45rem;
+  letter-spacing: 0.32em;
+  font-variant-numeric: tabular-nums;
+}
+
+.otp-demo-box.is-expired {
+  border-color: rgba(239, 125, 125, 0.5);
+  background: rgba(239, 125, 125, 0.1);
+}
+
+.otp-demo-box.is-expired strong {
+  color: var(--red);
+  text-decoration: line-through;
+}
+
+.password-reveal,
+.recovery-lock {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.password-reveal .login-mark,
+.recovery-lock .recovery-lock-mark {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--yellow);
+  color: #141a22;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.password-reveal h2,
+.recovery-lock h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.password-reveal p,
+.recovery-lock p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.68rem;
+  line-height: 1.65;
+}
+
+.recovered-password,
+.revealed-password {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid rgba(85, 197, 141, 0.4);
+  border-radius: 12px;
+  background: rgba(85, 197, 141, 0.1);
+}
+
+.revealed-password code {
+  flex: 1;
+  min-width: 120px;
+  color: var(--green);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  word-break: break-all;
+}
+
+.recovery-lock {
+  padding: 6px 2px;
+}
+
+.recovery-lock .recovery-lock-mark {
+  background: var(--red);
+  color: #141a22;
+}
+
+.recovery-lock .button-row {
+  justify-content: flex-start;
 }
 
 /* Book details */
@@ -7875,6 +8050,32 @@ button.milestone-card:hover {
   color: #ffffff;
 }
 
+:root[data-theme="daylight"] .auth-link {
+  color: #b3490f;
+}
+
+:root[data-theme="daylight"] .recovery-question {
+  background: #ffffff;
+}
+
+:root[data-theme="daylight"] .otp-demo-box {
+  border-color: rgba(207, 63, 14, 0.4);
+  background: rgba(255, 138, 82, 0.14);
+}
+
+:root[data-theme="daylight"] .otp-demo-box strong {
+  color: #b3490f;
+}
+
+:root[data-theme="daylight"] .revealed-password {
+  border-color: rgba(15, 159, 122, 0.4);
+  background: rgba(15, 159, 122, 0.1);
+}
+
+:root[data-theme="daylight"] .revealed-password code {
+  color: #0b6f55;
+}
+
 :root[data-theme="daylight"] .modal-card {
   border-color: rgba(23, 58, 110, 0.12);
   background: #ffffff;
@@ -11695,26 +11896,37 @@ body.reader-mode .app-frame {
   color: var(--red);
 }
 
+/* Reading chrome: the toolbar slides away after two seconds of inactivity in
+   every layout, and a tap on the stage toggles it back. Collapsing the row as
+   well as translating the bar lets the page use the full screen. */
+.reader-shell {
+  transition: grid-template-rows 220ms ease;
+}
+
+.reader-shell .reader-toolbar {
+  overflow: hidden;
+  transition: transform 220ms ease, opacity 220ms ease;
+}
+
+.reader-shell.toolbar-hidden {
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+
+.reader-shell.toolbar-hidden .reader-toolbar {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Full-screen reading: the toolbar slides away, a small pencil stays in the
-   corner, and moving to the top edge brings the toolbar back for 3 seconds. */
+   corner, and moving to the top edge brings the toolbar back for 2 seconds. */
 .reader-shell.is-fullscreen {
   grid-template-rows: 72px minmax(0, 1fr);
   transition: grid-template-rows 220ms ease;
 }
 
-.reader-shell.is-fullscreen .reader-toolbar {
-  overflow: hidden;
-  transition: transform 220ms ease, opacity 220ms ease;
-}
-
 .reader-shell.is-fullscreen.toolbar-hidden {
   grid-template-rows: 0 minmax(0, 1fr);
-}
-
-.reader-shell.is-fullscreen.toolbar-hidden .reader-toolbar {
-  transform: translateY(-100%);
-  opacity: 0;
-  pointer-events: none;
 }
 
 .reader-floating-pencil {

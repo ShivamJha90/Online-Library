@@ -147,6 +147,7 @@
 ### Local backend (optional)
 - `server/app.py` is a **zero-dependency Python 3 + SQLite** API. It has no pip installs and no external services.
 - Server-side accounts with PBKDF2-SHA256 password hashing and bearer sessions.
+- **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) issues a six-digit OTP to the registered email, also shown in the browser for this demo, valid for three minutes. Three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
 - **Two-device limit enforced by the server.** A third sign-in deletes the oldest device's sessions, so the evicted browser is rejected on its next heartbeat.
 - Premium plans, quotes, orders and entitlements; the server recalculates every price and voucher discount.
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
@@ -177,6 +178,10 @@
 | Admin | `elena@scholarscroll.local` | `admin2026` |
 
 Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account, and the same choice is offered when creating an account. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
+
+**Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student) and `london` (admin), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
+
+Reader note: PDF pages fit both width and height in portrait, landscape and auto layouts. Zooming past 100% lets the stage pan horizontally and vertically with a wheel, touchpad or finger. The reader toolbar hides after two seconds of inactivity; tap the page to hide or show it, or move to the top edge to bring it back.
 
 The seeded student profile has two completed books and a five-day streak, so you can:
 1. Open a third book, mark it complete, and unlock the certificate with its QR record.
@@ -233,7 +238,7 @@ Backend environment variables:
 | `SCHOLARSCROLL_SMTP_FROM` | From address | `library@scholarscroll.local` |
 | `SCHOLARSCROLL_SMTP_TLS` | `0` disables STARTTLS | enabled |
 
-API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/me`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
+API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/recovery/question`, `POST /api/auth/recovery/verify`, `POST /api/auth/recovery/otp`, `POST /api/auth/recovery/otp/verify`, `GET /api/members/<userId>/credentials`, `GET /api/me`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
 
 The server binds to loopback only by default. If you expose it on a LAN, put it behind HTTPS and a reverse proxy; bearer tokens and demo payments are not hardened for the public internet.
 

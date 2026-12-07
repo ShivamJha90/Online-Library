@@ -216,11 +216,11 @@
       return payload;
     }
 
-    async register({ name, email, password, role, deviceId, deviceLabel }) {
+    async register({ name, email, password, role, securityQuestion, securityAnswer, deviceId, deviceLabel }) {
       const payload = await this.request("/auth/register", {
         method: "POST",
         auth: false,
-        body: { name, email, password, role, deviceId, deviceLabel }
+        body: { name, email, password, role, securityQuestion, securityAnswer, deviceId, deviceLabel }
       });
       this.setToken(payload.token);
       this.lastUser = rememberUser(payload.user);
@@ -248,6 +248,43 @@
       }
       this.setToken("");
       this.lastUser = null;
+    }
+
+    async recoveryQuestion(email) {
+      return this.request("/auth/recovery/question", {
+        method: "POST",
+        auth: false,
+        body: { email }
+      });
+    }
+
+    async recoveryVerify({ email, securityAnswer }) {
+      return this.request("/auth/recovery/verify", {
+        method: "POST",
+        auth: false,
+        body: { email, securityAnswer }
+      });
+    }
+
+    async recoveryRequestOtp(email) {
+      return this.request("/auth/recovery/otp", {
+        method: "POST",
+        auth: false,
+        body: { email }
+      });
+    }
+
+    async recoveryVerifyOtp({ email, otp }) {
+      return this.request("/auth/recovery/otp/verify", {
+        method: "POST",
+        auth: false,
+        body: { email, otp }
+      });
+    }
+
+    /** Librarian-only: the saved password for a member of the same library. */
+    async memberCredentials(userId) {
+      return this.request(`/members/${encodeURIComponent(userId)}/credentials`);
     }
 
     async me() {

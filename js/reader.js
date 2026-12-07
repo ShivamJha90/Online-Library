@@ -1163,20 +1163,25 @@
       const options = this.getViewOptions?.() || {};
       const zoom = clamp(Number(options.zoom) || 1, 0.5, 2.5);
       const mode = ["auto", "portrait", "landscape"].includes(options.layout) ? options.layout : "auto";
-      const wholePage = mode === "landscape";
       const widthCap = mode === "portrait" ? 980 : 1600;
-      const availableWidth = Math.max(240, Math.min(
-        this.viewport.clientWidth - (window.innerWidth <= 760 ? 16 : 48),
-        widthCap
-      ));
-      const availableHeight = Math.max(280, this.viewport.clientHeight - (window.innerWidth <= 760 ? 24 : 48));
+      const style = window.getComputedStyle(this.viewport);
+      const paddingX = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+      const paddingY = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+      const boxWidth = Math.max(200, this.viewport.clientWidth - paddingX);
+      const boxHeight = Math.max(200, this.viewport.clientHeight - paddingY);
+      const activeSheet = this.sheets?.[1]?.element;
+      const brand = activeSheet?.querySelector(".reader-pdf-brand");
+      const sheetStyle = activeSheet ? window.getComputedStyle(activeSheet) : null;
+      const rowGap = Number.parseFloat(sheetStyle?.rowGap || sheetStyle?.gap) || 8;
+      const chrome = (brand?.getBoundingClientRect().height || 30) + rowGap;
+      const availableWidth = Math.max(240, Math.min(boxWidth - (window.innerWidth <= 760 ? 4 : 24), widthCap));
+      const availableHeight = Math.max(220, boxHeight - chrome - 4);
       const base = page.getViewport({ scale: 1 });
-      // Auto and portrait fit the reading width, so a phone held sideways uses
-      // the whole landscape screen; the page then scrolls vertically and its
-      // end flows straight into the next page. Landscape fits the whole page.
-      const fitScale = wholePage
-        ? Math.min(availableHeight / base.height, availableWidth / base.width)
-        : availableWidth / base.width;
+      // Every layout now fits the whole sheet in both directions. The page is
+      // letterboxed on whichever axis has spare room instead of being cropped,
+      // so portrait, landscape and auto all show length and breadth at once.
+      // Zoom above 100% deliberately overflows and the stage pans natively.
+      const fitScale = Math.min(availableHeight / base.height, availableWidth / base.width);
       return {
         mode,
         viewport: page.getViewport({ scale: fitScale * zoom }),
@@ -1956,6 +1961,7 @@
       this.watermarkTimer = window.setInterval(() => this.renderWatermark(), 60000);
       this.startLoadingClock();
       this.applyPreferences();
+      this.scheduleToolbarHide();
       // The notes column is an explicit choice on phones: it starts closed and
       // only the pencil button can open it. On a wide screen it starts open.
       this.setNotesClosed(this.isNarrowReader());
@@ -2278,19 +2284,17 @@
       this.zoomRange?.addEventListener("input", () => {
         this.changePreference("pdfZoom", Number(this.zoomRange.value) / 100);
       });
-      // In full screen the toolbar auto-hides so the page owns the screen.
-      // Moving the pointer (or a finger) to the top edge brings it back.
+      // The toolbar hides after two seconds of inactivity in every layout.
+      // Moving the pointer or a finger to the top edge brings it back, and a
+      // tap on the stage toggles it without needing the exit logo.
       this.handleReaderPointerMove = (event) => {
-        if (!this.root?.classList.contains("is-fullscreen")) return;
+        if (!this.root || this.destroyed) return;
         const point = event.touches?.[0] || event;
         const y = Number(point.clientY);
-        if (!Number.isFinite(y)) return;
-        if (y <= 110) {
+        if (Number.isFinite(y) && y <= 96) {
           this.setToolbarHidden(false);
-          this.scheduleToolbarHide();
-        } else {
-          this.scheduleToolbarHide();
         }
+        this.scheduleToolbarHide();
       };
       window.addEventListener("pointermove", this.handleReaderPointerMove, { passive: true });
       window.addEventListener("touchstart", this.handleReaderPointerMove, { passive: true });
@@ -2298,6 +2302,8 @@
         this.setToolbarHidden(false);
         this.scheduleToolbarHide();
       });
+      this.root.querySelector(".reader-toolbar")?.addEventListener("pointerup", () => this.scheduleToolbarHide());
+      this.viewport?.addEventListener("click", (event) => this.handleStageTap(event));
 
       // Both display engines block context menus and copy events. HTML is
       // rebuilt from an allowlist; it never passes through innerHTML.
@@ -2727,27 +2733,70 @@
       this.fullscreenToggle.setAttribute("aria-label", active ? "Exit full screen" : "Enter full screen");
       this.fullscreenToggle.setAttribute("title", active ? "Exit full screen (F)" : "Toggle full screen (F)");
       window.clearTimeout(this.toolbarHideTimer);
-      if (active) {
-        this.setToolbarHidden(false);
-        this.scheduleToolbarHide();
-      } else {
-        this.setToolbarHidden(false);
-      }
+      this.setToolbarHidden(false);
+      this.scheduleToolbarHide();
       this.engine?.resize?.();
     }
 
+    /** The toolbar is chrome, not a fixture: every layout hides it when idle. */
     setToolbarHidden(hidden) {
       if (!this.root) return;
-      this.root.classList.toggle("toolbar-hidden", Boolean(hidden && this.root.classList.contains("is-fullscreen")));
+      const next = Boolean(hidden);
+      this.root.classList.toggle("toolbar-hidden", next);
+      if (!next) {
+        this.root.classList.remove("toolbar-peek");
+      }
+      this.settingsToggle?.setAttribute("aria-expanded", String(!this.settingsPanel?.hidden));
+    }
+
+    toolbarBusy() {
+      // Do not steal the bar while the reader is actively using one of its
+      // panels, drawing, or has focus inside a toolbar control.
+      if (this.drawMode) return true;
+      if (this.pencilMenuOpen) return true;
+      if (this.settingsPanel && !this.settingsPanel.hidden) return true;
+      const active = document.activeElement;
+      if (active && this.root?.querySelector(".reader-toolbar")?.contains(active)) {
+        const typing = active.matches?.("input, textarea, select");
+        if (typing) return true;
+      }
+      return false;
     }
 
     scheduleToolbarHide() {
       window.clearTimeout(this.toolbarHideTimer);
-      if (!this.root?.classList.contains("is-fullscreen")) return;
+      if (!this.root) return;
       this.toolbarHideTimer = window.setTimeout(() => {
-        if (!this.root?.classList.contains("is-fullscreen")) return;
+        if (!this.root || this.destroyed || this.toolbarBusy()) {
+          if (this.root && !this.destroyed) this.scheduleToolbarHide();
+          return;
+        }
         this.setToolbarHidden(true);
-      }, 3000);
+      }, 2000);
+    }
+
+    /**
+     * A tap on the reading stage toggles the bar: the first tap dismisses it,
+     * the next brings it back. A tap near the top edge always reveals it.
+     */
+    handleStageTap(event) {
+      if (this.drawMode) return;
+      if (event.target.closest?.("a, button, input, select, textarea, .reader-notes, .reader-settings-popover")) return;
+      this.revealToolbarFromTap(event);
+    }
+
+    revealToolbarFromTap(event) {
+      const point = event.changedTouches?.[0] || event.touches?.[0] || event;
+      const y = Number(point.clientY);
+      const atEdge = Number.isFinite(y) && y <= 96;
+      if (this.root?.classList.contains("toolbar-hidden")) {
+        this.setToolbarHidden(false);
+      } else if (!atEdge) {
+        window.clearTimeout(this.toolbarHideTimer);
+        this.setToolbarHidden(true);
+        return;
+      }
+      this.scheduleToolbarHide();
     }
 
     changePreference(key, value) {

@@ -4457,6 +4457,9 @@
       role: "student",
       initials: "MC",
       demoPassword: "reader2026",
+      recoveryPassword: "reader2026",
+      securityQuestion: "What is your favourite book?",
+      securityAnswerHash: "2fef76f13e3b4241bcd9ab803c3934f6e91018be8b78045737cdc591ecbece14",
       passwordHash: "79ff5644f062a15f804fa0c478d8c70e96be9948572d8965b0a2b19697c201c7"
     },
     {
@@ -4466,6 +4469,9 @@
       role: "admin",
       initials: "EB",
       demoPassword: "admin2026",
+      recoveryPassword: "admin2026",
+      securityQuestion: "What is your favourite city?",
+      securityAnswerHash: "6089854c94ca5454b76be6752c562901a985f64c9a946f62976aeab593b83161",
       passwordHash: "6051fc84a7a0d74c225fb18a496b09952da5642e60723ecae543298edd7d82d6"
     }
   ];
@@ -4473,6 +4479,13 @@
   const createInitialState = () => ({
     schemaVersion: 8,
     session: { currentUserId: null, authenticatedAt: null },
+    /* Accounts created on this device when the Python server is unavailable.
+       Password hashes and recovery answers live here so sign-in still works
+       after a reload on the static deployment. */
+    localAccounts: [],
+    /* Per-email recovery counters: failed answers, OTP windows and the 24-hour
+       lockout after repeated invalid attempts. */
+    authRecovery: {},
     catalogRecords: {},
     customBooks: [],
     readingActivity: {

@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v65";
+const VERSION = "v66";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
