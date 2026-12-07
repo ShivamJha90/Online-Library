@@ -3828,26 +3828,71 @@ body.reader-mode {
   box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.06);
 }
 
+/* Password reveal */
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field .form-control {
+  padding-right: 46px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  background: rgba(242, 201, 76, 0.1);
+  color: var(--text);
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.password-toggle .eye-off {
+  display: none;
+}
+
+.password-toggle[aria-pressed="true"] .eye-open {
+  display: none;
+}
+
+.password-toggle[aria-pressed="true"] .eye-off {
+  display: block;
+}
+
+.auth-form select.form-control {
+  cursor: pointer;
+}
+
 .form-error {
   min-height: 18px;
   margin: 0;
   color: var(--red);
   font-size: 0.56rem;
-}
-
-.demo-credentials {
-  display: grid;
-  gap: 2px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--muted);
-  font-size: 0.5rem;
-}
-
-.demo-credentials strong {
-  margin-bottom: 2px;
-  color: var(--text-soft);
 }
 
 /* Book details */
@@ -5741,14 +5786,6 @@ button.milestone-card:hover {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 22px;
-}
-
-/* Demo login buttons */
-.demo-login-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
 }
 
 /* Reader additions */
@@ -12011,7 +12048,9 @@ body.reader-mode .app-frame {
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   transform-style: preserve-3d;
-  transition: transform 620ms cubic-bezier(0.2, 0.72, 0.28, 1);
+  /* A fast lift with a long, gentle settle reads as a real page instead of a
+     stepped rectangle. */
+  transition: transform 560ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: transform;
   contain: layout paint;
   isolation: isolate;
@@ -12031,6 +12070,8 @@ body.reader-mode .app-frame {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46);
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
 .pdf-spread-flip-front {
@@ -12114,5 +12155,13 @@ body.reader-mode .app-frame {
   .stat-card:hover,
   .shelf-tier:hover .book-spine {
     transform: none;
+  }
+
+  .pdf-spread-flip {
+    transition-duration: 1ms !important;
+  }
+
+  .pdf-spread-flip::after {
+    transition: none;
   }
 }

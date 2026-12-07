@@ -41,7 +41,7 @@
 - Administrator and bundled PDFs are rendered with PDF.js onto a canvas. Bundled PDFs load through **byte-range requests** (`rangeChunkSize`, auto-fetch disabled), so the first page paints from the first ~512 KB instead of waiting for a multi-megabyte file; the loading panel reports real percent progress. Once the first page is visible the complete file is quietly cached in the background when it is under 15 MB, so the next open is instant. The service worker leaves range requests to the browser so `206` responses are never replaced by a cached full body.
 - **Opening speed:** bundled Hindi and Gutenberg texts are fetched once, validated and kept in Cache Storage (`scholarscroll-text-v1`); hovering, focusing or tapping a readable card starts that prefetch, so repeat opens are near-instant.
 - **Zoom controls** in the toolbar (`−`, percentage, `+`, and click-to-reset), a page-size slider in the appearance panel, and two-finger pinch zoom on touch screens.
-- **Portrait / landscape layout**: portrait fits the page width and scrolls; landscape fits the page height and uses two columns for text editions. PDFs open as a two-page spread on landscape screens, with a cached 3D page-turn animation and wheel/swipe navigation. Neighbour pages are rasterised ahead of time, so a turn lifts in the same frame as the gesture.
+- **Portrait / landscape layout**: portrait fits the page width and scrolls; landscape fits the page height and uses two columns for text editions. PDFs open as a fit-to-screen two-page spread on landscape screens, with a cached 3D page-turn animation and wheel/swipe navigation. The spread re-fits itself when the stage changes size (notes panel, fullscreen or phone rotation). Neighbour pages are rasterised ahead of time, so a turn lifts in the same frame as the gesture.
 - **Light, sepia and dark themes**, with a one-click light/dark toggle in the toolbar.
 - **Full screen** reading from the toolbar button or the `F` key. The toolbar slides away after three seconds; moving the pointer or finger to the top edge brings it back for another three seconds. A small corner pencil opens a two-choice menu: **Make notes** opens the notes column, and **Draw** paints freehand ink over the current page with undo, clear and done controls. Strokes are stored per page on the device. `Esc`/`F` returns to the normal view with the toolbar restored.
 - Adjustable text size, line spacing and saved reader preferences.
@@ -176,7 +176,7 @@
 | Student | `maya@scholarscroll.local` | `reader2026` |
 | Admin | `elena@scholarscroll.local` | `admin2026` |
 
-The login dialog also provides one-click **Student demo** and **Admin demo** buttons. Never enter a real password.
+Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account, and the same choice is offered when creating an account. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
 The seeded student profile has two completed books and a five-day streak, so you can:
 1. Open a third book, mark it complete, and unlock the certificate with its QR record.

@@ -313,7 +313,11 @@
             theme: ["paper", "sepia", "night"].includes(candidate.preferences?.reader?.theme) ? candidate.preferences.reader.theme : "paper",
             lineHeight: clamp(Number(candidate.preferences?.reader?.lineHeight) || 1.95, 1.4, 2.4),
             pdfZoom: clamp(Number(candidate.preferences?.reader?.pdfZoom) || 1, 0.5, 2.5),
-            layout: candidate.preferences?.reader?.layout === "landscape" ? "landscape" : "portrait"
+            zoomExplicit: Boolean(candidate.preferences?.reader?.zoomExplicit),
+            layout: ["auto", "portrait", "landscape"].includes(candidate.preferences?.reader?.layout)
+              ? candidate.preferences.reader.layout
+              : "auto",
+            layoutExplicit: Boolean(candidate.preferences?.reader?.layoutExplicit)
           }
         }
       };
@@ -1332,11 +1336,18 @@
       if (!stored.layout || (stored.layout === "portrait" && !stored.layoutExplicit)) {
         stored.layout = "auto";
       }
+      // Landscape always opens as a whole-page spread. Older builds stored a
+      // zoom slider value even though the reader had not deliberately chosen
+      // one, which made the spread open small; only an explicit zoom wins.
+      if (stored.layout === "landscape" && !stored.zoomExplicit) {
+        stored.pdfZoom = 1;
+      }
       return {
         fontSize: 1,
         theme: "paper",
         lineHeight: 1.95,
         pdfZoom: 1,
+        zoomExplicit: false,
         layout: "auto",
         layoutExplicit: false,
         ...stored
@@ -1350,6 +1361,7 @@
           theme: ["paper", "sepia", "night"].includes(preferences.theme) ? preferences.theme : "paper",
           lineHeight: clamp(Number(preferences.lineHeight) || 1.95, 1.4, 2.4),
           pdfZoom: clamp(Number(preferences.pdfZoom) || 1, 0.5, 2.5),
+          zoomExplicit: Boolean(preferences.zoomExplicit),
           layout: ["auto", "portrait", "landscape"].includes(preferences.layout) ? preferences.layout : "auto",
           layoutExplicit: Boolean(preferences.layoutExplicit)
         };
@@ -2017,6 +2029,12 @@
       this.modal = new ModalController(document.querySelector("#app-dialog"), document.querySelector("#dialog-content"));
       this.toast = new ToastController(document.querySelector("#toast-region"));
       this.reader = null;
+      // Password visibility is a deliberate reader choice: once shown it
+      // stays shown across both auth forms and reloads until it is hidden
+      // again with the eye button.
+      this.passwordVisible = (() => {
+        try { return sessionStorage.getItem("scholarscroll-password-visible") === "1"; } catch { return false; }
+      })();
       this.readerReturnRoute = "catalog";
       this.pendingReadKey = null;
       this.pendingCheckout = null;
@@ -2922,6 +2940,18 @@
       const current = this.router.current();
       if (current.startsWith("reader/") || current.startsWith("verify/") || current.startsWith("book/")) return;
       const route = this.routes[current] || this.routes.store;
+      // A storage event can arrive after a sign-out while the URL still points
+      // at a private route. Rendering the dashboard without a user used to
+      // throw before the router could redirect, which broke signing back in.
+      const user = this.store.currentUser;
+      if (route.auth && !user) {
+        this.router.navigate("store", true);
+        return;
+      }
+      if (route.role && user?.role !== route.role) {
+        this.router.navigate(user?.role === "admin" ? "admin" : "dashboard", true);
+        return;
+      }
       this.elements.routeView.innerHTML = route.render();
       this.setNavigation(route);
       this.updateDocumentMeta(route);
@@ -3782,6 +3812,7 @@
         "check-backend": () => this.checkBackend(true),
         "premium-backend-help": () => this.openPremiumBackendHelp(),
         "demo-login": () => this.demoLogin(trigger.dataset.role),
+        "toggle-password": () => this.togglePasswordVisibility(),
         "select-suggestion": () => this.selectSuggestion(trigger.dataset.bookKey),
         "close-modal": () => this.modal.close(),
         "logout": () => this.logout(),
@@ -3936,26 +3967,68 @@
       this.elements.search.focus();
     }
 
+    passwordToggleIcons() {
+      return `<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.4 12s3.5-7 9.6-7 9.6 7 9.6 7-3.5 7-9.6 7-9.6-7-9.6-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.1 0 9.6 7 9.6 7a17.7 17.7 0 0 1-3.2 4.2"/><path d="M6.6 6.6C3.8 8.5 2.4 12 2.4 12s3.5 7 9.6 7a10.7 10.7 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+    }
+
+    authRoleOptions(selected = "student") {
+      const role = selected === "admin" ? "admin" : "student";
+      return `<option value="student" ${role === "student" ? "selected" : ""}>Student reader</option><option value="admin" ${role === "admin" ? "selected" : ""}>Administrator / Librarian</option>`;
+    }
+
+    authRoleOptionLabel(role) {
+      return role === "admin" ? "Administrator / Librarian" : "Student reader";
+    }
+
+    authRoleMismatchError(actualRole) {
+      const actual = this.normalizeAccountRole(actualRole);
+      return `This account is registered as ${actual === "admin" ? "an administrator" : "a student"}. Change “Sign in as” to ${this.authRoleOptionLabel(actual)} and try again.`;
+    }
+
+    normalizeAccountRole(role) {
+      return role === "admin" ? "admin" : "student";
+    }
+
+    applyPasswordVisibility() {
+      const visible = Boolean(this.passwordVisible);
+      document.querySelectorAll(".auth-form .password-field input").forEach((input) => {
+        input.type = visible ? "text" : "password";
+      });
+      document.querySelectorAll(".auth-form [data-action='toggle-password']").forEach((button) => {
+        button.setAttribute("aria-pressed", String(visible));
+        button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+        button.title = visible ? "Hide password" : "Show password";
+      });
+    }
+
+    togglePasswordVisibility() {
+      this.passwordVisible = !this.passwordVisible;
+      try {
+        sessionStorage.setItem("scholarscroll-password-visible", this.passwordVisible ? "1" : "0");
+      } catch { /* private mode */ }
+      this.applyPasswordVisibility();
+      document.querySelector(".auth-form .password-field input")?.focus({ preventScroll: true });
+    }
+
     openLogin() {
       const server = Boolean(this.backend?.available);
       this.modal.open(`
         <div class="login-layout">
           <div class="login-intro"><span class="login-mark">S</span><p class="page-kicker">Member access</p><h2 id="dialog-title">Continue your reading</h2><p>Sign in to open books, save progress, write notes, and use offline reading.</p></div>
           <form class="auth-form" data-form="login">
-            <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="maya@scholarscroll.local" required></label>
-            <label>Password<input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required></label>
+            <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
+            <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
+            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
             <p class="form-error" id="login-error" role="alert"></p>
             <button class="button" type="submit">Sign in</button>
             <button class="button button-secondary" type="button" data-action="open-register">Create an account</button>
             <p class="auth-hint">${server
               ? "Accounts, purchases, vouchers and the two-device limit are checked by the ScholarScroll server."
-              : "The backend is offline, so demo accounts run only in this browser."}</p>
-            <div class="demo-credentials"><strong>${server ? "Demo accounts on the server" : "Local demo accounts"}</strong><span>${server
-              ? "Seeded accounts: maya@scholarscroll.local / reader2026 and elena@scholarscroll.local / admin2026."
-              : "This static demo keeps authentication in your browser. Never enter a real password."}</span><div class="demo-login-buttons"><button class="button button-secondary button-small" type="button" data-action="demo-login" data-role="student">Student demo</button><button class="button button-secondary button-small" type="button" data-action="demo-login" data-role="admin">Admin demo</button></div></div>
+              : "The library server is offline. Accounts already stored in this browser still work; new registration needs the server."}</p>
           </form>
         </div>
       `, "input[name='email']");
+      this.applyPasswordVisibility();
     }
 
     openRegister() {
@@ -3966,7 +4039,8 @@
           <form class="auth-form" data-form="register">
             <label>Your name<input class="form-control" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Your name" required></label>
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" maxlength="160" placeholder="you@example.com" required></label>
-            <label>Password<input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required></label>
+            <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
+            <label>Sign up as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
             <p class="form-error" id="register-error" role="alert"></p>
             <button class="button" type="submit" ${server ? "" : "disabled"}>Create account</button>
             <button class="button button-secondary" type="button" data-action="open-login">Back to sign in</button>
@@ -3976,6 +4050,7 @@
           </form>
         </div>
       `, "input[name='name']");
+      this.applyPasswordVisibility();
     }
 
     async demoLogin(role) {
@@ -4019,6 +4094,7 @@
         const data = new FormData(form);
         const email = data.get("email");
         const password = data.get("password");
+        const role = this.normalizeAccountRole(data.get("role"));
         let serverResult = null;
         if (this.backend?.available) {
           try {
@@ -4035,10 +4111,18 @@
           }
         }
         if (serverResult) {
+          if (this.normalizeAccountRole(serverResult.user?.role) !== role) {
+            try { await this.backend.logout(); } catch { /* the token is discarded locally */ }
+            throw new Error(this.authRoleMismatchError(serverResult.user?.role));
+          }
           const signedIn = this.enterServerSession(serverResult);
           this.finishSignIn(signedIn, { server: true, evicted: serverResult.evictedDevices });
         } else {
           const signedIn = await this.auth.signIn(email, password);
+          if (this.normalizeAccountRole(signedIn?.role) !== role) {
+            this.auth.signOut();
+            throw new Error(this.authRoleMismatchError(signedIn?.role));
+          }
           this.finishSignIn(signedIn, { server: false });
         }
       } catch (loginError) {
@@ -4064,6 +4148,7 @@
           name: data.get("name"),
           email: data.get("email"),
           password: data.get("password"),
+          role: this.normalizeAccountRole(data.get("role")),
           deviceId: this.store.deviceId(),
           deviceLabel: this.store.deviceLabel()
         });

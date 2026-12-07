@@ -1751,14 +1751,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                 raise ApiError("Enter a valid email address.", 400, "email_invalid")
             if len(password) < 8:
                 raise ApiError("Use a password of at least 8 characters.", 400, "password_short")
+            role = clean_text(payload.get("role"), 24).lower()
+            if role not in ("student", "admin"):
+                role = "student"
             existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
             if existing:
                 raise ApiError("An account already exists for this email.", 409, "email_exists")
             user_id = f"user-{secrets.token_hex(8)}"
             now = iso()
             conn.execute(
-                "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, 'student', ?)",
-                (user_id, name, email, hash_password(password), now),
+                "INSERT INTO users (id, name, email, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, name, email, hash_password(password), role, now),
             )
             conn.execute(
                 "INSERT INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",

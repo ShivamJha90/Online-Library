@@ -4645,6 +4645,7 @@
         theme: "paper",
         lineHeight: 1.95,
         pdfZoom: 1,
+        zoomExplicit: false,
         layout: "auto",
         layoutExplicit: false
       }

@@ -528,7 +528,10 @@
       this.pageCache = new Map();
       this.pageCacheSignature = "";
       this.cacheRendering = new Set();
+      this.pageRenderTasks = new Map();
       this.prefetchTimer = null;
+      this.stageObserver = null;
+      this.stageObserverFrame = null;
       this.handleScroll = this.handleScroll.bind(this);
     }
 
@@ -574,7 +577,12 @@
       this.ensureStack();
       this.ensureSpread();
       this.viewport.addEventListener("scroll", this.handleScroll, { passive: true });
+      // The stage is often measured before a column animation, fullscreen
+      // change or phone rotation settles. Watching its content box means the
+      // spread always re-fits to the page instead of keeping a first-paint size.
+      this.observeViewport();
       await this.render(this.currentPage, { instant: true });
+      window.requestAnimationFrame(() => this.resize());
     }
 
     /**
@@ -693,20 +701,57 @@
     spreadPageLayout(page) {
       const options = this.getViewOptions?.() || {};
       const zoom = clamp(Number(options.zoom) || 1, 0.5, 2.5);
-      const narrow = this.viewport.clientWidth <= 760;
-      const paddingX = narrow ? 10 : 28;
-      const paddingY = narrow ? 16 : 36;
-      const gap = narrow ? 8 : 18;
-      const availableWidth = Math.max(220, this.viewport.clientWidth - paddingX * 2);
-      const availableHeight = Math.max(260, this.viewport.clientHeight - paddingY * 2);
-      const spine = narrow ? 1 : 2;
-      const pageWidth = Math.max(150, (availableWidth - gap * 2 - spine) / 2);
+      // Measure the real content box. In spread mode the stage drops its
+      // padding, but the notes column animation and the first paint can still
+      // report a stale width, so read the computed box each time instead of
+      // subtracting a hard-coded guess.
+      const style = window.getComputedStyle(this.viewport);
+      const paddingX = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+      const paddingY = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+      const boxWidth = Math.max(0, this.viewport.clientWidth - paddingX);
+      const boxHeight = Math.max(0, this.viewport.clientHeight - paddingY);
+      // Read the same gap and spine the CSS is using. Measuring by the stage
+      // width alone disagreed with a media query based on the window width,
+      // which made the spread a few pixels wider than the screen.
+      const pages = this.spread?.querySelector(".pdf-spread-pages");
+      const pagesStyle = pages ? window.getComputedStyle(pages) : null;
+      const numeric = (value, fallback) => (Number.isFinite(Number.parseFloat(value)) ? Number.parseFloat(value) : fallback);
+      const gap = numeric(pagesStyle?.columnGap || pagesStyle?.gap, boxWidth <= 760 ? 8 : 18);
+      const spineEl = this.spread?.querySelector(".pdf-spread-spine");
+      const spine = Math.max(1, Math.round(spineEl?.getBoundingClientRect().width || (boxWidth <= 760 ? 1 : 2)));
+      const pageWidth = Math.max(90, (boxWidth - gap * 2 - spine) / 2);
+      // Each spread half is a column: the colophon plate sits above the page.
+      // Reserve that chrome so the whole column—not just the canvas—fits the
+      // stage and the landscape spread never needs to scroll.
+      const pageColumn = this.spreadLeft?.hidden ? this.spreadRight : this.spreadLeft;
+      const brand = pageColumn?.querySelector(".reader-pdf-brand");
+      const columnGap = numeric(pageColumn ? window.getComputedStyle(pageColumn).rowGap : null, 8);
+      const columnChrome = (brand?.getBoundingClientRect().height || 34) + columnGap;
+      const availableHeight = Math.max(120, boxHeight - columnChrome);
       const base = page.getViewport({ scale: 1 });
       const fitScale = Math.min(pageWidth / base.width, availableHeight / base.height);
       return {
         viewport: page.getViewport({ scale: fitScale * zoom }),
         outputScale: Math.min(window.devicePixelRatio || 1, 2)
       };
+    }
+
+    /**
+     * Re-fit whenever the reading stage itself changes size. A window resize
+     * event is not enough: the notes column, the toolbar and fullscreen all
+     * resize the stage without resizing the window, and a phone can report
+     * its new orientation late.
+     */
+    observeViewport() {
+      if (this.stageObserver || typeof ResizeObserver === "undefined" || !this.viewport) return;
+      this.stageObserver = new ResizeObserver(() => {
+        if (this.destroyed || this.stageObserverFrame) return;
+        this.stageObserverFrame = window.requestAnimationFrame(() => {
+          this.stageObserverFrame = null;
+          this.resize();
+        });
+      });
+      this.stageObserver.observe(this.viewport);
     }
 
     cachedSpreadCanvas(pageNumber) {
@@ -775,6 +820,10 @@
       }
       const page = await this.document.getPage(pageNumber);
       if (this.destroyed || token !== canvas._paintToken) return false;
+      // Pin the geometry that produced these pixels. If the stage resizes
+      // while PDF.js is rasterising, caching under the newer signature would
+      // poison every later turn with an undersized page.
+      const layoutSignature = this.spreadSignature();
       const { viewport, outputScale } = this.spreadPageLayout(page);
       const context = canvas.getContext("2d", { alpha: false });
       if (!context) throw new Error("Canvas rendering is unavailable.");
@@ -797,7 +846,15 @@
       }
       if (this.destroyed || token !== canvas._paintToken) return false;
       canvas._renderTask = null;
-      this.rememberSpreadCanvas(pageNumber, canvas);
+      if (this.spreadSignature() === layoutSignature) {
+        this.rememberSpreadCanvas(pageNumber, canvas);
+      } else {
+        // The stage changed mid-render; repaint at the settled size instead of
+        // keeping this page at the old fit.
+        window.requestAnimationFrame(() => {
+          if (!this.destroyed) this.resize();
+        });
+      }
       canvas.hidden = false;
       return true;
     }
@@ -813,26 +870,43 @@
       const pages = [...new Set([...(next || []), ...(previous || [])])]
         .filter((page) => page && !this.cachedSpreadCanvas(page));
       if (!pages.length) return;
+      const idle = () => new Promise((resolve) => {
+        if ("requestIdleCallback" in window) window.requestIdleCallback(() => resolve(), { timeout: 260 });
+        else window.setTimeout(resolve, 40);
+      });
       const run = async () => {
         this.prefetchTimer = null;
         if (this.destroyed || !this.spreadMode()) return;
+        // Rasterising neighbours while a sheet is lifting competes with the
+        // canvas blits and shows up as a stutter, so wait for the turn to end.
+        if (this.spreadAnimating) {
+          this.prefetchTimer = window.setTimeout(run, 240);
+          return;
+        }
         for (const pageNumber of pages) {
-          if (this.destroyed || !this.spreadMode() || this.cachedSpreadCanvas(pageNumber)) continue;
+          if (this.destroyed || !this.spreadMode() || this.spreadAnimating) break;
+          if (this.cachedSpreadCanvas(pageNumber)) continue;
           if (this.cacheRendering.has(pageNumber)) continue;
           this.cacheRendering.add(pageNumber);
           try {
             const scratch = document.createElement("canvas");
-            await this.paintSpreadCanvas(scratch, pageNumber);
+            const task = this.paintSpreadCanvas(scratch, pageNumber);
+            this.pageRenderTasks.set(pageNumber, task);
+            await task;
           } catch (error) {
             console.warn("PDF neighbour prefetch skipped.", error);
           } finally {
+            this.pageRenderTasks.delete(pageNumber);
             this.cacheRendering.delete(pageNumber);
           }
+          // Yield between pages so a quick next turn still gets the main
+          // thread for its animation.
+          await idle();
         }
       };
-      // Warm the neighbours quickly rather than waiting for a long idle
-      // window; a reader often turns the next page within a second or two.
-      this.prefetchTimer = window.setTimeout(run, 140);
+      // Warm the neighbours after the reader has settled. A reader who turns
+      // again immediately still gets a working turn; this pass reschedules.
+      this.prefetchTimer = window.setTimeout(run, 320);
     }
 
     spreadSignature() {
@@ -850,6 +924,17 @@
       if (!this.document) return false;
       this.ensureSpread();
       if (!this.spread) return false;
+      // Switch the stage to its zero-padding spread layout before measuring.
+      // The first paint used to run while the single-page padding was still
+      // applied, so the fitted pages came out noticeably smaller than the
+      // screen and never re-measured afterwards.
+      this.spread.hidden = false;
+      if (this.stack) this.stack.hidden = true;
+      this.viewport.classList.add("is-spread");
+      // Remember the geometry this paint was requested for. The stage can
+      // resize while PDF.js rasterises; the next resize must still run so the
+      // finished spread is refitted instead of being marked current.
+      const renderSignature = this.spreadSignature();
       const [left, right] = pair;
       const leftCanvas = this.spreadLeft?.querySelector("canvas");
       const rightCanvas = this.spreadRight?.querySelector("canvas");
@@ -877,11 +962,9 @@
         ? focusPage
         : (left || right || 1);
       this.targetPage = this.currentPage;
-      this.lastSpreadSignature = this.spreadSignature();
-      this.lastViewSignature = this.viewSignature(this.currentPage);
-      this.spread.hidden = false;
-      if (this.stack) this.stack.hidden = true;
-      this.viewport.classList.add("is-spread");
+      const settled = this.spreadSignature() === renderSignature;
+      this.lastSpreadSignature = renderSignature;
+      this.lastViewSignature = settled ? this.viewSignature(this.currentPage) : "";
       if (report) {
         this.reportLocation();
         this.prefetchSpreadNeighbors({ left, right });
@@ -911,44 +994,38 @@
     }
 
     /**
-     * A page turn should begin in the same frame as the gesture. Neighbour
-     * pages are normally already rasterised into the cache, so this paints the
-     * destination synchronously instead of awaiting PDF.js. When the cache is
-     * cold it returns false and the caller falls back to the async render.
+     * Paint one half of the spread, preferring the warm neighbour cache so a
+     * turn never waits on PDF.js. A null page hides that half (the first and
+     * last spread only own one side).
      */
-    applyCachedSpreadPair(pair, focusPage) {
-      if (!this.spread) return false;
-      const [left, right] = pair;
-      const leftCanvas = this.spreadLeft?.querySelector("canvas");
-      const rightCanvas = this.spreadRight?.querySelector("canvas");
-      const leftCached = left ? this.cachedSpreadCanvas(left) : null;
-      const rightCached = right ? this.cachedSpreadCanvas(right) : null;
-      if ((left && !leftCached) || (right && !rightCached)) return false;
-      if (left) {
-        this.spreadLeft.hidden = false;
-        this.copySpreadCanvas(leftCanvas, leftCached, left);
-      } else if (leftCanvas) {
-        this.spreadLeft.hidden = true;
-        leftCanvas.hidden = true;
+    paintSpreadSide(side, pageNumber) {
+      const slot = side === "left" ? this.spreadLeft : this.spreadRight;
+      const canvas = slot?.querySelector("canvas");
+      if (!slot || !canvas) return Promise.resolve(false);
+      if (!pageNumber) {
+        slot.hidden = true;
+        canvas.hidden = true;
+        canvas.removeAttribute("aria-label");
+        return Promise.resolve(true);
       }
-      if (right) {
-        this.spreadRight.hidden = false;
-        this.copySpreadCanvas(rightCanvas, rightCached, right);
-      } else if (rightCanvas) {
-        this.spreadRight.hidden = true;
-        rightCanvas.hidden = true;
+      slot.hidden = false;
+      const cached = this.cachedSpreadCanvas(pageNumber);
+      if (cached) return Promise.resolve(this.copySpreadCanvas(canvas, cached, pageNumber));
+      // A prefetch may already be rasterising this page. Wait for that pass
+      // instead of starting a duplicate render and doubling the page-turn
+      // cost; the completed canvas lands in the shared page cache.
+      const inFlight = this.pageRenderTasks.get(pageNumber);
+      if (inFlight) {
+        return Promise.resolve(inFlight)
+          .catch(() => false)
+          .then(() => {
+            if (this.destroyed) return false;
+            const ready = this.cachedSpreadCanvas(pageNumber);
+            if (ready) return this.copySpreadCanvas(canvas, ready, pageNumber);
+            return this.paintSpreadCanvas(canvas, pageNumber);
+          });
       }
-      this.spreadPages = { left, right };
-      this.currentPage = focusPage && (focusPage === left || focusPage === right)
-        ? focusPage
-        : (left || right || 1);
-      this.targetPage = this.currentPage;
-      this.lastSpreadSignature = this.spreadSignature();
-      this.lastViewSignature = this.viewSignature(this.currentPage);
-      this.spread.hidden = false;
-      if (this.stack) this.stack.hidden = true;
-      this.viewport.classList.add("is-spread");
-      return true;
+      return this.paintSpreadCanvas(canvas, pageNumber);
     }
 
     async turnSpread(direction) {
@@ -981,36 +1058,57 @@
         void flip.offsetWidth;
         flip.classList.add("is-turning");
 
-        const focusPage = direction > 0 ? (target[0] || target[1]) : (target[1] || target[0]);
+        const revealedSide = direction > 0 ? "right" : "left";
+        const coveredSide = direction > 0 ? "left" : "right";
+        const pageForSide = (side) => (side === "left" ? target[0] : target[1]);
         const copyBackFace = () => {
-          // The reverse of the lifting sheet shows the page revealed on the
-          // destination spread: the new left page going forward, the new right
+          // The reverse of the lifting sheet shows the page that ends up on
+          // the half it covers: the new left page going forward, the new right
           // page going back.
           const backCanvas = (direction > 0 ? this.spreadLeft : this.spreadRight)?.querySelector("canvas");
-          if (backCanvas && !flip.hidden) {
-            this.copySpreadCanvas(this.spreadFlipBack, backCanvas, direction > 0 ? target[0] : target[1]);
+          const backPage = pageForSide(coveredSide);
+          if (backCanvas && backPage && !flip.hidden) {
+            this.copySpreadCanvas(this.spreadFlipBack, backCanvas, backPage);
           }
         };
-        // Hand the turn to the compositor first, then paint the destination on
-        // the next committed frame. The lifting sheet already covers that half
-        // of the spread, so the canvas copies never stall the first frames.
-        const paintDestination = () => {
-          if (this.destroyed) return Promise.resolve(false);
-          if (this.applyCachedSpreadPair(target, focusPage)) {
-            copyBackFace();
-            return Promise.resolve(true);
-          }
-          return this.renderSpreadPair(target, { focusPage, report: false })
-            .then((painted) => {
-              if (painted) copyBackFace();
-              return painted;
-            });
+        const fillBackFaceFromCache = () => {
+          const backPage = pageForSide(coveredSide);
+          const cached = backPage ? this.cachedSpreadCanvas(backPage) : null;
+          if (!cached) return false;
+          this.copySpreadCanvas(this.spreadFlipBack, cached, backPage);
+          return true;
+        };
+        // Prepare the destination under the lifting sheet. The revealed half is
+        // needed immediately; the covered half is hidden by the sheet, so it
+        // waits one frame and never delays the lift. Both halves normally come
+        // from the warm cache, so this is two canvas blits.
+        const paintDestination = async () => {
+          if (this.destroyed) return false;
+          const backPage = pageForSide(coveredSide);
+          const backFaceReady = fillBackFaceFromCache();
+          const revealed = this.paintSpreadSide(revealedSide, pageForSide(revealedSide));
+          const covered = new Promise((resolve) => {
+            window.requestAnimationFrame(() => resolve(this.paintSpreadSide(coveredSide, backPage)));
+          }).then((painted) => {
+            if (painted && !backFaceReady) copyBackFace();
+            return painted;
+          });
+          const [revealedPainted, coveredPainted] = await Promise.all([revealed, covered]);
+          return Boolean(revealedPainted || coveredPainted);
+        };
+        const paintSynchronously = async () => {
+          const [leftPainted, rightPainted] = await Promise.all([
+            this.paintSpreadSide("left", target[0]),
+            this.paintSpreadSide("right", target[1])
+          ]);
+          copyBackFace();
+          return Boolean(leftPainted || rightPainted);
         };
         const paintPromise = new Promise((resolve) => {
           // Reduced-motion users get an instant swap, so paint before the turn
           // ends rather than waiting on a compositor frame that never animates.
           if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-            resolve(paintDestination());
+            resolve(paintSynchronously());
             return;
           }
           window.requestAnimationFrame(() => {
@@ -1020,19 +1118,23 @@
 
         await new Promise((resolve) => {
           let settled = false;
+          const onEnd = (event) => {
+            if (event.target !== flip || event.propertyName !== "transform") return;
+            done();
+          };
           const done = () => {
             if (settled) return;
             settled = true;
-            flip.removeEventListener("transitionend", done);
+            flip.removeEventListener("transitionend", onEnd);
             resolve();
           };
-          // The shadow overlay also transitions opacity; ignore it so the
-          // sheet is not hidden halfway through the turn.
-          flip.addEventListener("transitionend", (event) => {
-            if (event.pseudoElement || event.propertyName !== "transform") return;
-            done();
-          });
-          window.setTimeout(done, 900);
+          // Match the real CSS duration instead of waiting on a fixed 900 ms
+          // fallback. transitionend is the fast path; the timer only covers a
+          // cancelled or coalesced transition.
+          const rawDuration = window.getComputedStyle(flip).transitionDuration.split(",")[0].trim();
+          const duration = (Number.parseFloat(rawDuration) || 0.56) * (rawDuration.endsWith("ms") ? 1 : 1000);
+          flip.addEventListener("transitionend", onEnd);
+          window.setTimeout(done, duration + 90);
         });
         flip.hidden = true;
         flip.className = "pdf-spread-flip";
@@ -1405,6 +1507,11 @@
     destroy() {
       this.destroyed = true;
       if (this.resizeFrame) window.cancelAnimationFrame(this.resizeFrame);
+      if (this.stageObserverFrame) window.cancelAnimationFrame(this.stageObserverFrame);
+      if (this.stageObserver) {
+        this.stageObserver.disconnect();
+        this.stageObserver = null;
+      }
       if (this.scrollFrame) window.cancelAnimationFrame(this.scrollFrame);
       this.viewport.removeEventListener("scroll", this.handleScroll);
       this.sheets.forEach((sheet) => {
@@ -1418,6 +1525,7 @@
         window.clearTimeout(this.prefetchTimer);
       }
       this.pageCache.clear();
+      this.pageRenderTasks.clear();
       if (this.spread) this.spread.hidden = true;
       this.loadingTask?.destroy?.();
       this.document?.destroy?.();
@@ -2638,15 +2746,26 @@
     }
 
     changePreference(key, value) {
-      const next = { ...this.preferencesApi(), [key]: value };
+      const previous = this.preferencesApi();
+      const next = { ...previous, [key]: value };
       if (key === "fontSize") next.fontSize = Math.round(clamp(Number(value) || 1, 0.8, 2) * 10) / 10;
-      if (key === "pdfZoom") next.pdfZoom = Math.round(clamp(Number(value) || 1, 0.5, 2.5) * 10) / 10;
+      if (key === "pdfZoom") {
+        next.pdfZoom = Math.round(clamp(Number(value) || 1, 0.5, 2.5) * 10) / 10;
+        // Remember that the reader deliberately chose a page size; otherwise
+        // landscape keeps resetting to a whole-page fit.
+        next.zoomExplicit = true;
+      }
       if (key === "lineHeight") next.lineHeight = Math.round(clamp(Number(value) || 1.95, 1.4, 2.4) * 100) / 100;
       if (key === "layout") {
         next.layout = ["auto", "portrait", "landscape"].includes(value) ? value : "auto";
         // Remember that the reader made a deliberate choice, so a future
         // default change never overrides it.
         next.layoutExplicit = next.layout !== "auto";
+        // Entering landscape opens as a whole-page spread, not at a stray
+        // slider value left over from another layout.
+        if (next.layout === "landscape" && previous.layout !== "landscape" && !previous.zoomExplicit) {
+          next.pdfZoom = 1;
+        }
       }
       this.savePreferences(next);
       this.applyPreferences();
