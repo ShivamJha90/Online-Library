@@ -531,7 +531,7 @@
       this.pageRenderTasks = new Map();
       this.prefetchTimer = null;
       this.stageObserver = null;
-      this.stageObserverFrame = null;
+      this.stageObserverTimer = null;
       this.handleScroll = this.handleScroll.bind(this);
     }
 
@@ -745,11 +745,16 @@
     observeViewport() {
       if (this.stageObserver || typeof ResizeObserver === "undefined" || !this.viewport) return;
       this.stageObserver = new ResizeObserver(() => {
-        if (this.destroyed || this.stageObserverFrame) return;
-        this.stageObserverFrame = window.requestAnimationFrame(() => {
-          this.stageObserverFrame = null;
+        if (this.destroyed) return;
+        // A notes-panel or fullscreen animation changes the stage every frame.
+        // Repainting each intermediate width rasterises the spread several
+        // times and makes the animation stutter, so wait for the size to
+        // settle before re-fitting once.
+        if (this.stageObserverTimer) window.clearTimeout(this.stageObserverTimer);
+        this.stageObserverTimer = window.setTimeout(() => {
+          this.stageObserverTimer = null;
           this.resize();
-        });
+        }, 150);
       });
       this.stageObserver.observe(this.viewport);
     }
@@ -1507,7 +1512,7 @@
     destroy() {
       this.destroyed = true;
       if (this.resizeFrame) window.cancelAnimationFrame(this.resizeFrame);
-      if (this.stageObserverFrame) window.cancelAnimationFrame(this.stageObserverFrame);
+      if (this.stageObserverTimer) window.clearTimeout(this.stageObserverTimer);
       if (this.stageObserver) {
         this.stageObserver.disconnect();
         this.stageObserver = null;
