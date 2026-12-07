@@ -48,6 +48,24 @@
     }
   };
 
+  // Bundled academic editions ship alongside the site, so their digital URLs
+  // are relative asset paths. Accept those (and fully-qualified https links)
+  // while still rejecting javascript:, data: and protocol-relative URLs.
+  const safeMediaUrl = (value) => {
+    const raw = String(value ?? "").trim();
+    if (!raw) return "";
+    const absolute = safeUrl(raw);
+    if (absolute) return absolute;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) return "";
+    try {
+      const url = new URL(raw, window.location.href);
+      if (url.origin !== window.location.origin) return "";
+      return ["https:", "http:"].includes(url.protocol) ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+
   // Deterministic hue for generated fallback covers, so a book keeps the same
   // jacket every time it appears without needing a remote image at all.
   const coverHue = (seed = "book") => {
@@ -2267,7 +2285,7 @@
       this.routes = {
         store: { title: "ScholarScroll · Live Public Library", description: "Search 79,000+ public-domain books, read securely in the browser, and keep notes and progress.", public: true, sidebar: null, header: "store", render: () => this.renderStorefront() },
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
-        academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML and IoT with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
+        academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
@@ -6135,7 +6153,7 @@
             <div class="academic-hero-copy">
               <p class="page-kicker">Academic library · circulation desk</p>
               <h1>Course books, on the shelf and on issue.</h1>
-              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning and IoT reference titles. Every record carries a real shelf code, copy count, issue period and per-day fine. Request a physical copy or open an available open-access edition.</p>
+              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning, IoT, mathematics and physics reference titles. Every record carries a real shelf code, copy count, issue period and per-day fine. Request a physical copy or open an available open-access edition.</p>
               <div class="academic-hero-actions">
                 <button class="button" type="button" data-action="scroll-section" data-section="academic-shelf">Browse the academic shelf</button>
                 ${user
@@ -6262,7 +6280,7 @@
         ? this.store.academicLoansByUser(user.id).find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status))
         : null;
       const digital = String(book.digitalUrl || "").trim();
-      const digitalLink = safeUrl(digital);
+      const digitalLink = safeMediaUrl(digital);
       const isPdf = /\.pdf(?:[?#].*)?$/i.test(digital);
       const formats = [];
       if (["physical", "both"].includes(book.format) && !book.referenceOnly) formats.push("Physical");
@@ -6703,7 +6721,7 @@
         ? this.store.academicLoansByUser(user.id).find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status))
         : null;
       const digital = String(book.digitalUrl || "").trim();
-      const digitalLink = safeUrl(digital);
+      const digitalLink = safeMediaUrl(digital);
       const isPdf = /\.pdf(?:[?#].*)?$/i.test(digital);
       const subjects = Array.isArray(book.subjects) ? book.subjects : [];
       const canRequest = !book.referenceOnly && summary.available > 0 && !myLoan;
@@ -6969,7 +6987,7 @@
         }
       }
       const source = String(record.digitalUrl || "").trim();
-      const link = safeUrl(source);
+      const link = safeMediaUrl(source);
       if (!link) {
         this.toast.show("This title does not have a digital edition on the shelf.", "warning");
         return;
@@ -7003,7 +7021,7 @@
 
     academicDigitalBook(record) {
       if (!record) return null;
-      const link = safeUrl(record.digitalUrl);
+      const link = safeMediaUrl(record.digitalUrl);
       if (!link || !/\.pdf(?:[?#].*)?$/i.test(link)) return null;
       return {
         ...record,

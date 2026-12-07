@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v67";
+const VERSION = "v68";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,15 +15,17 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=65",
-  "./js/academic.js?v=65",
-  "./js/data.js?v=65",
-  "./js/api.js?v=65",
-  "./js/backend.js?v=65",
-  "./js/reader.js?v=65",
-  "./js/app.js?v=65",
-  "./js/vendor/qrcode.js?v=65",
+  "./css/styles.css?v=68",
+  "./js/academic.js?v=68",
+  "./js/data.js?v=68",
+  "./js/api.js?v=68",
+  "./js/backend.js?v=68",
+  "./js/reader.js?v=68",
+  "./js/app.js?v=68",
+  "./js/vendor/qrcode.js?v=68",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
+  "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
+  "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
   "./assets/academic/covers/academic-artificial-intelligence.svg",
   "./assets/academic/covers/academic-computer-networks.svg",
   "./assets/academic/covers/academic-computer-security.svg",
@@ -32,6 +34,7 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-deep-learning.svg",
   "./assets/academic/covers/academic-designing-iot.svg",
   "./assets/academic/covers/academic-elements-statistical-learning.svg",
+  "./assets/academic/covers/academic-engineering-physics-aktu-2025-26-pyq.svg",
   "./assets/academic/covers/academic-foundations-data-science.svg",
   "./assets/academic/covers/academic-getting-started-arduino.svg",
   "./assets/academic/covers/academic-hands-on-ml.svg",
@@ -44,8 +47,10 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-multiagent-systems.svg",
   "./assets/academic/covers/academic-operating-systems.svg",
   "./assets/academic/covers/academic-pattern-recognition-ml.svg",
+  "./assets/academic/covers/academic-pps-unit-1-notes.svg",
   "./assets/academic/covers/academic-practical-malware-analysis.svg",
   "./assets/academic/covers/academic-python-data-analysis.svg",
+  "./assets/academic/covers/academic-python-programming-aktu-2025-26-pyq.svg",
   "./assets/academic/covers/academic-web-app-hackers-handbook.svg",
   "./assets/academic/covers/academic-computer-systems-programmers-perspective.svg",
   "./assets/academic/covers/academic-doing-data-science.svg",

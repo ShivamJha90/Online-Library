@@ -20,7 +20,9 @@
     { key: "Data Science", label: "Data Science", short: "Data" },
     { key: "AI", label: "Artificial Intelligence", short: "AI" },
     { key: "ML", label: "Machine Learning", short: "ML" },
-    { key: "IoT", label: "Internet of Things", short: "IoT" }
+    { key: "IoT", label: "Internet of Things", short: "IoT" },
+    { key: "Mathematics", label: "Mathematics", short: "Math" },
+    { key: "Physics", label: "Physics", short: "Physics" }
   ];
 
   const DEFAULT_PROFILE = {
@@ -185,6 +187,50 @@
       pages: 1080,
       summary: "How programs actually run: machine-level code, processor architecture, memory hierarchy, linking, virtual memory, concurrency and performance measurement.",
       subjects: ["Computer architecture", "Memory", "Concurrency"]
+    }),
+
+    book({
+      key: "academic-python-programming-aktu-2025-26-pyq",
+      id: "academic-python-programming-aktu-2025-26-pyq",
+      title: "Python Programming — AKTU 2025-26 PYQ",
+      author: "AKTU Examination Cell",
+      authors: ["AKTU Examination Cell"],
+      edition: "2025-26 paper",
+      isbn: "Not assigned",
+      category: "CSE",
+      subject: "Python programming",
+      shelf: "CSE-P1",
+      copies: 4,
+      loanDays: 7,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "assets/academic/books/python-programming-aktu-2025-26-pyq.pdf",
+      digitalLabel: "Read the 2025-26 Python paper",
+      pages: 2,
+      summary: "The complete 2025-26 AKTU B.Tech Semester III Python Programming theory paper, with both sections and the full question set for exam practice.",
+      subjects: ["Python", "Programming", "AKTU PYQ"]
+    }),
+
+    book({
+      key: "academic-pps-unit-1-notes",
+      id: "academic-pps-unit-1-notes",
+      title: "Programming for Problem Solving — Unit 1 Notes",
+      author: "Multi Atoms (RANA)",
+      authors: ["Multi Atoms"],
+      edition: "BCS101 / BCS201 · Unit 1",
+      isbn: "Not assigned",
+      category: "CSE",
+      subject: "Programming for problem solving",
+      shelf: "CSE-P2",
+      copies: 4,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "assets/academic/books/pps-unit-1-multi-atoms.pdf",
+      digitalLabel: "Read the Unit 1 notes",
+      pages: 23,
+      summary: "Unit 1 of the AKTU BCS101/BCS201 Programming for Problem Solving syllabus, broken into 11 exam-style questions with answers and mapped PYQs.",
+      subjects: ["C programming", "Problem solving", "AKTU notes"]
     }),
 
     book({
@@ -784,6 +830,72 @@
       pages: 576,
       summary: "An end-to-end view of IoT systems: sensors and actuators, network stacks, fog and cloud services, security and the operational side of running connected deployments.",
       subjects: ["IoT", "Networking", "Cloud"]
+    }),
+
+    book({
+      key: "academic-applied-mathematics-calculus",
+      id: "academic-applied-mathematics-calculus",
+      title: "Applied Mathematics I — Calculus",
+      author: "Gulshan Sir · Gateway Classes",
+      authors: ["Gulshan Sir"],
+      edition: "AKTU B.Tech First Year · Semester I",
+      isbn: "Not assigned",
+      category: "Mathematics",
+      subject: "Differential calculus",
+      shelf: "MATH-C1",
+      copies: 3,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "assets/academic/books/applied-mathematics-calculus.pdf",
+      digitalLabel: "Read the calculus ebook",
+      pages: 117,
+      summary: "Applied Mathematics I calculus for AKTU first-year B.Tech: limits and continuity for two variables, partial derivatives, Jacobians, maxima and minima, and Lagrange multipliers.",
+      subjects: ["Calculus", "Partial derivatives", "AKTU"]
+    }),
+
+    book({
+      key: "academic-applied-mathematics-vector-calculus",
+      id: "academic-applied-mathematics-vector-calculus",
+      title: "Applied Mathematics I — Vector Calculus",
+      author: "Gulshan Sir · Gateway Classes",
+      authors: ["Gulshan Sir"],
+      edition: "AKTU B.Tech First Year · Semester I",
+      isbn: "Not assigned",
+      category: "Mathematics",
+      subject: "Vector calculus",
+      shelf: "MATH-V1",
+      copies: 3,
+      loanDays: 14,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "assets/academic/books/applied-mathematics-vector-calculus.pdf",
+      digitalLabel: "Read the vector calculus ebook",
+      pages: 69,
+      summary: "The vector calculus unit of AKTU Applied Mathematics I: gradient, directional derivatives, divergence and curl, vector integration, and the Stokes and Gauss divergence theorems.",
+      subjects: ["Vector calculus", "Gradient", "Stokes theorem"]
+    }),
+
+    book({
+      key: "academic-engineering-physics-aktu-2025-26-pyq",
+      id: "academic-engineering-physics-aktu-2025-26-pyq",
+      title: "Engineering Physics — AKTU 2025-26 PYQ",
+      author: "AKTU Examination Cell",
+      authors: ["AKTU Examination Cell"],
+      edition: "2025-26 paper · BAS201",
+      isbn: "Not assigned",
+      category: "Physics",
+      subject: "Engineering physics",
+      shelf: "PHY-P1",
+      copies: 3,
+      loanDays: 7,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "assets/academic/books/engineering-physics-aktu-2025-26-pyq.pdf",
+      digitalLabel: "Read the 2025-26 Physics paper",
+      pages: 2,
+      summary: "The 2025-26 AKTU B.Tech Semester II Engineering Physics theory paper (BAS201), covering quantum mechanics, optics, fibre optics, superconductivity and nanomaterials.",
+      subjects: ["Engineering physics", "Quantum mechanics", "Optics"]
     })
   ];
 
