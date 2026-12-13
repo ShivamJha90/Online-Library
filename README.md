@@ -81,13 +81,13 @@
 - With the local backend running, device sessions are enforced on the server and the evicted browser is signed out on its next heartbeat. Without it, the limit is enforced inside the local browser profile.
 
 ### Premium reader editions
-- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy), plus five philosophy and psychology editions: *William James & the Metaphysics of Experience* (David C. Lamberth), *Pragmatism as a Way of Life* (Hilary and Ruth Anna Putnam), *Exploring Unseen Worlds* (G. William Barnard), *Get Out of Your Mind and Into Your Life* (Steven C. Hayes with Spencer Smith) and *Overcoming Impulse Control Problems* (Grant, Donahue and Odlaug).
-- These PDFs live in `assets/premium/` and open in the same PDF.js reader as administrator uploads, with zoom, portrait/landscape layout and light/dark themes.
+- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy), plus philosophy and psychology editions: *William James & the Metaphysics of Experience* (David C. Lamberth), *Pragmatism as a Way of Life* (Hilary and Ruth Anna Putnam), *Exploring Unseen Worlds* (G. William Barnard), *Get Out of Your Mind and Into Your Life* (Steven C. Hayes with Spencer Smith), *Overcoming Impulse Control Problems* (Grant, Donahue and Odlaug), *The Craving Mind* (Judson Brewer), and six embodied-cognition titles: *The Routledge Handbook of Embodied Cognition* (ed. Lawrence Shapiro), *The Embodied Mind* (Varela, Thompson and Rosch), *Radical Embodied Cognitive Science* (Anthony Chemero), *Handbook of Embodied Cognition and Sport Psychology* (ed. Massimiliano Cappuccio), *Embodied Cognition* (Lawrence Shapiro) and *Embodiment, Political Economy and Human Flourishing* (Frédéric Basso and Carsten Herrmann-Pillath).
+- Most of these PDFs live in `assets/premium/`; the newer embodied-cognition editions live in `assets/library/`. All open in the same PDF.js reader as administrator uploads, with zoom, portrait/landscape layout and light/dark themes.
 - Their jackets are bundled in `assets/premium/covers/`, so the shelf paints instantly and works offline instead of waiting on a third-party cover service.
 - Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
 
 ### Free reader editions and reading tracks
-- Thirty-three supplied editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
+- Thirty-eight supplied editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
   - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
   - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
   - **Journey to the Centre of the Earth** — Jules Verne, *Science adventure*, 155 pages.
@@ -99,7 +99,12 @@
   - **Meditations** — Marcus Aurelius, *Stoic philosophy*, 128 pages.
   - **Crime and Punishment** — Fyodor Dostoevsky (Oliver Ready translation), *Psychological fiction*, 755 pages.
   - **The 80/20 Principle** — Richard Koch, *Productivity*, 297 pages.
-  - **The Craving Mind** — Judson Brewer, *Mindfulness & habits*, 277 pages.
+  - **The Middle Passage** — James Hollis, *Midlife & meaning*, 248 pages.
+  - **The 100 Simple Secrets of the Best Half of Life** — David Niven, *Positive aging*, 225 pages.
+  - **The Survival Papers** — Daryl Sharp, *Jungian psychology*, 159 pages.
+  - **Living an Examined Life** — James Hollis, *Midlife & meaning*, 127 pages.
+  - **Finding Meaning in the Second Half of Life** — James Hollis, *Midlife & meaning*, 281 pages.
+  - **Finding Meaning in Life, at Midlife and Beyond** — David Guttmann, *Logotherapy*, 192 pages.
   - **The Adventures of Sherlock Holmes** — Arthur Conan Doyle, *Detective fiction*, 307 pages. Bundled as a Gutenberg text edition rather than a PDF.
   - **The Mysterious Affair at Styles** — Agatha Christie, *Detective fiction*, 177 pages.
   - **The Murder on the Links** — Agatha Christie, *Detective fiction*, 204 pages.
@@ -122,12 +127,12 @@
   - **Krazy Kat & E. E. Cummings** — Taimi Olsen, *Comics criticism*, 13 pages.
   - **Tarzan of the Apes** — Edgar Rice Burroughs, *Classic adventure novel*, 211 pages.
 - The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
-- **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Detective, Spy & Mystery* (crime, locked rooms and secret agents), *Comics & Graphic Novels* (strips, panels and comics criticism), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
+- **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Detective, Spy & Mystery* (crime, locked rooms and secret agents), *Comics & Graphic Novels* (strips, panels and comics criticism), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history), *The Second Half of Life* (midlife, meaning and Jungian psychology) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
 - Every page in the reader carries a small ScholarScroll colophon. Text editions show it in the sheet footer beside *Page N of M*; PDF editions show it on a slim running-head plate just above the page. Both sit outside the text block, so no line or panel is ever covered.
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Academic library & circulation desk
-- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics and Physics**, with bundled reference titles alongside AKTU 2025-26 question papers and first-year unit notes.
+- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics, Physics, Chemistry, Electrical Engineering and Electronics**, with bundled reference titles alongside AKTU 2025-26 question papers and first-year notes for Mathematics, Physics, Chemistry, Electrical Engineering, Electronics and Programming for Problem Solving.
 - Every record carries a real shelf code, edition, ISBN, copy count, issue period and per-day fine. Bundled jackets live in `assets/academic/covers/` so the shelf works offline.
 - Students request a copy with their **ERP ID and email**. The request form checks the library's configurable ERP regular expression, the email, the pickup window, the maximum issue length, the copy count, duplicate issues and the per-reader issue limit before the request reaches the desk.
 - A librarian can publish titles, adjust the library identity/policy, approve or decline requests, issue physical or digital copies for a fixed period, record returns, renew issues and export the issue register as CSV. Readers see the same records under **My Issues**.
@@ -295,7 +300,7 @@ assets/                    Optimized logo, favicon, PWA icons
 assets/academic/           Academic shelf jackets (generated SVG covers)
 assets/academic/books/     Bundled AKTU question papers, unit notes and mathematics ebooks
 assets/premium/            User-supplied premium PDF reader editions
-assets/library/            Free bundled reader editions (Nehru + seven classics) and their jackets
+assets/library/            Free bundled reader editions (history, classics, crime, comics and midlife) and their jackets
 assets/text/               Bundled gzipped Hindi texts + manifest.json (instant, offline)
 api/text.js                Same-origin Vercel text proxy for CORS-blocked book hosts
 sw.js                      Offline app-shell/runtime worker

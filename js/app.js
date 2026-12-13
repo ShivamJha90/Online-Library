@@ -5980,7 +5980,7 @@
             <div class="premium-hero-copy">
               <p class="page-kicker">Members' reading room</p>
               <h1>Premium books</h1>
-              <p class="premium-lede">A curated shelf of public-domain essentials and supplied PDF editions — philosophy, classics, mindset and money. Choose a monthly pass, a single lifetime title, or lifetime access to the whole shelf.</p>
+              <p class="premium-lede">A curated shelf of public-domain essentials and supplied PDF editions — philosophy, classics, cognition, mindset and money. Choose a monthly pass, a single lifetime title, or lifetime access to the whole shelf.</p>
               <div class="premium-hero-actions">
                 <a class="button button-secondary" href="#catalog" data-route-link>Browse the free catalog</a>
                 ${user
@@ -6042,7 +6042,7 @@
               <header class="section-heading">
                 <div>
                   <p class="page-kicker">PDF reader editions</p>
-                  <h2 id="premium-reader-shelf-title">History, mindset &amp; money shelf</h2>
+                  <h2 id="premium-reader-shelf-title">Mind, meaning &amp; money shelf</h2>
                 </div>
                 <span class="premium-rights-badge">${readerBackendOnly ? "Backend required" : "PDF edition"}</span>
               </header>
@@ -6153,7 +6153,7 @@
             <div class="academic-hero-copy">
               <p class="page-kicker">Academic library · circulation desk</p>
               <h1>Course books, on the shelf and on issue.</h1>
-              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning, IoT, mathematics and physics reference titles. Every record carries a real shelf code, copy count, issue period and per-day fine. Request a physical copy or open an available open-access edition.</p>
+              <p class="academic-lede">CSE, cyber security, data science, artificial intelligence, machine learning, IoT, mathematics, physics, chemistry, electrical engineering and electronics reference titles. Every record carries a real shelf code, copy count, issue period and per-day fine. Request a physical copy or open an available open-access edition.</p>
               <div class="academic-hero-actions">
                 <button class="button" type="button" data-action="scroll-section" data-section="academic-shelf">Browse the academic shelf</button>
                 ${user

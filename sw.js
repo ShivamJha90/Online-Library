@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v68";
+const VERSION = "v69";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=68",
-  "./js/academic.js?v=68",
-  "./js/data.js?v=68",
-  "./js/api.js?v=68",
-  "./js/backend.js?v=68",
-  "./js/reader.js?v=68",
-  "./js/app.js?v=68",
-  "./js/vendor/qrcode.js?v=68",
+  "./css/styles.css?v=69",
+  "./js/academic.js?v=69",
+  "./js/data.js?v=69",
+  "./js/api.js?v=69",
+  "./js/backend.js?v=69",
+  "./js/reader.js?v=69",
+  "./js/app.js?v=69",
+  "./js/vendor/qrcode.js?v=69",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
@@ -64,6 +64,12 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-serious-cryptography.svg",
   "./assets/academic/covers/academic-sicp.svg",
   "./assets/academic/covers/academic-tangled-web.svg",
+  "./assets/academic/covers/academic-engineering-chemistry-aktu-notes.svg",
+  "./assets/academic/covers/academic-basic-electrical-engineering-2023-24.svg",
+  "./assets/academic/covers/academic-electronics-engineering-2023-24.svg",
+  "./assets/academic/covers/academic-engineering-physics-complete-notes.svg",
+  "./assets/academic/covers/academic-engineering-mathematics-1-notes.svg",
+  "./assets/academic/covers/academic-pps-complete-notes.svg",
   "./manifest.webmanifest",
   "./assets/logo-96.png",
   "./assets/logo-emblem-96.png",
