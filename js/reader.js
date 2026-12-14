@@ -562,7 +562,7 @@
       // Show real byte progress while the first pages stream in; PDF.js only
       // requests what the first render needs, so this finishes quickly.
       this.loadingTask.onProgress = ({ loaded, total }) => {
-        if (!this.onProgress) return;
+        if (this.destroyed || !this.onProgress) return;
         if (total > 0 && loaded < total) {
           const percent = Math.min(99, Math.round((loaded / total) * 100));
           this.onProgress(`Opening the PDF edition… ${percent}%`);
@@ -571,6 +571,7 @@
         }
       };
       this.document = await this.loadingTask.promise;
+      if (this.destroyed) return;
       this.totalPages = this.document.numPages;
       this.onProgress?.(`Rendering page 1 of ${this.totalPages}…`);
       this.currentPage = Math.min(Math.max(1, Number(record.lastVisitedPage) || 1), this.totalPages);
@@ -626,20 +627,29 @@
     }
 
     /**
-     * Landscape book view. The normal engine paints a continuous vertical
-     * stack, which is ideal on a phone held upright. On a landscape screen a
-     * real book shows two pages at once, so the same document is painted into
-     * a left/right spread instead and a CSS 3D page lifts over the spine when
-     * the reader turns it.
+     * Two-page book view. The normal engine paints a continuous vertical
+     * stack, which keeps every PDF page in its original upright orientation.
+     * A spread is an explicit choice: only the Landscape layout opens two
+     * pages at once. Auto and Portrait always use the straight single page, so
+     * a book never opens mirrored or with a blank facing half.
      */
     spreadMode() {
       const options = this.getViewOptions?.() || {};
-      if (options.layout === "landscape") return true;
-      if (options.layout === "portrait") return false;
-      // Auto: a landscape screen reads like an open book. Phones held upright
-      // keep the continuous single-page stack.
-      return this.viewport.clientWidth > this.viewport.clientHeight
-        && this.viewport.clientWidth >= 620;
+      return options.layout === "landscape";
+    }
+
+    /** The manual angle or, when opted in, the current screen orientation. */
+    effectivePdfRotation() {
+      const options = this.getViewOptions?.() || {};
+      const rotation = Math.round(Number(options.rotation) || 0);
+      return ((rotation % 360) + 360) % 360;
+    }
+
+    /** A page viewport with the reader's chosen quarter-turn applied. */
+    rotatedViewport(page, scale, extraRotation = this.effectivePdfRotation()) {
+      const base = page.getViewport({ scale: 1 });
+      const rotation = ((base.rotation + extraRotation) % 360 + 360) % 360;
+      return page.getViewport({ scale, rotation });
     }
 
     ensureSpread() {
@@ -728,10 +738,10 @@
       const columnGap = numeric(pageColumn ? window.getComputedStyle(pageColumn).rowGap : null, 8);
       const columnChrome = (brand?.getBoundingClientRect().height || 34) + columnGap;
       const availableHeight = Math.max(120, boxHeight - columnChrome);
-      const base = page.getViewport({ scale: 1 });
+      const base = this.rotatedViewport(page, 1);
       const fitScale = Math.min(pageWidth / base.width, availableHeight / base.height);
       return {
-        viewport: page.getViewport({ scale: fitScale * zoom }),
+        viewport: this.rotatedViewport(page, fitScale * zoom),
         outputScale: Math.min(window.devicePixelRatio || 1, 2)
       };
     }
@@ -808,7 +818,7 @@
 
     async paintSpreadCanvas(canvas, pageNumber) {
       if (!canvas) return false;
-      if (!this.document || !pageNumber || pageNumber < 1 || pageNumber > this.totalPages) {
+      if (this.destroyed || !this.document || !pageNumber || pageNumber < 1 || pageNumber > this.totalPages) {
         canvas.hidden = true;
         canvas.removeAttribute("aria-label");
         return false;
@@ -823,7 +833,13 @@
         this.copySpreadCanvas(canvas, cached, pageNumber);
         return true;
       }
-      const page = await this.document.getPage(pageNumber);
+      let page;
+      try {
+        page = await this.document.getPage(pageNumber);
+      } catch (error) {
+        if (this.destroyed) return false;
+        throw error;
+      }
       if (this.destroyed || token !== canvas._paintToken) return false;
       // Pin the geometry that produced these pixels. If the stage resizes
       // while PDF.js is rasterising, caching under the newer signature would
@@ -921,6 +937,7 @@
         Math.floor(this.viewport.clientHeight),
         options.zoom ?? 1,
         options.layout ?? "auto",
+        this.effectivePdfRotation(),
         this.spreadMode() ? "spread" : "single"
       ].join(":");
     }
@@ -1176,15 +1193,15 @@
       const chrome = (brand?.getBoundingClientRect().height || 30) + rowGap;
       const availableWidth = Math.max(240, Math.min(boxWidth - (window.innerWidth <= 760 ? 4 : 24), widthCap));
       const availableHeight = Math.max(220, boxHeight - chrome - 4);
-      const base = page.getViewport({ scale: 1 });
+      const base = this.rotatedViewport(page, 1);
       // Every layout now fits the whole sheet in both directions. The page is
       // letterboxed on whichever axis has spare room instead of being cropped,
-      // so portrait, landscape and auto all show length and breadth at once.
-      // Zoom above 100% deliberately overflows and the stage pans natively.
+      // so the reader always sees the complete original page. Zoom above 100%
+      // deliberately overflows and the stage pans natively.
       const fitScale = Math.min(availableHeight / base.height, availableWidth / base.width);
       return {
         mode,
-        viewport: page.getViewport({ scale: fitScale * zoom }),
+        viewport: this.rotatedViewport(page, fitScale * zoom),
         outputScale: Math.min(window.devicePixelRatio || 1, 2)
       };
     }
@@ -1195,6 +1212,7 @@
         Math.floor(this.viewport.clientHeight),
         options.zoom ?? 1,
         options.layout ?? "portrait",
+        this.effectivePdfRotation(),
         this.spreadMode() ? "spread" : "single",
         pageNumber
       ].join(":");
@@ -1214,7 +1232,7 @@
      * looking at, even if they keep scrolling while it renders.
      */
     async paint(sheet, pageNumber) {
-      if (!sheet) return false;
+      if (!sheet || this.destroyed || !this.document) return false;
       const canvas = sheet.canvas;
       const token = (canvas._paintToken || 0) + 1;
       canvas._paintToken = token;
@@ -1246,7 +1264,13 @@
         sheet.element.hidden = true;
         canvas.hidden = true;
       }
-      const page = await this.document.getPage(pageNumber);
+      let page;
+      try {
+        page = await this.document.getPage(pageNumber);
+      } catch (error) {
+        if (this.destroyed) return false;
+        throw error;
+      }
       if (this.destroyed || token !== canvas._paintToken) return false;
       const { viewport, outputScale, mode } = this.pageLayout(page);
       const context = canvas.getContext("2d", { alpha: false });
@@ -1308,11 +1332,30 @@
     }
 
     /**
+     * Warm the pages above and below the current sheet without competing with
+     * the page the reader just opened. A neighbour is only painted while the
+     * same render window is still current, so a fast page turn can never be
+     * overwritten by an older, deferred paint.
+     */
+    queueNeighborPaint(sheet, pageNumber, sequence) {
+      if (!sheet || !pageNumber) return;
+      const run = () => {
+        if (this.destroyed || sequence !== this.renderSequence) return;
+        this.paint(sheet, pageNumber).catch(() => {});
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(run, { timeout: 420 });
+      } else {
+        window.setTimeout(run, 80);
+      }
+    }
+
+    /**
      * Build a fresh three-page window around `page`. The current page paints
      * first so the reader sees it immediately; the neighbours fill in after.
      */
     async render(pageNumber, { instant = false, preserveOffset = null } = {}) {
-      if (!this.document) return;
+      if (this.destroyed || !this.document) return;
       const page = clamp(Math.round(Number(pageNumber) || this.currentPage), 1, this.totalPages);
       if (this.spreadMode()) {
         this.spreadActive = true;
@@ -1375,8 +1418,8 @@
           // all three made a multi-megabyte PDF feel far slower to open.
           this.positionAfterRender(activeSheet, offset, instant);
           this.reportLocation();
-          if (assigned[0]) this.paint(assigned[0], wanted[0]).catch(() => {});
-          if (assigned[2]) this.paint(assigned[2], wanted[2]).catch(() => {});
+          this.queueNeighborPaint(assigned[0], wanted[0], sequence);
+          this.queueNeighborPaint(assigned[2], wanted[2], sequence);
         }
       } finally {
         if (sequence === this.renderSequence) this.renderActive = false;
@@ -1508,6 +1551,7 @@
       if (this.resizeFrame) window.cancelAnimationFrame(this.resizeFrame);
       this.resizeFrame = window.requestAnimationFrame(() => {
         this.resizeFrame = null;
+        if (this.destroyed || !this.document) return;
         const page = this.targetPage || this.currentPage;
         if (this.viewSignature(page) === this.lastViewSignature && !this.renderActive) return;
         this.render(page, { instant: true, preserveOffset: this.currentOffset() });
@@ -1539,6 +1583,8 @@
       if (this.spread) this.spread.hidden = true;
       this.loadingTask?.destroy?.();
       this.document?.destroy?.();
+      this.loadingTask = null;
+      this.document = null;
     }
   }
 
@@ -2003,7 +2049,11 @@
             getPdfJs: () => this.waitForPdfJs(),
             getViewOptions: () => {
               const preferences = this.preferencesApi();
-              return { zoom: preferences.pdfZoom, layout: this.effectivePdfLayout() };
+              return {
+                zoom: preferences.pdfZoom,
+                layout: this.effectivePdfLayout(),
+                rotation: this.effectivePdfRotation()
+              };
             }
           });
           await this.engine.load(source, record);
@@ -2057,6 +2107,7 @@
                 <button class="reader-zoom-value" type="button" data-reader-zoom="reset" aria-label="Reset zoom"><span data-reader-zoom-label>100%</span></button>
                 <button class="reader-zoom-button" type="button" data-reader-zoom="in" aria-label="Zoom in">+</button>
               </div>
+              <button class="reader-icon-button" id="reader-rotate" type="button" aria-label="Rotate page 90 degrees" title="Rotate page (R)">⟳</button>
               <button class="reader-icon-button" id="reader-theme-toggle" type="button" aria-label="Switch to dark reading theme" title="Toggle light and dark reading theme">☾</button>
               <button class="reader-icon-button" id="reader-fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false" title="Toggle full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"></path></svg></button>
               <button class="reader-icon-button" id="reader-settings-toggle" type="button" aria-controls="reader-settings" aria-expanded="false" aria-label="Reading appearance settings">Aa</button>
@@ -2066,7 +2117,8 @@
               <div class="reader-setting"><span>Text size</span><div class="reader-setting-buttons"><button type="button" data-reader-font="down" aria-label="Decrease text size">A−</button><button type="button" data-reader-font="up" aria-label="Increase text size">A+</button></div></div>
               <div class="reader-setting"><span>Zoom</span><div class="reader-setting-buttons"><button type="button" data-reader-zoom="out" aria-label="Zoom out">−</button><button type="button" data-reader-zoom="reset" aria-label="Reset zoom"><span data-reader-zoom-label>100%</span></button><button type="button" data-reader-zoom="in" aria-label="Zoom in">+</button></div></div>
               <div class="reader-setting"><span>Theme</span><div class="reader-setting-buttons"><button type="button" data-reader-theme="paper">Light</button><button type="button" data-reader-theme="sepia">Sepia</button><button type="button" data-reader-theme="night">Dark</button></div></div>
-              <div class="reader-setting"><span>Page layout</span><div class="reader-setting-buttons"><button type="button" data-reader-layout="auto">Auto</button><button type="button" data-reader-layout="portrait">Portrait</button><button type="button" data-reader-layout="landscape">Landscape</button></div></div>
+              <div class="reader-setting"><span>Page view</span><div class="reader-setting-buttons"><button type="button" data-reader-layout="auto">Single</button><button type="button" data-reader-layout="portrait">Portrait</button><button type="button" data-reader-layout="landscape">Spread</button></div></div>
+              <div class="reader-setting"><span>Rotate page</span><div class="reader-setting-buttons"><button type="button" data-reader-rotate="-90" aria-label="Rotate page left" title="Rotate page left">↺</button><button type="button" data-reader-rotate="0">Upright</button><button type="button" data-reader-rotate="90" aria-label="Rotate page right" title="Rotate page right">↻</button><button type="button" data-reader-auto-rotate aria-label="Follow device orientation" title="Follow device orientation">Device</button></div></div>
               <label class="reader-setting" data-reader-pdf-setting><span>Page size</span><div class="reader-setting-slider"><input id="reader-zoom-range" type="range" min="50" max="250" step="10" value="100" aria-label="Page size"><output data-reader-zoom-label>100%</output></div></label>
               <label class="reader-setting"><span>Line spacing</span><select id="reader-line-height"><option value="1.6">Compact</option><option value="1.95">Comfortable</option><option value="2.2">Relaxed</option></select></label>
               <div class="reader-setting reader-setting-note">
@@ -2162,6 +2214,7 @@
       this.settingsToggle = document.querySelector("#reader-settings-toggle");
       this.settingsPanel = document.querySelector("#reader-settings");
       this.themeToggle = document.querySelector("#reader-theme-toggle");
+      this.rotateButton = document.querySelector("#reader-rotate");
       this.fullscreenToggle = document.querySelector("#reader-fullscreen");
       this.floatingPencil = document.querySelector("#reader-floating-notes");
       this.pencilMenu = document.querySelector("#reader-pencil-menu");
@@ -2245,12 +2298,21 @@
         if (theme) this.changePreference("theme", theme.dataset.readerTheme);
         const layout = event.target.closest("[data-reader-layout]");
         if (layout) this.changePreference("layout", layout.dataset.readerLayout);
+        const rotate = event.target.closest("[data-reader-rotate]");
+        if (rotate) this.rotatePdf(Number(rotate.dataset.readerRotate));
+        const autoRotate = event.target.closest("[data-reader-auto-rotate]");
+        if (autoRotate) this.setAutoRotate(!this.preferencesApi().autoRotate);
       });
       document.querySelectorAll("[data-reader-zoom]").forEach((button) => {
         button.addEventListener("click", () => this.changeZoom(button.dataset.readerZoom));
       });
+      this.rotateButton?.addEventListener("click", () => this.rotatePdf(90));
       this.themeToggle.addEventListener("click", () => this.toggleTheme());
       this.fullscreenToggle.addEventListener("click", () => this.toggleFullscreen());
+      this.handleOrientationChange = () => {
+        if (!this.destroyed && this.preferencesApi().autoRotate) this.handleResize();
+      };
+      window.screen?.orientation?.addEventListener?.("change", this.handleOrientationChange);
       document.addEventListener("fullscreenchange", this.handleFullscreenChange);
       this.lineHeightInput.addEventListener("change", () => this.changePreference("lineHeight", Number(this.lineHeightInput.value)));
       this.floatingPencil?.addEventListener("click", (event) => {
@@ -2657,6 +2719,22 @@
         button.classList.toggle("active", button.dataset.readerLayout === layout);
         button.setAttribute("aria-pressed", String(button.dataset.readerLayout === layout));
       });
+      const rotation = this.effectivePdfRotation();
+      const autoRotate = Boolean(preferences.autoRotate);
+      this.settingsPanel.querySelectorAll("[data-reader-rotate]").forEach((button) => {
+        const active = !autoRotate && Number(button.dataset.readerRotate) === rotation;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      const autoRotateButton = this.settingsPanel.querySelector("[data-reader-auto-rotate]");
+      if (autoRotateButton) {
+        autoRotateButton.classList.toggle("active", autoRotate);
+        autoRotateButton.setAttribute("aria-pressed", String(autoRotate));
+      }
+      if (this.rotateButton) {
+        this.rotateButton.setAttribute("title", `Rotate page (R) · ${rotation}°`);
+        this.rotateButton.setAttribute("aria-label", `Rotate page 90 degrees. Current rotation ${rotation} degrees.`);
+      }
       this.updateZoomLabels();
       this.updateThemeToggle(theme);
       if (this.engine) this.engine.resize?.();
@@ -2670,6 +2748,22 @@
     effectivePdfLayout() {
       const preference = this.preferencesApi().layout;
       return ["auto", "portrait", "landscape"].includes(preference) ? preference : "auto";
+    }
+
+    /**
+     * Fixed upright by default. A reader can quarter-turn the page manually,
+     * or opt into following the device: the screen orientation angle is read
+     * each time the reader re-fits, so a locked device keeps its current
+     * orientation and an unlocked one follows the rotation.
+     */
+    effectivePdfRotation() {
+      const preferences = this.preferencesApi();
+      if (preferences.autoRotate) {
+        const angle = Number(window.screen?.orientation?.angle);
+        if ([0, 90, 180, 270].includes(angle)) return angle;
+      }
+      const rotation = Number(preferences.rotation);
+      return [0, 90, 180, 270].includes(rotation) ? rotation : 0;
     }
 
     updateZoomLabels() {
@@ -2702,6 +2796,23 @@
     toggleTheme() {
       const current = this.preferencesApi().theme;
       this.changePreference("theme", current === "night" ? "paper" : "night");
+    }
+
+    /** Quarter-turn the page by hand; this always releases device following. */
+    rotatePdf(delta) {
+      const preferences = this.preferencesApi();
+      const rotation = Math.round(Number(delta) || 0);
+      const next = rotation === 0
+        ? 0
+        : ((this.effectivePdfRotation() + rotation) % 360 + 360) % 360;
+      this.savePreferences({ ...preferences, rotation: next, autoRotate: false });
+      this.applyPreferences();
+    }
+
+    setAutoRotate(enabled) {
+      const preferences = this.preferencesApi();
+      this.savePreferences({ ...preferences, autoRotate: Boolean(enabled) });
+      this.applyPreferences();
     }
 
     /**
@@ -2810,6 +2921,12 @@
         next.zoomExplicit = true;
       }
       if (key === "lineHeight") next.lineHeight = Math.round(clamp(Number(value) || 1.95, 1.4, 2.4) * 100) / 100;
+      if (key === "rotation") {
+        const angle = Math.round(Number(value) || 0);
+        next.rotation = [0, 90, 180, 270].includes(angle) ? angle : 0;
+        next.autoRotate = false;
+      }
+      if (key === "autoRotate") next.autoRotate = Boolean(value);
       if (key === "layout") {
         next.layout = ["auto", "portrait", "landscape"].includes(value) ? value : "auto";
         // Remember that the reader made a deliberate choice, so a future
@@ -3171,6 +3288,11 @@
         event.preventDefault();
         this.toggleFullscreen();
       }
+      if (isPdf && (event.key === "r" || event.key === "R")) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        event.preventDefault();
+        this.rotatePdf(event.shiftKey ? -90 : 90);
+      }
       if (event.key === "Escape") {
         if (this.drawMode) {
           event.preventDefault();
@@ -3249,6 +3371,7 @@
         window.removeEventListener("touchstart", this.handleReaderPointerMove);
       }
       document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
+      if (this.handleOrientationChange) window.screen?.orientation?.removeEventListener?.("change", this.handleOrientationChange);
       if (document.fullscreenElement === this.root) Promise.resolve(document.exitFullscreen?.()).catch(() => {});
       this.abortController?.abort();
       this.engine?.destroy?.();

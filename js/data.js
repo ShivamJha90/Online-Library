@@ -5004,7 +5004,9 @@
         pdfZoom: 1,
         zoomExplicit: false,
         layout: "auto",
-        layoutExplicit: false
+        layoutExplicit: false,
+        rotation: 0,
+        autoRotate: false
       }
     }
   });

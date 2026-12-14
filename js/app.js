@@ -361,7 +361,11 @@
             layout: ["auto", "portrait", "landscape"].includes(candidate.preferences?.reader?.layout)
               ? candidate.preferences.reader.layout
               : "auto",
-            layoutExplicit: Boolean(candidate.preferences?.reader?.layoutExplicit)
+            layoutExplicit: Boolean(candidate.preferences?.reader?.layoutExplicit),
+            rotation: [0, 90, 180, 270].includes(Number(candidate.preferences?.reader?.rotation))
+              ? Number(candidate.preferences.reader.rotation)
+              : 0,
+            autoRotate: Boolean(candidate.preferences?.reader?.autoRotate)
           }
         }
       };
@@ -1480,6 +1484,8 @@
         zoomExplicit: false,
         layout: "auto",
         layoutExplicit: false,
+        rotation: 0,
+        autoRotate: false,
         ...stored
       };
     }
@@ -1493,7 +1499,9 @@
           pdfZoom: clamp(Number(preferences.pdfZoom) || 1, 0.5, 2.5),
           zoomExplicit: Boolean(preferences.zoomExplicit),
           layout: ["auto", "portrait", "landscape"].includes(preferences.layout) ? preferences.layout : "auto",
-          layoutExplicit: Boolean(preferences.layoutExplicit)
+          layoutExplicit: Boolean(preferences.layoutExplicit),
+          rotation: [0, 90, 180, 270].includes(Number(preferences.rotation)) ? Number(preferences.rotation) : 0,
+          autoRotate: Boolean(preferences.autoRotate)
         };
       });
     }
@@ -3894,7 +3902,11 @@
       const readerPreference = event.target.closest("[data-reader-pref]");
       if (readerPreference) {
         const key = readerPreference.dataset.readerPref;
-        const value = ["theme", "layout"].includes(key) ? readerPreference.value : Number(readerPreference.value);
+        const value = ["theme", "layout"].includes(key)
+          ? readerPreference.value
+          : key === "autoRotate"
+            ? Boolean(readerPreference.checked)
+            : Number(readerPreference.value);
         this.store.saveReaderPreferences({ ...this.store.getReaderPreferences(), [key]: value });
         const output = readerPreference.closest(".settings-field")?.querySelector("output");
         if (output && (key === "fontSize" || key === "pdfZoom")) output.textContent = `${Math.round(value * 100)}%`;
@@ -7690,7 +7702,9 @@
               <label class="settings-field">Text size <span class="settings-range"><input type="range" min="0.8" max="2" step="0.1" value="${preferences.fontSize}" data-reader-pref="fontSize" aria-label="Reader text size"> <output>${Math.round(preferences.fontSize * 100)}%</output></span></label>
               <label class="settings-field">PDF zoom <span class="settings-range"><input type="range" min="0.5" max="2.5" step="0.1" value="${preferences.pdfZoom}" data-reader-pref="pdfZoom" aria-label="PDF zoom"> <output>${Math.round(preferences.pdfZoom * 100)}%</output></span></label>
               <label class="settings-field">Theme <select data-reader-pref="theme" class="form-control"><option value="paper" ${preferences.theme === "paper" ? "selected" : ""}>Light</option><option value="sepia" ${preferences.theme === "sepia" ? "selected" : ""}>Sepia</option><option value="night" ${preferences.theme === "night" ? "selected" : ""}>Dark</option></select></label>
-              <label class="settings-field">Page layout <select data-reader-pref="layout" class="form-control"><option value="portrait" ${preferences.layout === "portrait" ? "selected" : ""}>Portrait</option><option value="landscape" ${preferences.layout === "landscape" ? "selected" : ""}>Landscape</option></select></label>
+              <label class="settings-field">Page view <select data-reader-pref="layout" class="form-control"><option value="auto" ${preferences.layout === "auto" ? "selected" : ""}>Single page</option><option value="portrait" ${preferences.layout === "portrait" ? "selected" : ""}>Portrait</option><option value="landscape" ${preferences.layout === "landscape" ? "selected" : ""}>Two-page spread</option></select></label>
+              <label class="settings-field">Page rotation <select data-reader-pref="rotation" class="form-control"><option value="0" ${Number(preferences.rotation) === 0 ? "selected" : ""}>Upright · 0°</option><option value="90" ${Number(preferences.rotation) === 90 ? "selected" : ""}>Right · 90°</option><option value="180" ${Number(preferences.rotation) === 180 ? "selected" : ""}>Upside down · 180°</option><option value="270" ${Number(preferences.rotation) === 270 ? "selected" : ""}>Left · 270°</option></select></label>
+              <label class="settings-field settings-field-inline"><input type="checkbox" data-reader-pref="autoRotate" ${preferences.autoRotate ? "checked" : ""}> Follow device orientation</label>
               <label class="settings-field">Line spacing <select data-reader-pref="lineHeight" class="form-control"><option value="1.6" ${Number(preferences.lineHeight) === 1.6 ? "selected" : ""}>Compact</option><option value="1.95" ${Number(preferences.lineHeight) === 1.95 ? "selected" : ""}>Comfortable</option><option value="2.2" ${Number(preferences.lineHeight) === 2.2 ? "selected" : ""}>Relaxed</option></select></label>
               <label class="settings-field">Certificate share link <input class="form-control" type="url" inputmode="url" placeholder="https://your-site.example or http://192.168.1.20:8123" value="${escapeHTML(this.store.state.preferences.shareBaseUrl || "")}" data-share-base></label>
               <p class="settings-hint">Optional. A phone cannot open 127.0.0.1, so certificate QR codes use a readable text summary on localhost. Enter a hosted URL or your computer's Wi-Fi address here to make the QR open the full verification page on a phone.</p>

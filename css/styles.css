@@ -5748,6 +5748,16 @@ button.milestone-card:hover {
   font-weight: 600;
 }
 
+.settings-field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-field-inline input {
+  accent-color: var(--yellow);
+}
+
 .settings-range {
   display: flex;
   align-items: center;

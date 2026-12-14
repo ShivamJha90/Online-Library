@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Mathematics for Computer Science by Lehman, Leighton and Meyer">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#06202b"/>
+      <stop offset="0.58" stop-color="#0f5568"/>
+      <stop offset="1" stop-color="#06202b"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.36"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="760" fill="url(#bg)"/>
+  <rect width="512" height="760" fill="url(#sheen)"/>
+  <rect x="0" y="0" width="24" height="760" fill="#000000" opacity=".28"/>
+  <rect x="24" y="0" width="5" height="760" fill="#000000" opacity=".18"/>
+  <rect x="46" y="34" width="420" height="692" fill="none" stroke="#8de5d1" stroke-opacity=".3" stroke-width="1.5"/>
+  <rect x="54" y="52" width="152" height="24" rx="4" fill="#8de5d1" opacity=".18"/>
+  <text x="62" y="69" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="800" letter-spacing="2.4" fill="#8de5d1">SCHOLARSCROLL</text>
+  <text x="54" y="118" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="2.8" fill="#8de5d1">ACADEMIC LIBRARY</text>
+  <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">DISCRETE MATHEMATICS</text>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="264" font-size="38" font-weight="800" fill="#f8fbff" letter-spacing="-1.1">Mathematics</text><text x="54" y="308" font-size="38" font-weight="800" fill="#f8fbff" letter-spacing="-1.1">for Computer</text><text x="54" y="352" font-size="38" font-weight="800" fill="#f8fbff" letter-spacing="-1.1">Science</text></g>
+  <rect x="54" y="566" width="72" height="4" rx="2" fill="#8de5d1"/>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="632" font-size="14" font-weight="600" fill="#d7e4f2" opacity=".9">Eric Lehman</text><text x="54" y="652" font-size="14" font-weight="600" fill="#d7e4f2" opacity=".9">F. Thomson Leighton</text><text x="54" y="672" font-size="14" font-weight="600" fill="#d7e4f2" opacity=".9">Albert R. Meyer</text></g>
+  <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#8de5d1">MIT 6.042J · OPEN</text>
+  <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">MATH-D1</text>
+  <g transform="translate(0 0)" color="#8de5d1" fill="none" stroke="currentColor" stroke-width="3.5" opacity=".55"><path d="M322 200h120M342 226l80 68M422 226l-80 68"/><circle cx="322" cy="200" r="11"/><circle cx="442" cy="200" r="11"/><circle cx="342" cy="294" r="11"/><circle cx="422" cy="294" r="11"/></g>
+</svg>
