@@ -2827,7 +2827,8 @@
       let json = "";
       try { json = JSON.stringify(snapshot); } catch { return null; }
       if (json === this.lastReaderDataJson) return null;
-      if (json.length > 900000) {
+      const byteSize = new TextEncoder().encode(json).length;
+      if (byteSize > 900 * 1024) {
         if (!this.readerDataTooLargeNotified) {
           this.readerDataTooLargeNotified = true;
           this.toast.show("This reading profile is too large to mirror to the server; it remains safe on this device.", "warning", 6500);

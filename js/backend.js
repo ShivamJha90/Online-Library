@@ -310,7 +310,7 @@
       // keepalive lets a small final snapshot survive a tab close; browsers cap
       // that request at about 64 KiB, so larger snapshots use a normal request.
       let keepalive = false;
-      try { keepalive = JSON.stringify({ data }).length < 60000; } catch { keepalive = false; }
+      try { keepalive = new TextEncoder().encode(JSON.stringify({ data })).length < 60000; } catch { keepalive = false; }
       return this.request("/me/data", { method: "POST", body: { data }, keepalive });
     }
 
