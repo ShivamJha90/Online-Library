@@ -95,8 +95,10 @@ SMTP_TLS = os.environ.get("SCHOLARSCROLL_SMTP_TLS", "1") != "0"
 # production launch; the demo defaults make the console usable on localhost.
 OWNER_NAME = os.environ.get("SCHOLARSCROLL_OWNER_NAME") or "Library Owner"
 OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscroll.local").strip().lower()
-OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or "owner2026"
-OWNER_PASSWORD_EXPLICIT = "SCHOLARSCROLL_OWNER_PASSWORD" in os.environ
+OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or ""
+OWNER_PASSWORD_EXPLICIT = bool(OWNER_PASSWORD)
+if not OWNER_PASSWORD:
+    OWNER_PASSWORD = "owner2026"
 OWNER_SECURITY_QUESTION = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_QUESTION") or "What is your favourite library?"
 OWNER_SECURITY_ANSWER = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_ANSWER") or "library"
 MAX_USER_DATA_BYTES = 900 * 1024
@@ -3062,6 +3064,9 @@ class ApiHandler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    if OWNER_PASSWORD_EXPLICIT and len(OWNER_PASSWORD) < 8:
+        print("SCHOLARSCROLL_OWNER_PASSWORD must be at least 8 characters.")
+        return 1
     if HOST not in ("127.0.0.1", "localhost", "::1") and not OWNER_PASSWORD_EXPLICIT:
         print("Refusing to start a public ScholarScroll backend with the demo owner password.")
         print("Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally SCHOLARSCROLL_OWNER_EMAIL,")
