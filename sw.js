@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v71";
+const VERSION = "v72";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=71",
-  "./js/academic.js?v=71",
-  "./js/data.js?v=71",
-  "./js/api.js?v=71",
-  "./js/backend.js?v=71",
-  "./js/reader.js?v=71",
-  "./js/app.js?v=71",
-  "./js/vendor/qrcode.js?v=71",
+  "./css/styles.css?v=72",
+  "./js/academic.js?v=72",
+  "./js/data.js?v=72",
+  "./js/api.js?v=72",
+  "./js/backend.js?v=72",
+  "./js/reader.js?v=72",
+  "./js/app.js?v=72",
+  "./js/vendor/qrcode.js?v=72",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
@@ -76,6 +76,20 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-linear-algebra-done-right.svg",
   "./assets/academic/covers/academic-mathematics-for-computer-science.svg",
   "./assets/academic/covers/academic-electric-circuits-dc.svg",
+  "./assets/academic/covers/academic-think-java.svg",
+  "./assets/academic/covers/academic-computer-networks-systems-approach.svg",
+  "./assets/academic/covers/academic-cybok.svg",
+  "./assets/academic/covers/academic-nist-sp-800-53r5.svg",
+  "./assets/academic/covers/academic-enabling-things-to-talk.svg",
+  "./assets/academic/covers/academic-raspberry-pi-beginners-guide.svg",
+  "./assets/academic/covers/academic-linear-algebra-cherney.svg",
+  "./assets/academic/covers/academic-precalculus-stitz-zeager.svg",
+  "./assets/academic/covers/academic-university-physics-volume-1.svg",
+  "./assets/academic/covers/academic-college-physics-2e.svg",
+  "./assets/academic/covers/academic-chemistry-2e.svg",
+  "./assets/academic/covers/academic-electric-circuits-ac.svg",
+  "./assets/academic/covers/academic-electric-circuits-semiconductors.svg",
+  "./assets/academic/covers/academic-electric-circuits-digital.svg",
   "./manifest.webmanifest",
   "./assets/logo-96.png",
   "./assets/logo-emblem-96.png",
