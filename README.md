@@ -144,6 +144,13 @@
 - **Email reminders.** Readers can switch reminders on or off from their membership card. A note is recorded/sent on the day a copy is issued, exactly `reminderDaysBefore` days before the due date (default 2), and on the due date, with the book title and return or access-expiry date. The static build keeps a readable local outbox; the backend delivers over SMTP when configured, and an hourly worker sends due notes even when no librarian has the desk open.
 - Static/demo mode keeps circulation, members, resources and reminders in browser storage. Connecting the Python/SQLite backend persists the same records on the server so every signed-in librarian and student sees the shared ledger.
 
+### Owner data vault
+- A third role, **owner**, is a superset of the librarian role and the only account that can read every reader's stored data. It is separate from `student` and `admin`; the server's `require_owner` guard rejects every other role with `owner_required`.
+- Lookup and download at `#owner` (also in the sidebar for the owner only): every account with join date, device/session counts, order count, reading snapshot summary, and a per-reader record containing entitlements, orders, vouchers, academic membership and loans, devices, sessions, the saved password, and the mirrored reading JSON. **Download all data** exports the whole vault as one JSON file.
+- With the Python/SQLite backend connected, each signed-in reader mirrors a per-account snapshot of reading activity, reading days, reader state (notes, bookmarks, last page), saved books, achievements, badges, reward claims, orders, academic membership/loans and reader preferences into the `user_data` table. The browser stays the source of truth; the server copy is merged back on a new device or after local storage is cleared.
+- API: `GET|POST /api/me/data` for the signed-in reader, and owner-only `GET /api/owner/overview`, `GET /api/owner/users`, `GET /api/owner/users/<userId>`, `GET /api/owner/export`.
+- Central storage needs the Python service. A static-only deployment keeps data per browser; connect the backend (see below) to give the owner one central vault.
+
 ### Modern bestsellers spotlight
 - The bottom of the premium page previews popular modern titles that still have no supplied reader copy: *Rich Dad Poor Dad*, *The 7 Habits of Highly Effective People* and *How to Win Friends and Influence People*.
 - These works are **still in copyright**, so the app stores metadata and a cover reference only. It does **not** bundle or fetch their full text.
@@ -158,6 +165,8 @@
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
 - A cached Hindi text proxy for Archive.org `_djvu.txt` files.
 - Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. SMTP delivery is optional; without it the server records simulated reminders.
+- **Central reader data.** A `user_data` row per account keeps the mirrored reading snapshot (history, notes, saved books, achievements, orders, academic records and preferences). Readers read/write only their own row through `/api/me/data`; the owner role reads every row through the vault endpoints.
+- **Owner account.** Seeded from the environment on first run and promoted on later runs, with an optional password rotation. The owner passes every librarian guard but no librarian can pass an owner guard.
 - Static hosting for the whole front end, so `http://127.0.0.1:8000/` serves the app and API together.
 - The front end probes same-origin `/api`, then `127.0.0.1:8000` and `localhost:8000`. If none answer, it falls back to the original local demo mode, so the static GitHub Pages build still works.
 
@@ -181,10 +190,11 @@
 | --- | --- | --- |
 | Student | `maya@scholarscroll.local` | `reader2026` |
 | Admin | `elena@scholarscroll.local` | `admin2026` |
+| Owner | `owner@scholarscroll.local` | `owner2026` |
 
-Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account, and the same choice is offered when creating an account. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
+Type an account into the sign-in dialog and choose **Student reader**, **Administrator / Librarian** or **Library owner** under *Sign in as*. The role must match the account. Registration offers only the student and librarian roles; the owner account exists only on the server and is created from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
-**Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student) and `london` (admin), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
+**Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
 
 Reader note: PDF pages fit both width and height in portrait, landscape and auto layouts. Zooming past 100% lets the stage pan horizontally and vertically with a wheel, touchpad or finger. The reader toolbar hides after two seconds of inactivity; tap the page to hide or show it, or move to the top edge to bring it back.
 
@@ -242,8 +252,15 @@ Backend environment variables:
 | `SCHOLARSCROLL_SMTP_PASSWORD` | SMTP password | unset |
 | `SCHOLARSCROLL_SMTP_FROM` | From address | `library@scholarscroll.local` |
 | `SCHOLARSCROLL_SMTP_TLS` | `0` disables STARTTLS | enabled |
+| `SCHOLARSCROLL_OWNER_NAME` | Owner display name | `Library Owner` |
+| `SCHOLARSCROLL_OWNER_EMAIL` | Owner sign-in email (lower-cased) | `owner@scholarscroll.local` |
+| `SCHOLARSCROLL_OWNER_PASSWORD` | Owner password; setting it on a later run rotates the password | `owner2026` (demo) |
+| `SCHOLARSCROLL_OWNER_SECURITY_QUESTION` | Owner recovery question | `What is your favourite library?` |
+| `SCHOLARSCROLL_OWNER_SECURITY_ANSWER` | Owner recovery answer | `library` (demo) |
 
-API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/recovery/question`, `POST /api/auth/recovery/verify`, `POST /api/auth/recovery/otp`, `POST /api/auth/recovery/otp/verify`, `GET /api/members/<userId>/credentials`, `GET /api/me`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
+> **Set the owner credentials before a production launch.** The defaults are demo values published in this README. The owner can read every account's data, so use a long unique password and keep the backend on HTTPS.
+
+API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/recovery/question`, `POST /api/auth/recovery/verify`, `POST /api/auth/recovery/otp`, `POST /api/auth/recovery/otp/verify`, `GET /api/members/<userId>/credentials`, `GET /api/me`, `GET|POST /api/me/data`, `GET /api/owner/overview`, `GET /api/owner/users`, `GET /api/owner/users/<userId>`, `GET /api/owner/export`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
 
 The server binds to loopback only by default. If you expose it on a LAN, put it behind HTTPS and a reverse proxy; bearer tokens and demo payments are not hardened for the public internet.
 
@@ -275,8 +292,12 @@ The repository includes a `Dockerfile` that runs the same Python/SQLite service.
 
 ```powershell
 docker build -t scholarscroll-api .
-docker run -p 8000:8000 -v scholarscroll-data:/data scholarscroll-api
+docker run -p 8000:8000 -v scholarscroll-data:/data \
+  -e SCHOLARSCROLL_OWNER_PASSWORD='replace-with-a-long-unique-secret' \
+  scholarscroll-api
 ```
+
+> The server **refuses to bind a non-loopback host** while the owner password is still the published demo default. Set `SCHOLARSCROLL_OWNER_PASSWORD` (plus the email/name if you like) on the host or container.
 
 On Render, Railway, Fly.io or a VPS, mount a persistent disk at `/data` and expose the service over HTTPS. The server now honours the platform `PORT` variable and binds to `0.0.0.0` automatically when `PORT` is present. Then connect the Vercel front end with `?backend=https://your-api.example.com` or the meta tag described above.
 
@@ -324,7 +345,9 @@ Dockerfile                 Backend container with a persistent /data volume
 - `orders` is a local demo purchase ledger. `deviceSessions` tracks active browser sessions for the two-device limit. `rewardClaims` records voucher redemption (single use) by certificate ID.
 - Reader preferences and the optional certificate share link are global.
 
-All state is browser-local. With the backend running, server accounts and entitlements are mirrored into the same local state so existing views render unchanged. Clearing site data removes browser profiles, history, badges, certificates and reading records; deleting `server/data/scholarscroll.sqlite3` removes server accounts, orders, vouchers and devices.
+All state is browser-local by default. With the backend running, server accounts and entitlements are mirrored into the same local state so existing views render unchanged. A signed-in server account also mirrors a per-reader snapshot (history, notes, saved books, achievements, orders, academic records and preferences) into the `user_data` table; the owner console reads every row.
+
+Clearing site data removes browser profiles, history, badges, certificates and reading records, but the next sign-in restores a server account's mirrored snapshot. Deleting `server/data/scholarscroll.sqlite3` removes server accounts, orders, vouchers, devices and every mirrored snapshot.
 
 ## Certificate QR format
 
@@ -359,6 +382,8 @@ The QR is rendered at up to 300×300 CSS pixels with error correction L and can 
 These items are intentionally documented rather than faked:
 
 - **The backend is local, not a hosted service.** It binds to `127.0.0.1` by default and is not hardened for the public internet. Vercel/GitHub Pages cannot host the Python/SQLite service as written; publishing the full backend needs a Python host with persistent storage.
+- **Central storage follows the backend.** On the static Vercel/GitHub Pages build, accounts, reader snapshots and the owner vault remain per browser. To give the owner one central store, deploy `server/app.py` on a host with a persistent disk and open the front end with `?backend=https://your-api.example.com` (or set the meta tag). Set `SCHOLARSCROLL_OWNER_PASSWORD` before that first production run.
+- **The owner role is single-account.** `ensure_owner_account` promotes only the account whose email matches `SCHOLARSCROLL_OWNER_EMAIL`; registration cannot create an owner. Change the environment variables and restart to rotate the owner email or password.
 - **No real payments.** Premium plans are recorded as `demo-paid` orders. No card data is collected. Connect a payment provider in `server/app.py` (`apply_purchase`) and verify its webhook before granting entitlements.
 - **Certificates are not signed credentials.** QR records are self-contained reading records, not server-signed certificates. A production implementation would sign and verify them at a trusted endpoint.
 - **QR verification needs a reachable origin.** A phone cannot open `127.0.0.1`. Use a LAN/hosted URL, or set **Settings → Certificate share link**; otherwise the QR intentionally carries a readable text summary.

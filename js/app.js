@@ -266,7 +266,7 @@
           id: String(account.id),
           name: String(account.name || "ScholarScroll reader").slice(0, 80),
           email: String(account.email).trim().toLowerCase().slice(0, 160),
-          role: account.role === "admin" ? "admin" : "student",
+          role: ["admin", "owner"].includes(account.role) ? account.role : "student",
           initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
           passwordHash: String(account.passwordHash),
           securityQuestion: String(account.securityQuestion || "What is your favourite book?").slice(0, 160),
@@ -630,11 +630,129 @@
       this.save();
     }
 
+    /** A per-reader slice of local state that the server vault mirrors. */
+    readerDataSnapshot(userId = this.currentUser?.id) {
+      if (!userId) return null;
+      const state = this.state;
+      const achievements = (state.achievements || []).filter((item) => item.userId === userId);
+      const certificateIds = new Set(achievements.map((item) => item.certificateId || item.id).filter(Boolean));
+      return {
+        version: 1,
+        userId,
+        readingActivity: clone(state.readingActivity?.[userId] || {}),
+        readingDays: [...(state.readingDays?.[userId] || [])],
+        readerState: clone(state.readerState?.[userId] || {}),
+        savedBooks: [...(state.savedBooks?.[userId] || [])],
+        savedBookRecords: clone(state.savedBookRecords?.[userId] || {}),
+        achievements: clone(achievements),
+        badges: clone((state.badges || []).filter((badge) => badge.userId === userId)),
+        rewardClaims: clone(Object.fromEntries(
+          Object.entries(state.rewardClaims || {}).filter(([certificateId]) => certificateIds.has(certificateId))
+        )),
+        orders: clone((state.orders || []).filter((order) => order.userId === userId)),
+        academicMember: clone((state.academicMembers || []).find((member) => member.userId === userId) || null),
+        academicLoans: clone((state.academicLoans || []).filter((loan) => loan.userId === userId)),
+        preferences: clone(state.preferences?.reader || {})
+      };
+    }
+
+    /**
+     * Merge a server snapshot without replacing local work. The browser remains
+     * the source of truth for anything it already knows; the server fills gaps
+     * after a reinstall, a second device or a cleared profile.
+     */
+    mergeReaderData(userId, data) {
+      if (!userId || !data || typeof data !== "object") return false;
+      let changed = false;
+      this.commit((state) => {
+        const activity = data.readingActivity && typeof data.readingActivity === "object" ? data.readingActivity : {};
+        state.readingActivity[userId] ||= {};
+        Object.entries(activity).forEach(([key, entry]) => {
+          if (!entry || typeof entry !== "object") return;
+          if (!state.readingActivity[userId][key]) {
+            state.readingActivity[userId][key] = clone(entry);
+            changed = true;
+          }
+        });
+        const days = Array.isArray(data.readingDays) ? data.readingDays.filter(Boolean) : [];
+        state.readingDays[userId] ||= [];
+        const mergedDays = [...new Set([...state.readingDays[userId], ...days])].sort();
+        if (mergedDays.length !== state.readingDays[userId].length) {
+          state.readingDays[userId] = mergedDays;
+          changed = true;
+        }
+        const readerState = data.readerState && typeof data.readerState === "object" ? data.readerState : {};
+        state.readerState[userId] ||= {};
+        Object.entries(readerState).forEach(([key, record]) => {
+          if (!record || typeof record !== "object") return;
+          if (!state.readerState[userId][key]) {
+            state.readerState[userId][key] = clone(record);
+            changed = true;
+          }
+        });
+        const saved = Array.isArray(data.savedBooks) ? data.savedBooks.filter(Boolean) : [];
+        state.savedBooks[userId] ||= [];
+        const mergedSaved = [...new Set([...state.savedBooks[userId], ...saved])];
+        if (mergedSaved.length !== state.savedBooks[userId].length) {
+          state.savedBooks[userId] = mergedSaved;
+          changed = true;
+        }
+        const records = data.savedBookRecords && typeof data.savedBookRecords === "object" ? data.savedBookRecords : {};
+        state.savedBookRecords[userId] ||= {};
+        Object.entries(records).forEach(([key, book]) => {
+          if (!book || typeof book !== "object") return;
+          if (!state.savedBookRecords[userId][key]) {
+            state.savedBookRecords[userId][key] = clone(book);
+            changed = true;
+          }
+        });
+        const achievements = Array.isArray(data.achievements) ? data.achievements : [];
+        achievements.forEach((item) => {
+          if (!item) return;
+          const id = item.certificateId || item.id;
+          const exists = state.achievements.some((entry) => (
+            (entry.certificateId || entry.id) === id
+          ));
+          if (!exists) {
+            state.achievements.push(clone(item));
+            changed = true;
+          }
+        });
+        const badges = Array.isArray(data.badges) ? data.badges : [];
+        badges.forEach((badge) => {
+          if (!badge) return;
+          const exists = state.badges.some((entry) => (
+            entry.id === badge.id || (entry.userId === badge.userId && Number(entry.days) === Number(badge.days))
+          ));
+          if (!exists) {
+            state.badges.push(clone(badge));
+            changed = true;
+          }
+        });
+        const claims = data.rewardClaims && typeof data.rewardClaims === "object" ? data.rewardClaims : {};
+        Object.entries(claims).forEach(([certificateId, claim]) => {
+          if (!claim || state.rewardClaims[certificateId]) return;
+          state.rewardClaims[certificateId] = clone(claim);
+          changed = true;
+        });
+        const orders = Array.isArray(data.orders) ? data.orders : [];
+        orders.forEach((order) => {
+          if (!order?.id || state.orders.some((entry) => entry.id === order.id)) return;
+          state.orders.push(clone(order));
+          changed = true;
+        });
+      });
+      return changed;
+    }
+
     commit(mutator) {
       const draft = clone(this.state);
       const result = mutator(draft);
       this.state = draft;
       this.save();
+      if (this.state.session?.currentUserId) {
+        window.dispatchEvent(new CustomEvent("scholarscroll:state-commit"));
+      }
       return result;
     }
 
@@ -671,7 +789,7 @@
         id: String(account.id),
         name: String(account.name),
         email: String(account.email).trim().toLowerCase(),
-        role: account.role === "admin" ? "admin" : "student",
+        role: ["admin", "owner"].includes(account.role) ? account.role : "student",
         initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
         passwordHash: String(account.passwordHash),
         securityQuestion: String(account.securityQuestion || ""),
@@ -772,7 +890,7 @@
           id: String(user.id),
           name: String(user.name || "ScholarScroll reader"),
           email: String(user.email || ""),
-          role: user.role === "admin" ? "admin" : "student",
+          role: ["admin", "owner"].includes(user.role) ? user.role : "student",
           initials: String(user.initials || "").slice(0, 2).toUpperCase() || "SS",
           securityQuestion: user.securityQuestion || "",
           securityAnswerHash: user.securityAnswerHash || "",
@@ -783,7 +901,7 @@
       } else {
         existing.name = user.name || existing.name;
         existing.email = user.email || existing.email;
-        existing.role = user.role === "admin" ? "admin" : existing.role;
+        existing.role = ["admin", "owner"].includes(user.role) ? user.role : existing.role;
         existing.initials = user.initials || existing.initials;
         if (user.securityQuestion) existing.securityQuestion = user.securityQuestion;
         if (user.securityAnswerHash) existing.securityAnswerHash = user.securityAnswerHash;
@@ -2223,6 +2341,18 @@
       this.backend = BackendModule ? new BackendModule.BackendClient() : null;
       this.backendSyncAt = 0;
       this.backendSyncTimer = null;
+      this.readerDataSyncAt = 0;
+      this.readerDataSyncTimer = null;
+      this.lastReaderDataJson = "";
+      this.owner = {
+        loading: false,
+        error: null,
+        overview: null,
+        users: [],
+        query: "",
+        recordLoadingFor: null,
+        record: null
+      };
       this.hindiCategory = "all";
       // null = not checked yet; true = bundled PDFs are deployed on this
       // origin; false = they were excluded (Vercel) and need the backend.
@@ -2319,6 +2449,7 @@
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
         academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
+        owner: { title: "Owner Console · ScholarScroll", description: "Owner-only central vault: every account, order, loan and reading snapshot.", auth: true, role: "owner", sidebar: "owner", header: null, render: () => this.renderOwnerConsole() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
@@ -2380,11 +2511,18 @@
       window.addEventListener("scholarscroll:backend", (event) => {
         this.updateBackendState(Boolean(event.detail?.available));
       });
+      // Reading progress, notes and saved books are mirrored to the server for
+      // server-backed accounts, so an owner can audit the central vault.
+      window.addEventListener("scholarscroll:state-commit", () => this.scheduleReaderDataSync());
       window.addEventListener("offline", () => this.updateNetworkState(false));
-      window.addEventListener("pagehide", () => this.store.flush());
+      window.addEventListener("pagehide", () => {
+        this.store.flush();
+        this.syncReaderData(true);
+      });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") {
           this.store.flush();
+          this.syncReaderData(true);
           return;
         }
         this.ensureDeviceSession();
@@ -2405,7 +2543,7 @@
       // bundled starter shelf. Live results replace them as soon as they land.
       if (!this.loadCatalogCache()) this.applyStarterShelf();
       const user = this.store.currentUser;
-      this.router.start(window.location.hash ? this.router.current() : user ? (user.role === "admin" ? "admin" : "dashboard") : "store");
+      this.router.start(window.location.hash ? this.router.current() : user ? this.homeRouteFor(user) : "store");
       if (user) {
         this.ensureDeviceSession();
         const badges = this.store.syncBadges();
@@ -2452,6 +2590,7 @@
         this.scheduleBackendSync(true);
         this.syncCertificates();
         this.syncAcademicState();
+        this.hydrateReaderDataFromServer();
       } catch (error) {
         if (error?.status === 401) this.backend.setToken("");
         console.warn("ScholarScroll backend session could not be restored.", error);
@@ -2480,7 +2619,7 @@
             );
           }
           if (!signedIn) return;
-          if (payload.role === "admin" && Array.isArray(payload.members)) {
+          if (["admin", "owner"].includes(payload.role) && Array.isArray(payload.members)) {
             state.academicMembers = payload.members
               .filter((member) => member && member.userId && member.libraryCode)
               .map((member) => ({ ...member, verified: Boolean(member.verified) }));
@@ -2523,6 +2662,8 @@
       const health = await this.backend.probe(force);
       this.updateBackendState(Boolean(health));
       if (force && this.router.current() === "settings") this.refreshView();
+      if (health && this.store.currentUser?.server) this.hydrateReaderDataFromServer();
+      if (health && this.router.current() === "owner") this.loadOwnerConsole();
       return health;
     }
 
@@ -2548,6 +2689,8 @@
       document.body.classList.toggle("backend-online", active);
       // Premium PDF availability depends on whether a backend is connected.
       if (this.router.current() === "premium") this.refreshView();
+      // The owner console re-renders once the server probe finishes.
+      if (active && this.router.current() === "owner") this.loadOwnerConsole();
     }
 
     backendLabel() {
@@ -2656,6 +2799,68 @@
         if (["settings", "premium", "dashboard"].includes(this.router.current())) this.refreshView();
       } catch (error) {
         if (error?.status !== 401) console.warn("Certificate voucher could not be issued.", error);
+      }
+    }
+
+    /**
+     * Server-backed accounts mirror their reading snapshot to SQLite. Typing in
+     * search also commits state, so this is debounced and compared against the
+     * last successful payload instead of writing on every keystroke.
+     */
+    scheduleReaderDataSync(force = false) {
+      if (!this.backend?.available || !this.backend.hasToken()) return;
+      const user = this.store.currentUser;
+      if (!user?.server) return;
+      window.clearTimeout(this.readerDataSyncTimer);
+      if (force) {
+        this.syncReaderData();
+        return;
+      }
+      this.readerDataSyncTimer = window.setTimeout(() => this.syncReaderData(), 2500);
+    }
+
+    async syncReaderData() {
+      const user = this.store.currentUser;
+      if (!user?.server || !this.backend?.available || !this.backend.hasToken()) return null;
+      const snapshot = this.store.readerDataSnapshot(user.id);
+      if (!snapshot) return null;
+      let json = "";
+      try { json = JSON.stringify(snapshot); } catch { return null; }
+      if (json === this.lastReaderDataJson) return null;
+      if (json.length > 900000) {
+        if (!this.readerDataTooLargeNotified) {
+          this.readerDataTooLargeNotified = true;
+          this.toast.show("This reading profile is too large to mirror to the server; it remains safe on this device.", "warning", 6500);
+        }
+        return null;
+      }
+      try {
+        await this.backend.saveReaderData(snapshot);
+        this.lastReaderDataJson = json;
+        this.readerDataSyncAt = Date.now();
+        return true;
+      } catch (error) {
+        if (error?.status !== 401) console.warn("Reading snapshot could not be mirrored to the server.", error);
+        return null;
+      }
+    }
+
+    async hydrateReaderDataFromServer() {
+      const user = this.store.currentUser;
+      if (!user?.server || !this.backend?.available || !this.backend.hasToken()) return null;
+      try {
+        const result = await this.backend.readerData();
+        if (!result?.data) return result;
+        const changed = this.store.mergeReaderData(user.id, result.data);
+        if (changed) {
+          this.hydrateUserRecords();
+          if (["dashboard", "bookmarks", "settings", "owner"].includes(this.router.current())) this.refreshView();
+          this.scheduleReaderDataSync();
+        }
+        return result;
+      } catch (error) {
+        if (error?.status !== 401) console.warn("Reading snapshot could not be restored from the server.", error);
+        return null;
       }
     }
 
@@ -3004,14 +3209,35 @@
       `;
     }
 
+    homeRouteFor(user = this.store.currentUser) {
+      if (!user) return "store";
+      if (user.role === "owner") return "owner";
+      if (user.role === "admin") return "admin";
+      return "dashboard";
+    }
+
+    routeRoleMatches(requiredRole, actualRole) {
+      if (!requiredRole) return true;
+      if (actualRole === requiredRole) return true;
+      // The owner oversees the library and may open every librarian view.
+      return requiredRole === "admin" && actualRole === "owner";
+    }
+
+    isAdminUser(user = this.store.currentUser) {
+      return ["admin", "owner"].includes(user?.role);
+    }
+
     renderChrome() {
       const user = this.store.currentUser;
       const readerMode = document.body.classList.contains("reader-mode");
       document.body.classList.toggle("public-mode", !user && !readerMode);
       document.body.classList.toggle("authenticated-mode", Boolean(user) && !readerMode);
-      document.body.classList.toggle("admin-mode", user?.role === "admin" && !readerMode);
+      document.body.classList.toggle("admin-mode", ["admin", "owner"].includes(user?.role) && !readerMode);
+      document.querySelectorAll("[data-owner-only]").forEach((element) => {
+        element.hidden = user?.role !== "owner";
+      });
       document.querySelectorAll("[data-home-link]").forEach((link) => {
-        link.setAttribute("href", user ? "#dashboard" : "#store");
+        link.setAttribute("href", user ? `#${this.homeRouteFor(user)}` : "#store");
         link.setAttribute("aria-label", user ? "ScholarScroll dashboard" : "ScholarScroll home");
       });
       this.elements.storageDot.classList.toggle("unavailable", this.store.persistenceAvailable === false);
@@ -3051,8 +3277,8 @@
         this.openLogin();
         return;
       }
-      if (route.role && user?.role !== route.role) {
-        this.router.navigate(user?.role === "admin" ? "admin" : "dashboard", true);
+      if (route.role && !this.routeRoleMatches(route.role, user?.role)) {
+        this.router.navigate(this.homeRouteFor(user), true);
         return;
       }
 
@@ -3063,6 +3289,7 @@
       this.renderChrome();
       if (routeName === "catalog") this.applyCatalogParams();
       this.elements.routeView.innerHTML = route.render();
+      if (routeName === "owner") window.setTimeout(() => this.loadOwnerConsole(), 0);
       this.setNavigation(route);
       this.updateDocumentMeta(route);
       this.elements.routeAnnouncer.textContent = `${route.title} loaded.`;
@@ -3158,8 +3385,8 @@
         this.router.navigate("store", true);
         return;
       }
-      if (route.role && user?.role !== route.role) {
-        this.router.navigate(user?.role === "admin" ? "admin" : "dashboard", true);
+      if (route.role && !this.routeRoleMatches(route.role, user?.role)) {
+        this.router.navigate(this.homeRouteFor(user), true);
         return;
       }
       this.elements.routeView.innerHTML = route.render();
@@ -3866,6 +4093,12 @@
     }
 
     handleSearchInput(event) {
+      if (event.target.matches?.("[data-owner-filter]")) {
+        this.owner.query = event.target.value;
+        const table = document.querySelector("[data-owner-table]");
+        if (table) table.innerHTML = this.ownerTableMarkup();
+        return;
+      }
       if (event.target.matches?.("[data-academic-search]")) {
         this.academic.query = event.target.value;
         this.refreshAcademicResults();
@@ -4024,6 +4257,10 @@
         "clear-track": () => this.clearReadingTrack(),
         "browse-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
         "check-backend": () => this.checkBackend(true),
+        "owner-refresh": () => this.loadOwnerConsole(),
+        "owner-export": () => this.downloadOwnerExport(),
+        "view-owner-user": () => this.openOwnerRecord(trigger.dataset.userId),
+        "download-owner-user": () => this.downloadOwnerUser(),
         "premium-backend-help": () => this.openPremiumBackendHelp(),
         "demo-login": () => this.demoLogin(trigger.dataset.role),
         "toggle-password": () => this.togglePasswordVisibility(),
@@ -4203,22 +4440,27 @@
       return `<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.4 12s3.5-7 9.6-7 9.6 7 9.6 7-3.5 7-9.6 7-9.6-7-9.6-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.1 0 9.6 7 9.6 7a17.7 17.7 0 0 1-3.2 4.2"/><path d="M6.6 6.6C3.8 8.5 2.4 12 2.4 12s3.5 7 9.6 7a10.7 10.7 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
     }
 
-    authRoleOptions(selected = "student") {
-      const role = selected === "admin" ? "admin" : "student";
-      return `<option value="student" ${role === "student" ? "selected" : ""}>Student reader</option><option value="admin" ${role === "admin" ? "selected" : ""}>Administrator / Librarian</option>`;
+    authRoleOptions(selected = "student", allowOwner = false) {
+      const role = this.normalizeAccountRole(selected);
+      return [
+        `<option value="student" ${role === "student" ? "selected" : ""}>Student reader</option>`,
+        `<option value="admin" ${role === "admin" ? "selected" : ""}>Administrator / Librarian</option>`,
+        allowOwner ? `<option value="owner" ${role === "owner" ? "selected" : ""}>Library owner</option>` : ""
+      ].join("");
     }
 
     authRoleOptionLabel(role) {
+      if (role === "owner") return "the library owner";
       return role === "admin" ? "Administrator / Librarian" : "Student reader";
     }
 
     authRoleMismatchError(actualRole) {
       const actual = this.normalizeAccountRole(actualRole);
-      return `This account is registered as ${actual === "admin" ? "an administrator" : "a student"}. Change “Sign in as” to ${this.authRoleOptionLabel(actual)} and try again.`;
+      return `This account is registered as ${this.authRoleOptionLabel(actual)}. Change “Sign in as” to ${this.authRoleOptionLabel(actual)} and try again.`;
     }
 
     normalizeAccountRole(role) {
-      return role === "admin" ? "admin" : "student";
+      return ["admin", "owner"].includes(role) ? role : "student";
     }
 
     applyPasswordVisibility() {
@@ -4269,7 +4511,7 @@
           <form class="auth-form" data-form="login">
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
-            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
+            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions("student", true)}</select></label>
             <p class="form-error" id="login-error" role="alert"></p>
             <button class="button" type="submit">Sign in</button>
             <div class="auth-links">
@@ -4723,7 +4965,7 @@
      */
     async openMemberCredentials(userId) {
       const viewer = this.store.currentUser;
-      if (!viewer || viewer.role !== "admin") {
+      if (!viewer || !this.isAdminUser(viewer)) {
         this.toast.show("Only a librarian can view a member's saved password.", "error", 5000);
         return;
       }
@@ -4940,20 +5182,26 @@
       else if (pendingAcademicKey) {
         this.router.navigate("academic");
         window.setTimeout(() => this.openAcademicRequest(pendingAcademicKey), 180);
-      } else this.router.navigate(user.role === "admin" ? "admin" : "dashboard");
+      } else this.router.navigate(this.homeRouteFor(user));
       this.toast.show(`Welcome back, ${user.name.split(" ")[0]}.`, "success");
       if (server) {
         this.scheduleBackendSync(true);
         this.syncCertificates();
         this.syncAcademicState();
+        this.hydrateReaderDataFromServer();
       }
     }
 
-    logout() {
+    async logout() {
       const user = this.store.currentUser;
+      // Persist the last reading snapshot before the token is discarded.
+      if (user?.server) await this.syncReaderData();
       if (user) this.store.deactivateCurrentDevice(user.id);
       if (this.backend) this.backend.logout();
       this.backendSyncAt = 0;
+      this.readerDataSyncAt = 0;
+      this.lastReaderDataJson = "";
+      window.clearTimeout(this.readerDataSyncTimer);
       this.reader?.destroy();
       this.reader = null;
       this.auth.signOut();
@@ -5303,7 +5551,7 @@
 
     async uploadPdf(form) {
       const user = this.store.currentUser;
-      if (user?.role !== "admin") return;
+      if (!this.isAdminUser(user)) return;
       const data = new FormData(form);
       const file = data.get("pdf");
       const title = normalizeText(data.get("title"));
@@ -6196,7 +6444,7 @@
                 ${user
                   ? `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="academic-loans">My Issues${openLoans.length ? ` · ${openLoans.length}` : ""}</button>`
                   : `<button class="button button-secondary" type="button" data-action="open-login">Sign in to request a book</button>`}
-                ${user?.role === "admin" ? `<a class="button button-secondary" href="#academic-desk">Librarian desk</a>` : ""}
+                ${this.isAdminUser(user) ? `<a class="button button-secondary" href="#academic-desk">Librarian desk</a>` : ""}
               </div>
             </div>
             <aside class="academic-hero-card" aria-label="Academic shelf summary">
@@ -6270,7 +6518,7 @@
             </article>
           </section>
 
-          ${user?.role === "admin" ? `
+          ${this.isAdminUser(user) ? `
             <aside class="academic-desk-cta">
               <div><p class="page-kicker">Librarian tools</p><h2>Publish titles and run the circulation desk</h2><p>Approve requests, issue physical or digital copies, record returns and keep the academic register in one place.</p></div>
               <a class="button" href="#academic-desk">Open the librarian desk</a>
@@ -6404,7 +6652,7 @@
           </section>`;
       }
       if (!member) {
-        if (user.role === "admin") {
+        if (this.isAdminUser(user)) {
           return `
             <section class="academic-membership" id="academic-membership" aria-labelledby="academic-membership-title">
               <div class="academic-membership-copy">
@@ -6462,7 +6710,7 @@
 
     academicResourcesPanel(profile, user) {
       const member = user ? this.store.academicMemberFor(user.id) : null;
-      const unlocked = Boolean(member) || user?.role === "admin";
+      const unlocked = Boolean(member) || this.isAdminUser(user);
       const resources = unlocked ? this.store.academicResourcesFor(profile.code) : [];
       const typeLabel = (key) => window.LibraryAcademic?.resourceTypes?.find((item) => item.key === key)?.label || "Resource";
       return `
@@ -6546,7 +6794,7 @@
     renderAcademicDesk() {
       const data = window.LibraryAcademic;
       const user = this.store.currentUser;
-      if (!user || user.role !== "admin") {
+      if (!user || !this.isAdminUser(user)) {
         return this.emptyState("The librarian desk is available to administrator accounts.");
       }
       if (!data) return this.emptyState("The academic catalogue is not available in this build.");
@@ -7133,7 +7381,7 @@
         return;
       }
       this.pendingAcademicKey = bookKey || null;
-      if (user.role === "admin") {
+      if (this.isAdminUser(user)) {
         this.pendingAcademicKey = null;
         this.router.navigate("academic-desk");
         return;
@@ -7278,7 +7526,7 @@
 
     async runAcademicReminders() {
       const user = this.store.currentUser;
-      if (!user || user.role !== "admin") return;
+      if (!user || !this.isAdminUser(user)) return;
       let sent = [];
       let failure = "";
       if (this.backend?.available) {
@@ -7322,7 +7570,7 @@
       const all = (this.store.state.academicReminders || [])
         .slice()
         .sort((left, right) => String(right.sentAt || "").localeCompare(String(left.sentAt || "")));
-      const list = (user.role === "admin" ? all : all.filter((reminder) => reminder.userId === user.id)).slice(0, 40);
+      const list = (this.isAdminUser(user) ? all : all.filter((reminder) => reminder.userId === user.id)).slice(0, 40);
       this.modal.open(`
         <div class="academic-reminder-inbox">
           <header class="academic-join-head">
@@ -7339,7 +7587,7 @@
             : `<div class="academic-empty academic-empty-inline"><p>No reminders have been recorded yet. They are created automatically when a book is issued and as the due date approaches.</p></div>`}
           <div class="modal-actions">
             <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
-            ${user.role === "admin" ? `<button class="button" type="button" data-action="run-academic-reminders">Send reminders now</button>` : ""}
+            ${this.isAdminUser(user) ? `<button class="button" type="button" data-action="run-academic-reminders">Send reminders now</button>` : ""}
           </div>
         </div>
       `, "[data-action='close-modal']");
@@ -7635,6 +7883,200 @@
       this.refreshView();
     }
 
+    ownerFilteredUsers() {
+      const query = String(this.owner.query || "").trim().toLowerCase();
+      const users = Array.isArray(this.owner.users) ? this.owner.users : [];
+      if (!query) return users;
+      return users.filter((user) => [
+        user.name, user.email, user.role, user.id
+      ].join(" ").toLowerCase().includes(query));
+    }
+
+    ownerTableMarkup() {
+      const users = this.ownerFilteredUsers();
+      if (this.owner.loading && !users.length) {
+        return `<p class="owner-empty">Loading the central vault…</p>`;
+      }
+      if (!users.length) {
+        return `<p class="owner-empty">No accounts match that search.</p>`;
+      }
+      return `
+        <table class="academic-table owner-table">
+          <thead><tr><th>Reader</th><th>Role</th><th>Joined</th><th>Reading</th><th>Snapshot</th><th></th></tr></thead>
+          <tbody>${users.map((user) => {
+            const summary = user.readerDataSummary || {};
+            return `<tr>
+              <td><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(user.email)}</small></td>
+              <td><span class="owner-role owner-role-${escapeHTML(user.role)}">${escapeHTML(user.role)}</span></td>
+              <td>${formatDate(user.createdAt)}<small>${user.deviceCount || 0} device${Number(user.deviceCount) === 1 ? "" : "s"} · ${user.orderCount || 0} order${Number(user.orderCount) === 1 ? "" : "s"}</small></td>
+              <td>${summary.records || 0} records<small>${summary.savedBooks || 0} saved · ${summary.notes || 0} notes · ${summary.readingDays || 0} days</small></td>
+              <td>${user.readerDataUpdatedAt ? formatDate(user.readerDataUpdatedAt) : "Not mirrored"}<small>${user.sessionCount || 0} active session${Number(user.sessionCount) === 1 ? "" : "s"}</small></td>
+              <td><button class="button button-secondary button-small" type="button" data-action="view-owner-user" data-user-id="${escapeHTML(user.id)}">Open record</button></td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>`;
+    }
+
+    renderOwnerConsole() {
+      const user = this.store.currentUser;
+      if (!user || user.role !== "owner") {
+        return `<section class="content-page"><header class="page-intro"><div><p class="page-kicker">Owner vault</p><h1>Owner access required</h1><p>Sign in with the library owner account to open central storage.</p></div></header></section>`;
+      }
+      if (!this.backend?.available) {
+        return `
+          <section class="content-page owner-page">
+            <header class="page-intro"><div><p class="page-kicker">Owner vault</p><h1>Connect the library server</h1><p>The central vault stores every reader's account, orders, loans and reading snapshot in the Python/SQLite backend. Static hosting alone cannot provide it.</p></div></header>
+            <div class="owner-callout"><h2>Server not connected</h2><p>Start the bundled backend with <code>run-server.cmd</code>, or host it with a persistent disk and open this site with <code>?backend=https://your-api.example.com</code>. Then sign in as <strong>${escapeHTML(user.email)}</strong>.</p><button class="button" type="button" data-action="check-backend">Check connection</button></div>
+          </section>`;
+      }
+      const overview = this.owner.overview;
+      const counts = overview?.counts || {};
+      const cards = [
+        ["Accounts", counts.users ?? this.owner.users.length, "One row per reader"],
+        ["Reading snapshots", counts.readerSnapshots ?? 0, "Central history and notes"],
+        ["Orders", counts.orders ?? 0, "Premium purchases"],
+        ["Academic loans", counts.academicLoans ?? 0, "Requests, active and closed"]
+      ];
+      return `
+        <section class="content-page owner-page">
+          <header class="page-intro owner-intro">
+            <div><p class="page-kicker">Owner vault</p><h1>Every account, in one place</h1><p>Only this owner account can read the central vault. Reader passwords are shown only after opening an individual record, and every export is generated on demand.</p></div>
+            <div class="owner-actions">
+              <button class="button button-secondary" type="button" data-action="owner-refresh">Refresh</button>
+              <button class="button" type="button" data-action="owner-export">Download all data</button>
+            </div>
+          </header>
+          ${this.owner.error ? `<p class="owner-error" role="alert">${escapeHTML(this.owner.error)}</p>` : ""}
+          <div class="academic-desk-stats owner-stats">
+            ${cards.map(([label, value, hint]) => `<div class="academic-desk-stat"><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(value))}</strong><small>${escapeHTML(hint)}</small></div>`).join("")}
+          </div>
+          <section class="academic-desk-section">
+            <header class="section-heading"><h2>Accounts</h2><span>${this.owner.users.length} ${pluralize(this.owner.users.length, "reader")} · ${counts.activeSessions || 0} active sessions</span></header>
+            <div class="owner-toolbar">
+              <label class="owner-search"><span class="sr-only">Search accounts</span><input class="form-control" type="search" data-owner-filter value="${escapeHTML(this.owner.query)}" placeholder="Search name, email or role" /></label>
+              <small>Database: ${escapeHTML(overview?.database || "server SQLite")} · ${overview?.generatedAt ? `refreshed ${formatDate(overview.generatedAt)}` : "not refreshed"}</small>
+            </div>
+            <div class="academic-table-wrap" data-owner-table>${this.ownerTableMarkup()}</div>
+          </section>
+        </section>`;
+    }
+
+    async loadOwnerConsole() {
+      const user = this.store.currentUser;
+      if (!user || user.role !== "owner" || !this.backend?.available) return;
+      if (this.owner.loading) return;
+      this.owner.loading = true;
+      this.owner.error = null;
+      if (this.router.current() === "owner") this.refreshView();
+      try {
+        const [overview, list] = await Promise.all([
+          this.backend.ownerOverview(),
+          this.backend.ownerUsers()
+        ]);
+        this.owner.overview = overview;
+        this.owner.users = Array.isArray(list?.users) ? list.users : [];
+      } catch (error) {
+        this.owner.error = error?.status === 403
+          ? "This account is not recognised as the owner by the server."
+          : error?.message || "The central vault could not be loaded.";
+      } finally {
+        this.owner.loading = false;
+        if (this.router.current() === "owner") this.refreshView();
+      }
+    }
+
+    async openOwnerRecord(userId) {
+      if (!userId || !this.backend?.available) return;
+      this.toast.show("Opening the central record…", "info", 2200);
+      try {
+        const result = await this.backend.ownerUser(userId);
+        const record = result?.record;
+        if (!record) throw new Error("That record was empty.");
+        this.owner.record = record;
+        this.openOwnerRecordModal(record);
+      } catch (error) {
+        this.toast.show(error?.message || "The reader record could not be opened.", "error", 6000);
+      }
+    }
+
+    openOwnerRecordModal(record) {
+      const user = record.user || {};
+      const summary = record.readerDataSummary || {};
+      const loans = Array.isArray(record.academicLoans) ? record.academicLoans : [];
+      const devices = Array.isArray(record.devices) ? record.devices : [];
+      const vouchers = Array.isArray(record.vouchers) ? record.vouchers : [];
+      const orders = Array.isArray(record.orders) ? record.orders : [];
+      const readerJson = record.readerData ? JSON.stringify(record.readerData, null, 2) : "";
+      this.modal.open(`
+        <div class="owner-record">
+          <header class="owner-record-head">
+            <div><p class="page-kicker">Central record</p><h2 id="dialog-title">${escapeHTML(user.name || "Reader")}</h2><p>${escapeHTML(user.email || "")} · <span class="owner-role owner-role-${escapeHTML(user.role || "student")}">${escapeHTML(user.role || "student")}</span></p></div>
+            <div class="owner-actions"><button class="button button-secondary button-small" type="button" data-action="download-owner-user">Download JSON</button><button class="button button-small" type="button" data-action="close-modal">Close</button></div>
+          </header>
+          <div class="owner-record-stats">
+            <span><strong>${summary.records || 0}</strong> reading records</span>
+            <span><strong>${summary.savedBooks || 0}</strong> saved books</span>
+            <span><strong>${summary.notes || 0}</strong> notes</span>
+            <span><strong>${loans.length}</strong> academic loans</span>
+            <span><strong>${devices.length}</strong> devices</span>
+          </div>
+          <section class="owner-record-grid">
+            <article><h3>Account</h3><dl class="owner-facts">
+              <dt>Joined</dt><dd>${formatDate(user.createdAt)}</dd>
+              <dt>User id</dt><dd><code>${escapeHTML(user.id || "")}</code></dd>
+              <dt>Saved password</dt><dd><code>${escapeHTML(user.recoveryPassword || "not stored")}</code></dd>
+              <dt>Orders</dt><dd>${orders.length}</dd>
+              <dt>Vouchers</dt><dd>${vouchers.length}</dd>
+              <dt>Snapshot</dt><dd>${record.readerDataUpdatedAt ? formatDate(record.readerDataUpdatedAt) : "not mirrored yet"}</dd>
+            </dl></article>
+            <article><h3>Membership</h3>${record.academicMember ? `<dl class="owner-facts"><dt>Library</dt><dd>${escapeHTML(record.academicMember.libraryCode || "")}</dd><dt>Role</dt><dd>${escapeHTML(record.academicMember.role || "")}</dd><dt>Status</dt><dd>${escapeHTML(record.academicMember.status || "")}</dd><dt>ERP / card</dt><dd>${escapeHTML(record.academicMember.erpId || record.academicMember.cardNumber || "—")}</dd></dl>` : `<p class="owner-empty">Not connected to the academic library.</p>`}</article>
+            <article><h3>Devices</h3>${devices.length ? `<ul class="owner-list">${devices.map((device) => `<li><strong>${escapeHTML(device.label)}</strong><small>Last active ${formatDate(device.lastSeenAt)} · ${escapeHTML(device.deviceId)}</small></li>`).join("")}</ul>` : `<p class="owner-empty">No devices recorded.</p>`}</article>
+            <article><h3>Academic loans</h3>${loans.length ? `<ul class="owner-list">${loans.slice(0, 8).map((loan) => `<li><strong>${escapeHTML(loan.bookTitle || loan.bookKey)}</strong><small>${escapeHTML(loan.status)} · due ${loan.dueAt ? formatDate(loan.dueAt) : "—"}</small></li>`).join("")}</ul>` : `<p class="owner-empty">No academic loans.</p>`}</article>
+          </section>
+          <section class="owner-record-json">
+            <h3>Mirrored reading data</h3>
+            ${readerJson ? `<pre>${escapeHTML(readerJson)}</pre>` : `<p class="owner-empty">This reader has not mirrored a snapshot yet.</p>`}
+          </section>
+        </div>
+      `, "[data-action='close-modal']");
+    }
+
+    downloadJson(filename, payload) {
+      try {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } catch (error) {
+        this.toast.show("The download could not be prepared.", "error", 5000);
+      }
+    }
+
+    downloadOwnerUser() {
+      const record = this.owner.record;
+      if (!record?.user) return;
+      const name = String(record.user.email || record.user.id || "reader").replace(/[^a-z0-9@._-]+/gi, "-");
+      this.downloadJson(`scholarscroll-reader-${name}.json`, record);
+    }
+
+    async downloadOwnerExport() {
+      if (!this.backend?.available) return;
+      this.toast.show("Preparing the central export…", "info", 2500);
+      try {
+        const payload = await this.backend.ownerExport();
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        this.downloadJson(`scholarscroll-owner-export-${stamp}.json`, payload);
+        this.toast.show("Central export downloaded.", "success", 4500);
+      } catch (error) {
+        this.toast.show(error?.message || "The central export failed.", "error", 6000);
+      }
+    }
+
     renderSettings() {
       const user = this.store.currentUser;
       const challenge = this.store.challenge();
@@ -7649,7 +8091,7 @@
       const voucherState = (voucher) => voucher.redeemed ? "used" : voucher.expired ? "expired" : "active";
       return `
         <section class="content-page settings-page">
-          <header class="page-intro"><div><p class="page-kicker">Account</p><h1>Profile and local data</h1><p>${user.server ? "This account is stored by the ScholarScroll server." : "Authentication and reader state are scoped to this browser profile."} Reading notes and progress stay in this browser; purchases and devices are checked by the server when it is running.</p></div></header>
+          <header class="page-intro"><div><p class="page-kicker">Account</p><h1>Profile and local data</h1><p>${user.server ? "This account is stored by the ScholarScroll server." : "Authentication and reader state are scoped to this browser profile."} Notes and progress stay on this device and, for server accounts, are mirrored to the central vault when the backend is connected. Purchases and devices are always checked by the server.</p></div></header>
           <div class="settings-layout">
             <section class="settings-card">
               <h2>${escapeHTML(user.name)}</h2>
@@ -7711,7 +8153,7 @@
             </section>
             <section class="settings-card">
               <h2>Storage &amp; privacy</h2>
-              <p>Metadata, notes and reader positions use localStorage. Offline document bytes use IndexedDB. When the backend is connected, account, entitlement, voucher and device records are also stored in its SQLite database.</p>
+              <p>Metadata, notes and reader positions use localStorage. Offline document bytes use IndexedDB. When the backend is connected, account, entitlement, voucher and device records are stored in its SQLite database, and a per-reader snapshot of reading history, notes and saved books is mirrored there for the owner console.</p>
               <p class="storage-estimate"><span>Browser storage used</span><strong data-storage-estimate>Calculating…</strong></p>
               <div class="settings-actions"><button class="button button-danger" type="button" data-action="request-reset">Reset local state</button><button class="button button-secondary" type="button" data-action="logout">Log out</button></div>
             </section>

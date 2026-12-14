@@ -90,6 +90,17 @@ SMTP_PASSWORD = os.environ.get("SCHOLARSCROLL_SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SCHOLARSCROLL_SMTP_FROM") or "library@scholarscroll.local"
 SMTP_TLS = os.environ.get("SCHOLARSCROLL_SMTP_TLS", "1") != "0"
 
+# The owner account is the only role that may read every reader's stored data.
+# Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally the email/name) before a
+# production launch; the demo defaults make the console usable on localhost.
+OWNER_NAME = os.environ.get("SCHOLARSCROLL_OWNER_NAME") or "Library Owner"
+OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscroll.local").strip().lower()
+OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or "owner2026"
+OWNER_PASSWORD_EXPLICIT = "SCHOLARSCROLL_OWNER_PASSWORD" in os.environ
+OWNER_SECURITY_QUESTION = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_QUESTION") or "What is your favourite library?"
+OWNER_SECURITY_ANSWER = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_ANSWER") or "library"
+MAX_USER_DATA_BYTES = 900 * 1024
+
 PLANS = {
     "monthly": {
         "id": "monthly",
@@ -737,6 +748,12 @@ CREATE TABLE IF NOT EXISTS recovery_state (
     otp_last_sent_at TEXT,
     otp_attempts     INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS user_data (
+    user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    payload    TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 SEED_USERS = [
@@ -777,6 +794,50 @@ def ensure_column(conn: sqlite3.Connection, table: str, column: str, definition:
     columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
     if column not in columns:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def ensure_owner_account(conn: sqlite3.Connection, now: str) -> None:
+    """Create (or promote) the single owner account that can read every record.
+
+    The account is seeded so a fresh local database is immediately usable. In
+    production, set SCHOLARSCROLL_OWNER_EMAIL and SCHOLARSCROLL_OWNER_PASSWORD
+    before the first run; an explicit password also rotates an existing owner's
+    password without touching anyone else's account.
+    """
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (OWNER_EMAIL,)).fetchone()
+    if row:
+        if OWNER_PASSWORD_EXPLICIT:
+            conn.execute(
+                "UPDATE users SET role = 'owner', password_hash = ?, recovery_password = ? WHERE id = ?",
+                (hash_password(OWNER_PASSWORD), OWNER_PASSWORD, row["id"]),
+            )
+        else:
+            conn.execute("UPDATE users SET role = 'owner' WHERE id = ?", (row["id"],))
+        conn.execute(
+            "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
+            (row["id"], now),
+        )
+        return
+    conn.execute(
+        """INSERT INTO users
+           (id, name, email, password_hash, role, security_question,
+            security_answer_hash, recovery_password, created_at)
+           VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, ?)""",
+        (
+            "owner-scholarscroll",
+            OWNER_NAME,
+            OWNER_EMAIL,
+            hash_password(OWNER_PASSWORD),
+            OWNER_SECURITY_QUESTION,
+            hash_answer(OWNER_SECURITY_ANSWER),
+            OWNER_PASSWORD,
+            now,
+        ),
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 1, ?)",
+        ("owner-scholarscroll", now),
+    )
 
 
 def init_db() -> None:
@@ -842,6 +903,7 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
                 (seed["id"], now),
             )
+        ensure_owner_account(conn, now)
         profile = conn.execute("SELECT id FROM academic_profile WHERE id = 1").fetchone()
         if not profile:
             p = DEFAULT_ACADEMIC_PROFILE
@@ -1399,6 +1461,183 @@ def require_auth(conn: sqlite3.Connection, handler: "ApiHandler") -> tuple[sqlit
     return user, session
 
 
+def is_admin_role(role: str | None) -> bool:
+    """Librarians and the owner share every circulation/administration right."""
+    return role in ("admin", "owner")
+
+
+def require_owner(conn: sqlite3.Connection, handler: "ApiHandler") -> tuple[sqlite3.Row, sqlite3.Row]:
+    user, session = require_auth(conn, handler)
+    if user["role"] != "owner":
+        raise ApiError("Only the library owner can open the data vault.", 403, "owner_required")
+    return user, session
+
+
+def reader_data_for(conn: sqlite3.Connection, user_id: str) -> dict:
+    row = conn.execute("SELECT payload, updated_at FROM user_data WHERE user_id = ?", (user_id,)).fetchone()
+    if not row:
+        return {"data": None, "updatedAt": None}
+    try:
+        data = json.loads(row["payload"])
+    except (TypeError, json.JSONDecodeError):
+        data = None
+    return {"data": data, "updatedAt": row["updated_at"]}
+
+
+def save_reader_data(conn: sqlite3.Connection, user_id: str, data: dict) -> str:
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded.encode("utf-8")) > MAX_USER_DATA_BYTES:
+        raise ApiError("This reader snapshot is too large to store.", 413, "data_too_large")
+    now = iso()
+    conn.execute(
+        """INSERT INTO user_data (user_id, payload, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at""",
+        (user_id, encoded, now),
+    )
+    conn.commit()
+    return now
+
+
+def reader_data_summary(data: dict | None) -> dict:
+    if not isinstance(data, dict):
+        return {"records": 0, "savedBooks": 0, "readingDays": 0, "notes": 0}
+    activity = data.get("readingActivity") if isinstance(data.get("readingActivity"), dict) else {}
+    saved = data.get("savedBooks") if isinstance(data.get("savedBooks"), list) else []
+    days = data.get("readingDays") if isinstance(data.get("readingDays"), list) else []
+    reader_state = data.get("readerState") if isinstance(data.get("readerState"), dict) else {}
+    notes = 0
+    for record in reader_state.values():
+        if isinstance(record, dict) and isinstance(record.get("notes"), dict):
+            notes += len(record["notes"])
+    return {
+        "records": len(activity),
+        "savedBooks": len(saved),
+        "readingDays": len(days),
+        "notes": notes,
+    }
+
+
+def owner_user_record(conn: sqlite3.Connection, target: sqlite3.Row) -> dict:
+    stored = reader_data_for(conn, target["id"])
+    member = conn.execute("SELECT * FROM academic_members WHERE user_id = ?", (target["id"],)).fetchone()
+    loans = [
+        academic_loan_public(row)
+        for row in conn.execute(
+            "SELECT * FROM academic_loans WHERE user_id = ? ORDER BY created_at DESC",
+            (target["id"],),
+        )
+    ]
+    sessions = [
+        {
+            "deviceId": row["device_id"],
+            "createdAt": row["created_at"],
+            "lastSeenAt": row["last_seen"],
+            "expiresAt": row["expires_at"],
+        }
+        for row in conn.execute(
+            "SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen DESC",
+            (target["id"],),
+        )
+    ]
+    return {
+        "user": {
+            **user_public(target),
+            "createdAt": target["created_at"],
+            "recoveryPassword": target["recovery_password"],
+            "passwordHash": target["password_hash"],
+            "securityAnswerHash": target["security_answer_hash"],
+        },
+        "entitlements": entitlements_for(conn, target["id"]),
+        "devices": devices_for(conn, target["id"]),
+        "sessions": sessions,
+        "orders": orders_for(conn, target["id"]),
+        "vouchers": vouchers_for(conn, target["id"]),
+        "academicMember": academic_member_public(member) if member else None,
+        "academicLoans": loans,
+        "readerData": stored["data"],
+        "readerDataUpdatedAt": stored["updatedAt"],
+        "readerDataSummary": reader_data_summary(stored["data"]),
+    }
+
+
+def owner_users(conn: sqlite3.Connection) -> list[dict]:
+    users = conn.execute("SELECT * FROM users ORDER BY created_at").fetchall()
+    result = []
+    for row in users:
+        stored = reader_data_for(conn, row["id"])
+        devices = conn.execute("SELECT COUNT(*) AS total FROM devices WHERE user_id = ?", (row["id"],)).fetchone()["total"]
+        sessions = conn.execute("SELECT COUNT(*) AS total FROM sessions WHERE user_id = ?", (row["id"],)).fetchone()["total"]
+        orders = conn.execute("SELECT COUNT(*) AS total FROM orders WHERE user_id = ?", (row["id"],)).fetchone()["total"]
+        result.append({
+            **user_public(row),
+            "createdAt": row["created_at"],
+            "deviceCount": devices,
+            "sessionCount": sessions,
+            "orderCount": orders,
+            "readerDataUpdatedAt": stored["updatedAt"],
+            "readerDataSummary": reader_data_summary(stored["data"]),
+        })
+    return result
+
+
+def owner_overview(conn: sqlite3.Connection) -> dict:
+    count = lambda table: conn.execute(f"SELECT COUNT(*) AS total FROM {table}").fetchone()["total"]
+    role_counts = {
+        row["role"]: row["total"]
+        for row in conn.execute("SELECT role, COUNT(*) AS total FROM users GROUP BY role")
+    }
+    active_sessions = conn.execute(
+        "SELECT COUNT(*) AS total FROM sessions WHERE expires_at > ?", (iso(),)
+    ).fetchone()["total"]
+    return {
+        "ok": True,
+        "generatedAt": iso(),
+        "version": API_VERSION,
+        "database": str(DB_PATH),
+        "counts": {
+            "users": count("users"),
+            "sessions": count("sessions"),
+            "activeSessions": active_sessions,
+            "devices": count("devices"),
+            "orders": count("orders"),
+            "vouchers": count("vouchers"),
+            "academicMembers": count("academic_members"),
+            "academicLoans": count("academic_loans"),
+            "academicBooks": count("academic_books"),
+            "academicResources": count("academic_resources"),
+            "readerSnapshots": count("user_data"),
+        },
+        "roles": {"student": role_counts.get("student", 0), "admin": role_counts.get("admin", 0), "owner": role_counts.get("owner", 0)},
+    }
+
+
+def owner_export(conn: sqlite3.Connection) -> dict:
+    users = conn.execute("SELECT * FROM users ORDER BY created_at").fetchall()
+    records = [owner_user_record(conn, row) for row in users]
+    profile = academic_profile(conn)
+    return {
+        "generatedAt": iso(),
+        "app": APP_NAME,
+        "version": API_VERSION,
+        "counts": {
+            "users": len(records),
+            "orders": conn.execute("SELECT COUNT(*) AS total FROM orders").fetchone()["total"],
+            "vouchers": conn.execute("SELECT COUNT(*) AS total FROM vouchers").fetchone()["total"],
+            "academicMembers": conn.execute("SELECT COUNT(*) AS total FROM academic_members").fetchone()["total"],
+            "academicLoans": conn.execute("SELECT COUNT(*) AS total FROM academic_loans").fetchone()["total"],
+        },
+        "academicProfile": profile,
+        "academicBooks": academic_books_for(conn),
+        "academicResources": academic_resources_for(conn, profile["code"]),
+        "academicReminders": academic_reminders_for(conn),
+        "recoveryState": [
+            {key: row[key] for key in row.keys() if key != "otp_code"}
+            for row in conn.execute("SELECT * FROM recovery_state")
+        ],
+        "users": records,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Premium / voucher logic
 # ---------------------------------------------------------------------------
@@ -1787,7 +2026,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "serverTime": iso(),
                         "maxDevices": MAX_DEVICES,
                         "hindiBooks": len(HINDI_BOOKS),
-                        "features": ["auth", "devices", "premium", "vouchers", "hindi", "academic"],
+                        "features": ["auth", "devices", "premium", "vouchers", "hindi", "academic", "reader-data", "owner-vault"],
                     },
                 )
                 return
@@ -1833,7 +2072,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             raise ApiError("Not found.", 404, "not_found")
         except ApiError as error:
             self.send_error_json(error)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
         except Exception as error:  # pragma: no cover - defensive
             traceback.print_exc()
@@ -2032,7 +2271,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         # ---- librarian access to a member's saved password -------------
         if len(parts) == 4 and parts[0] == "api" and parts[1] == "members" and parts[3] == "credentials" and method == "GET":
             viewer, _ = require_auth(conn, self)
-            if viewer["role"] != "admin":
+            if not is_admin_role(viewer["role"]):
                 raise ApiError("Only a librarian can view a member's saved password.", 403, "forbidden")
             target = conn.execute("SELECT * FROM users WHERE id = ?", (parts[2],)).fetchone()
             if not target:
@@ -2056,6 +2295,50 @@ class ApiHandler(BaseHTTPRequestHandler):
             payload = session_payload(conn, user["id"])
             payload["session"] = {"deviceId": session["device_id"], "createdAt": session["created_at"]}
             self.send_json(200, payload)
+            return
+
+        # ---- reader data mirror ----------------------------------------
+        if path == "/api/me/data" and method == "GET":
+            user, _ = require_auth(conn, self)
+            stored = reader_data_for(conn, user["id"])
+            self.send_json(200, {"ok": True, **stored})
+            return
+
+        if path == "/api/me/data" and method == "POST":
+            user, _ = require_auth(conn, self)
+            payload = self.read_json()
+            data = payload.get("data")
+            if not isinstance(data, dict):
+                raise ApiError("Send the reader snapshot as a JSON object.", 400, "data_invalid")
+            updated_at = save_reader_data(conn, user["id"], data)
+            self.send_json(200, {"ok": True, "updatedAt": updated_at, "summary": reader_data_summary(data)})
+            return
+
+        # ---- owner-only data vault -------------------------------------
+        if path == "/api/owner/overview" and method == "GET":
+            require_owner(conn, self)
+            self.send_json(200, owner_overview(conn))
+            return
+
+        if path == "/api/owner/users" and method == "GET":
+            require_owner(conn, self)
+            self.send_json(200, {"users": owner_users(conn), "generatedAt": iso()})
+            return
+
+        if path.startswith("/api/owner/users/") and method == "GET":
+            require_owner(conn, self)
+            parts = [part for part in path.strip("/").split("/") if part]
+            if len(parts) != 4:
+                raise ApiError("Owner route not found.", 404, "not_found")
+            target = conn.execute("SELECT * FROM users WHERE id = ?", (parts[3],)).fetchone()
+            if not target:
+                raise ApiError("That reader account was not found.", 404, "user_not_found")
+            self.send_json(200, {"ok": True, "record": owner_user_record(conn, target)})
+            return
+
+        if path == "/api/owner/export" and method == "GET":
+            require_owner(conn, self)
+            self.send_json(200, owner_export(conn))
             return
 
         # ---- devices ---------------------------------------------------
@@ -2112,7 +2395,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             if has_bearer:
                 user, _ = require_auth(conn, self)
                 role = user["role"]
-                is_admin = role == "admin"
+                is_admin = is_admin_role(role)
                 loans = academic_loans_for(conn, None if is_admin else user["id"])
                 if is_admin:
                     members = academic_members_for(conn)
@@ -2132,7 +2415,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         resources = academic_resources_for(conn, member["libraryCode"])
                     reminders = academic_reminders_for(conn, user["id"])
             books = academic_books_for(conn)
-            if role != "admin":
+            if not is_admin_role(role):
                 # A desk-published digital edition is only readable through an
                 # active loan, so never hand its file URL to guests or readers
                 # who have not been approved. Bundled open-access titles are
@@ -2175,7 +2458,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/books" and method == "POST":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can publish academic titles.", 403, "admin_required")
             payload = self.read_json()
             book = payload.get("book")
@@ -2202,7 +2485,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/api/academic/books/") and method == "DELETE":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can remove academic titles.", 403, "admin_required")
             key = path.rsplit("/", 1)[-1]
             open_loans = conn.execute(
@@ -2218,7 +2501,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/profile" and method == "POST":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can change the circulation policy.", 403, "admin_required")
             payload = self.read_json()
             profile = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
@@ -2371,14 +2654,14 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/members" and method == "GET":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can view the member roster.", 403, "admin_required")
             self.send_json(200, {"members": academic_members_for(conn)})
             return
 
         if path.startswith("/api/academic/members/") and method == "POST":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can change the roster.", 403, "admin_required")
             parts = [part for part in path.strip("/").split("/") if part]
             if len(parts) != 5:
@@ -2403,7 +2686,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/academic/resources" and method == "GET":
             user, _ = require_auth(conn, self)
             profile = academic_profile(conn)
-            if user["role"] == "admin":
+            if is_admin_role(user["role"]):
                 code = profile["code"]
             else:
                 member = academic_member_for(conn, user["id"])
@@ -2415,7 +2698,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/resources" and method == "POST":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can publish resources.", 403, "admin_required")
             payload = self.read_json()
             resource = payload.get("resource") if isinstance(payload.get("resource"), dict) else payload
@@ -2446,7 +2729,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/api/academic/resources/") and method == "DELETE":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can remove resources.", 403, "admin_required")
             resource_id = path.rsplit("/", 1)[-1]
             conn.execute("DELETE FROM academic_resources WHERE id = ?", (resource_id,))
@@ -2456,13 +2739,13 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/reminders" and method == "GET":
             user, _ = require_auth(conn, self)
-            reminders = academic_reminders_for(conn, None if user["role"] == "admin" else user["id"])
+            reminders = academic_reminders_for(conn, None if is_admin_role(user["role"]) else user["id"])
             self.send_json(200, {"reminders": reminders})
             return
 
         if path == "/api/academic/reminders/run" and method == "POST":
             user, _ = require_auth(conn, self)
-            if user["role"] != "admin":
+            if not is_admin_role(user["role"]):
                 raise ApiError("Only a librarian can send reminders.", 403, "admin_required")
             profile = academic_profile(conn)
             reminders = run_academic_reminders(conn, profile)
@@ -2474,7 +2757,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             payload = self.read_json()
             profile = academic_profile(conn)
             member = academic_member_for(conn, user["id"])
-            if user["role"] != "admin" and (not member or member["status"] == "removed"):
+            if not is_admin_role(user["role"]) and (not member or member["status"] == "removed"):
                 raise ApiError("Connect to your library with its join code before requesting a book.", 403, "join_required")
             member_role = member["role"] if member else "college"
             member_code = member["library_code"] if member else profile["code"]
@@ -2580,7 +2863,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             row = conn.execute("SELECT * FROM academic_loans WHERE id = ?", (loan_id,)).fetchone()
             if not row:
                 raise ApiError("That academic loan was not found.", 404, "loan_not_found")
-            is_admin = user["role"] == "admin"
+            is_admin = is_admin_role(user["role"])
             is_owner = row["user_id"] == user["id"]
             if not is_admin and not is_owner:
                 raise ApiError("You cannot change another reader's loan.", 403, "forbidden")
@@ -2779,6 +3062,12 @@ class ApiHandler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    if HOST not in ("127.0.0.1", "localhost", "::1") and not OWNER_PASSWORD_EXPLICIT:
+        print("Refusing to start a public ScholarScroll backend with the demo owner password.")
+        print("Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally SCHOLARSCROLL_OWNER_EMAIL,")
+        print("SCHOLARSCROLL_OWNER_NAME, SCHOLARSCROLL_OWNER_SECURITY_QUESTION and")
+        print("SCHOLARSCROLL_OWNER_SECURITY_ANSWER) before exposing the service.")
+        return 1
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), ApiHandler)
     print(f"{APP_NAME} backend {API_VERSION}")
@@ -2787,6 +3076,7 @@ def main() -> int:
     print(f"  DB:   {DB_PATH}")
     print("  Demo: maya@scholarscroll.local / reader2026")
     print("        elena@scholarscroll.local / admin2026")
+    print(f"  Owner: {OWNER_EMAIL} / {'********' if OWNER_PASSWORD_EXPLICIT else OWNER_PASSWORD}")
     print("Press Ctrl+C to stop.")
     stop_reminders = threading.Event()
     reminder_thread = threading.Thread(

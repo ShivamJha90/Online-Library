@@ -12389,3 +12389,258 @@ body.reader-mode .app-frame {
     transition: none;
   }
 }
+
+/* Owner data vault ----------------------------------------------------- */
+
+/* [hidden] must win over the sidebar's display:flex rule. */
+.sidebar-link[hidden] {
+  display: none !important;
+}
+
+.owner-sidebar-link {
+  color: #f0c674;
+}
+
+.owner-page .owner-intro {
+  align-items: flex-start;
+}
+
+.owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  justify-content: flex-end;
+}
+
+.owner-stats {
+  margin-top: 20px;
+}
+
+.owner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.owner-toolbar small {
+  color: var(--muted);
+  font-size: 0.52rem;
+}
+
+.owner-search {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.owner-search .form-control {
+  width: 100%;
+}
+
+.owner-table td small,
+.owner-facts dd small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.49rem;
+  line-height: 1.45;
+}
+
+.owner-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.46rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.owner-role-owner {
+  border-color: rgba(240, 198, 116, 0.55);
+  background: rgba(240, 198, 116, 0.12);
+  color: #f0c674;
+}
+
+.owner-role-admin {
+  border-color: rgba(115, 169, 255, 0.5);
+  background: rgba(115, 169, 255, 0.1);
+  color: #9fc3ff;
+}
+
+.owner-role-student {
+  color: var(--text-soft);
+}
+
+.owner-empty {
+  margin: 0;
+  padding: 18px;
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.owner-callout,
+.owner-error {
+  margin: 22px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.owner-callout h2 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.owner-callout p,
+.owner-error {
+  color: var(--text-soft);
+  font-size: 0.58rem;
+  line-height: 1.7;
+}
+
+.owner-error {
+  border-color: rgba(239, 125, 125, 0.4);
+  background: rgba(239, 125, 125, 0.07);
+  color: #f3adad;
+}
+
+.owner-record {
+  display: grid;
+  gap: 18px;
+  max-height: min(76vh, 900px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.owner-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.owner-record-head h2 {
+  margin: 2px 0 4px;
+}
+
+.owner-record-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.owner-record-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.owner-record-stats span {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: var(--muted);
+  font-size: 0.52rem;
+}
+
+.owner-record-stats strong {
+  color: var(--text);
+}
+
+.owner-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.owner-record-grid article,
+.owner-record-json {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.owner-record-grid h3,
+.owner-record-json h3 {
+  margin: 0 0 10px;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+}
+
+.owner-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 0.55rem;
+}
+
+.owner-facts dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.owner-facts dd {
+  margin: 0;
+  color: var(--text-soft);
+  word-break: break-word;
+}
+
+.owner-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-list li {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-raised);
+}
+
+.owner-list strong {
+  display: block;
+  font-size: 0.56rem;
+}
+
+.owner-list small {
+  color: var(--muted);
+  font-size: 0.49rem;
+}
+
+.owner-record-json pre {
+  max-height: 280px;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-raised);
+  color: var(--text-soft);
+  font-size: 0.48rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 780px) {
+  .owner-record-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .owner-actions {
+    justify-content: flex-start;
+  }
+}

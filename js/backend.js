@@ -46,7 +46,7 @@
     id: String(user?.id || ""),
     name: String(user?.name || "ScholarScroll reader"),
     email: String(user?.email || ""),
-    role: user?.role === "admin" ? "admin" : "student",
+    role: ["admin", "owner"].includes(user?.role) ? user.role : "student",
     initials: String(user?.initials || "").slice(0, 2).toUpperCase() || "SS",
     server: true
   });
@@ -187,7 +187,7 @@
       }));
     }
 
-    async request(path, { method = "GET", body = null, timeout = REQUEST_TIMEOUT, auth = true } = {}) {
+    async request(path, { method = "GET", body = null, timeout = REQUEST_TIMEOUT, auth = true, keepalive = false } = {}) {
       if (!this.baseUrl) {
         const health = await this.probe();
         if (!health) throw new BackendError("The ScholarScroll server is not reachable.", null, "server_offline");
@@ -201,7 +201,8 @@
           headers,
           body: body ? JSON.stringify(body) : undefined,
           cache: "no-store",
-          credentials: "omit"
+          credentials: "omit",
+          keepalive
         }, timeout);
       } catch (error) {
         this.available = false;
@@ -298,6 +299,36 @@
 
     async heartbeat() {
       return this.request("/devices/heartbeat", { method: "POST", body: {} });
+    }
+
+    /** Mirror the signed-in reader's local history and notes to the server. */
+    async readerData() {
+      return this.request("/me/data");
+    }
+
+    async saveReaderData(data) {
+      // keepalive lets a small final snapshot survive a tab close; browsers cap
+      // that request at about 64 KiB, so larger snapshots use a normal request.
+      let keepalive = false;
+      try { keepalive = JSON.stringify({ data }).length < 60000; } catch { keepalive = false; }
+      return this.request("/me/data", { method: "POST", body: { data }, keepalive });
+    }
+
+    /** Owner-only vault. The server rejects every other role. */
+    async ownerOverview() {
+      return this.request("/owner/overview");
+    }
+
+    async ownerUsers() {
+      return this.request("/owner/users");
+    }
+
+    async ownerUser(userId) {
+      return this.request(`/owner/users/${encodeURIComponent(userId)}`);
+    }
+
+    async ownerExport() {
+      return this.request("/owner/export", { timeout: 40000 });
     }
 
     async devices() {
