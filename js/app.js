@@ -732,6 +732,30 @@
     }
 
     /**
+     * Refresh stored reading and saved-book snapshots from the bundled
+     * catalogue so older entries pick up corrected titles, authors and file
+     * paths instead of holding on to a stale copy forever.
+     */
+    refreshBookSnapshots(books) {
+      if (!books.length) return;
+      const byKey = new Map(books.map((book) => [book.key, book]));
+      this.commit((state) => {
+        Object.values(state.readingActivity || {}).forEach((activity) => {
+          Object.entries(activity || {}).forEach(([key, entry]) => {
+            const current = byKey.get(key);
+            if (current && entry?.book) entry.book = clone(current);
+          });
+        });
+        Object.values(state.savedBookRecords || {}).forEach((records) => {
+          Object.keys(records || {}).forEach((key) => {
+            const current = byKey.get(key);
+            if (current) records[key] = clone(current);
+          });
+        });
+      });
+    }
+
+    /**
      * Register a server account in the local user list and make sure every
      * per-user ledger exists. Server accounts are cached by backend.js so this
      * also works after a reload.
@@ -2321,6 +2345,7 @@
         ...Config.PREMIUM_BOOKS,
         ...(Config.HINDI_BOOKS || [])
       ]);
+      this.store.refreshBookSnapshots(bundledCatalog);
       this.elements.search.value = this.store.state.preferences.searchQuery;
       if (this.elements.footerYear) this.elements.footerYear.textContent = String(new Date().getFullYear());
       document.addEventListener("click", (event) => this.handleClick(event));

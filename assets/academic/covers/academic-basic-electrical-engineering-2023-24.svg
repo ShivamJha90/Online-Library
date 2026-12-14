@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Basic Electrical Engineering by AKTU First-Year Course Notes">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Basic Electrical Engineering by First-Year Course Notes">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2a1a05"/>
@@ -22,7 +22,7 @@
   <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">ELECTRICAL ENGINEERING</text>
   <g font-family="Inter, Arial, sans-serif"><text x="54" y="262" font-size="38" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Basic Electrical</text><text x="54" y="306" font-size="38" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Engineering</text></g>
   <rect x="54" y="566" width="72" height="4" rx="2" fill="#ffcf6b"/>
-  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">AKTU First-Year Course Notes</text><text x="54" y="668" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">2023-24 · First Year</text></g>
+  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">First-Year Course Notes</text><text x="54" y="668" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">2023-24 · First Year</text></g>
   <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#ffcf6b">B.TECH FIRST YEAR</text>
   <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">EEE-C1</text>
   <g transform="translate(0 0)" color="#ffcf6b"><path d="M406 188l-58 98h42l-26 78 70-104h-42z" fill="none" stroke="currentColor" stroke-width="4" opacity=".5"/></g>

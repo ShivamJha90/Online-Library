@@ -132,7 +132,7 @@
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Academic library & circulation desk
-- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics, Physics, Chemistry, Electrical Engineering and Electronics**, with bundled reference titles alongside AKTU 2025-26 question papers and first-year notes for Mathematics, Physics, Chemistry, Electrical Engineering, Electronics and Programming for Problem Solving.
+- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics, Physics, Chemistry, Electrical Engineering and Electronics**, with bundled reference titles alongside 2025-26 question papers and first-year notes for Mathematics, Physics, Chemistry, Electrical Engineering, Electronics and Programming for Problem Solving.
 - Every record carries a real shelf code, edition, ISBN, copy count, issue period and per-day fine. Bundled jackets live in `assets/academic/covers/` so the shelf works offline.
 - Students request a copy with their **ERP ID and email**. The request form checks the library's configurable ERP regular expression, the email, the pickup window, the maximum issue length, the copy count, duplicate issues and the per-reader issue limit before the request reaches the desk.
 - A librarian can publish titles, adjust the library identity/policy, approve or decline requests, issue physical or digital copies for a fixed period, record returns, renew issues and export the issue register as CSV. Readers see the same records under **My Issues**.
@@ -298,7 +298,7 @@ server/app.py              Zero-dependency Python/SQLite backend (API + static h
 server/data/               Local SQLite database (git-ignored, created on first run)
 assets/                    Optimized logo, favicon, PWA icons
 assets/academic/           Academic shelf jackets (generated SVG covers)
-assets/academic/books/     Bundled AKTU question papers, unit notes and mathematics ebooks
+assets/academic/books/     Bundled question papers, unit notes and mathematics ebooks
 assets/premium/            User-supplied premium PDF reader editions
 assets/library/            Free bundled reader editions (history, classics, crime, comics and midlife) and their jackets
 assets/text/               Bundled gzipped Hindi texts + manifest.json (instant, offline)

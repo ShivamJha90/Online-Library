@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v69";
+const VERSION = "v70";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=69",
-  "./js/academic.js?v=69",
-  "./js/data.js?v=69",
-  "./js/api.js?v=69",
-  "./js/backend.js?v=69",
-  "./js/reader.js?v=69",
-  "./js/app.js?v=69",
-  "./js/vendor/qrcode.js?v=69",
+  "./css/styles.css?v=70",
+  "./js/academic.js?v=70",
+  "./js/data.js?v=70",
+  "./js/api.js?v=70",
+  "./js/backend.js?v=70",
+  "./js/reader.js?v=70",
+  "./js/app.js?v=70",
+  "./js/vendor/qrcode.js?v=70",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",

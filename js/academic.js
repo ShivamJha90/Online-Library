@@ -195,9 +195,9 @@
     book({
       key: "academic-python-programming-aktu-2025-26-pyq",
       id: "academic-python-programming-aktu-2025-26-pyq",
-      title: "Python Programming — AKTU 2025-26 PYQ",
-      author: "AKTU Examination Cell",
-      authors: ["AKTU Examination Cell"],
+      title: "Python Programming — 2025-26 Question Paper",
+      author: "Examination Cell",
+      authors: ["Examination Cell"],
       edition: "2025-26 paper",
       isbn: "Not assigned",
       category: "CSE",
@@ -207,19 +207,19 @@
       loanDays: 7,
       finePerDay: 5,
       format: "both",
-      digitalUrl: "assets/academic/books/python-programming-aktu-2025-26-pyq.pdf",
+      digitalUrl: "assets/academic/books/python-programming-2025-26-question-paper.pdf",
       digitalLabel: "Read the 2025-26 Python paper",
       pages: 2,
-      summary: "The complete 2025-26 AKTU B.Tech Semester III Python Programming theory paper, with both sections and the full question set for exam practice.",
-      subjects: ["Python", "Programming", "AKTU PYQ"]
+      summary: "The complete 2025-26 B.Tech Semester III Python Programming theory paper, with both sections and the full question set for exam practice.",
+      subjects: ["Python", "Programming", "Exam practice"]
     }),
 
     book({
       key: "academic-pps-unit-1-notes",
       id: "academic-pps-unit-1-notes",
       title: "Programming for Problem Solving — Unit 1 Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
       edition: "BCS101 / BCS201 · Unit 1",
       isbn: "Not assigned",
       category: "CSE",
@@ -232,8 +232,8 @@
       digitalUrl: "assets/academic/books/pps-unit-1-multi-atoms.pdf",
       digitalLabel: "Read the Unit 1 notes",
       pages: 23,
-      summary: "Unit 1 of the AKTU BCS101/BCS201 Programming for Problem Solving syllabus, broken into 11 exam-style questions with answers and mapped PYQs.",
-      subjects: ["C programming", "Problem solving", "AKTU notes"]
+      summary: "Unit 1 of the BCS101/BCS201 Programming for Problem Solving syllabus, broken into 11 exam-style questions with answers and mapped PYQs.",
+      subjects: ["C programming", "Problem solving", "Exam practice"]
     }),
 
     book({
@@ -839,9 +839,9 @@
       key: "academic-applied-mathematics-calculus",
       id: "academic-applied-mathematics-calculus",
       title: "Applied Mathematics I — Calculus",
-      author: "AKTU First-Year Mathematics",
-      authors: ["AKTU First-Year Mathematics"],
-      edition: "AKTU B.Tech First Year · Semester I",
+      author: "First-Year Mathematics",
+      authors: ["First-Year Mathematics"],
+      edition: "B.Tech First Year · Semester I",
       isbn: "Not assigned",
       category: "Mathematics",
       subject: "Differential calculus",
@@ -853,17 +853,17 @@
       digitalUrl: "assets/academic/books/applied-mathematics-calculus.pdf",
       digitalLabel: "Read the calculus ebook",
       pages: 115,
-      summary: "Applied Mathematics I calculus for AKTU first-year B.Tech: limits and continuity for two variables, partial derivatives, Jacobians, maxima and minima, and Lagrange multipliers.",
-      subjects: ["Calculus", "Partial derivatives", "AKTU"]
+      summary: "Applied Mathematics I calculus for first-year B.Tech: limits and continuity for two variables, partial derivatives, Jacobians, maxima and minima, and Lagrange multipliers.",
+      subjects: ["Calculus", "Partial derivatives"]
     }),
 
     book({
       key: "academic-applied-mathematics-vector-calculus",
       id: "academic-applied-mathematics-vector-calculus",
       title: "Applied Mathematics I — Vector Calculus",
-      author: "AKTU First-Year Mathematics",
-      authors: ["AKTU First-Year Mathematics"],
-      edition: "AKTU B.Tech First Year · Semester I",
+      author: "First-Year Mathematics",
+      authors: ["First-Year Mathematics"],
+      edition: "B.Tech First Year · Semester I",
       isbn: "Not assigned",
       category: "Mathematics",
       subject: "Vector calculus",
@@ -875,16 +875,16 @@
       digitalUrl: "assets/academic/books/applied-mathematics-vector-calculus.pdf",
       digitalLabel: "Read the vector calculus ebook",
       pages: 67,
-      summary: "The vector calculus unit of AKTU Applied Mathematics I: gradient, directional derivatives, divergence and curl, vector integration, and the Stokes and Gauss divergence theorems.",
+      summary: "The vector calculus unit of Applied Mathematics I: gradient, directional derivatives, divergence and curl, vector integration, and the Stokes and Gauss divergence theorems.",
       subjects: ["Vector calculus", "Gradient", "Stokes theorem"]
     }),
 
     book({
       key: "academic-engineering-physics-aktu-2025-26-pyq",
       id: "academic-engineering-physics-aktu-2025-26-pyq",
-      title: "Engineering Physics — AKTU 2025-26 PYQ",
-      author: "AKTU Examination Cell",
-      authors: ["AKTU Examination Cell"],
+      title: "Engineering Physics — 2025-26 Question Paper",
+      author: "Examination Cell",
+      authors: ["Examination Cell"],
       edition: "2025-26 paper · BAS201",
       isbn: "Not assigned",
       category: "Physics",
@@ -894,20 +894,20 @@
       loanDays: 7,
       finePerDay: 5,
       format: "both",
-      digitalUrl: "assets/academic/books/engineering-physics-aktu-2025-26-pyq.pdf",
+      digitalUrl: "assets/academic/books/engineering-physics-2025-26-question-paper.pdf",
       digitalLabel: "Read the 2025-26 Physics paper",
       pages: 2,
-      summary: "The 2025-26 AKTU B.Tech Semester II Engineering Physics theory paper (BAS201), covering quantum mechanics, optics, fibre optics, superconductivity and nanomaterials.",
+      summary: "The 2025-26 B.Tech Semester II Engineering Physics theory paper (BAS201), covering quantum mechanics, optics, fibre optics, superconductivity and nanomaterials.",
       subjects: ["Engineering physics", "Quantum mechanics", "Optics"]
     }),
 
     book({
       key: "academic-engineering-chemistry-aktu-notes",
       id: "academic-engineering-chemistry-aktu-notes",
-      title: "Engineering Chemistry — AKTU First Year Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
-      edition: "RAS 102/202 · AKTU B.Tech First Year",
+      title: "Engineering Chemistry — First-Year Notes",
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
+      edition: "RAS 102/202 · B.Tech First Year",
       isbn: "Not assigned",
       category: "Chemistry",
       subject: "Engineering chemistry",
@@ -916,20 +916,20 @@
       loanDays: 14,
       finePerDay: 5,
       format: "both",
-      digitalUrl: "assets/academic/books/engineering-chemistry-aktu-notes.pdf",
+      digitalUrl: "assets/academic/books/engineering-chemistry-notes.pdf",
       digitalLabel: "Read the chemistry notes",
       pages: 118,
-      summary: "AKTU Engineering Chemistry first-year notes: molecular orbital theory, polymers and organometallics, electrochemistry, water treatment, fuels and spectral techniques.",
-      subjects: ["Chemistry", "Electrochemistry", "Polymers", "AKTU"]
+      summary: "Engineering Chemistry first-year notes: molecular orbital theory, polymers and organometallics, electrochemistry, water treatment, fuels and spectral techniques.",
+      subjects: ["Chemistry", "Electrochemistry", "Polymers"]
     }),
 
     book({
       key: "academic-basic-electrical-engineering-2023-24",
       id: "academic-basic-electrical-engineering-2023-24",
       title: "Basic Electrical Engineering — 2023-24 Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
-      edition: "2023-24 · AKTU B.Tech First Year",
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
+      edition: "2023-24 · B.Tech First Year",
       isbn: "Not assigned",
       category: "Electrical Engineering",
       subject: "Basic electrical engineering",
@@ -941,16 +941,16 @@
       digitalUrl: "assets/academic/books/basic-electrical-engineering-2023-24-notes.pdf",
       digitalLabel: "Read the electrical engineering notes",
       pages: 112,
-      summary: "Basic Electrical Engineering for AKTU first-year B.Tech: DC circuits, network theorems, AC fundamentals, transformers, machines and measurement.",
-      subjects: ["Electrical engineering", "Circuit analysis", "Machines", "AKTU"]
+      summary: "Basic Electrical Engineering for first-year B.Tech: DC circuits, network theorems, AC fundamentals, transformers, machines and measurement.",
+      subjects: ["Electrical engineering", "Circuit analysis", "Machines"]
     }),
 
     book({
       key: "academic-electronics-engineering-2023-24",
       id: "academic-electronics-engineering-2023-24",
       title: "Electronics Engineering — 2023-24 Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
       edition: "BEC101 / BEC201 · 2023-24",
       isbn: "Not assigned",
       category: "Electronics",
@@ -963,17 +963,17 @@
       digitalUrl: "assets/academic/books/electronics-engineering-2023-24-notes.pdf",
       digitalLabel: "Read the electronics notes",
       pages: 84,
-      summary: "Fundamentals of Electronics Engineering for AKTU BEC101/BEC201: semiconductor diodes, BJT and FET, operational amplifiers, digital electronics and communication fundamentals.",
-      subjects: ["Electronics", "Semiconductor devices", "Digital electronics", "AKTU"]
+      summary: "Fundamentals of Electronics Engineering for BEC101/BEC201: semiconductor diodes, BJT and FET, operational amplifiers, digital electronics and communication fundamentals.",
+      subjects: ["Electronics", "Semiconductor devices", "Digital electronics"]
     }),
 
     book({
       key: "academic-engineering-physics-complete-notes",
       id: "academic-engineering-physics-complete-notes",
       title: "Engineering Physics — Complete Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
-      edition: "KAS 101/201 · AKTU B.Tech First Year",
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
+      edition: "KAS 101/201 · B.Tech First Year",
       isbn: "Not assigned",
       category: "Physics",
       subject: "Engineering physics",
@@ -985,17 +985,17 @@
       digitalUrl: "assets/academic/books/engineering-physics-complete-notes.pdf",
       digitalLabel: "Read the physics notes",
       pages: 104,
-      summary: "Complete AKTU Engineering Physics notes: relativistic mechanics, electromagnetic field theory, quantum mechanics, wave optics, fibre optics and lasers.",
+      summary: "Complete Engineering Physics notes: relativistic mechanics, electromagnetic field theory, quantum mechanics, wave optics, fibre optics and lasers.",
       subjects: ["Engineering physics", "Quantum mechanics", "Optics", "Lasers"]
     }),
 
     book({
       key: "academic-engineering-mathematics-1-notes",
       id: "academic-engineering-mathematics-1-notes",
-      title: "Engineering Mathematics I — AKTU Notes",
-      author: "AKTU First-Year Mathematics",
-      authors: ["AKTU First-Year Mathematics"],
-      edition: "AKTU B.Tech First Year · Semester I",
+      title: "Engineering Mathematics I — Notes",
+      author: "First-Year Mathematics",
+      authors: ["First-Year Mathematics"],
+      edition: "B.Tech First Year · Semester I",
       isbn: "Not assigned",
       category: "Mathematics",
       subject: "Engineering mathematics",
@@ -1007,17 +1007,17 @@
       digitalUrl: "assets/academic/books/engineering-mathematics-1-notes.pdf",
       digitalLabel: "Read the mathematics notes",
       pages: 112,
-      summary: "First-year Engineering Mathematics I for AKTU: differential calculus, multiple integrals, vector calculus, matrices and ordinary differential equations, with worked questions.",
-      subjects: ["Engineering mathematics", "Calculus", "Matrices", "AKTU"]
+      summary: "First-year Engineering Mathematics I: differential calculus, multiple integrals, vector calculus, matrices and ordinary differential equations, with worked questions.",
+      subjects: ["Engineering mathematics", "Calculus", "Matrices"]
     }),
 
     book({
       key: "academic-pps-complete-notes",
       id: "academic-pps-complete-notes",
       title: "Programming for Problem Solving — Complete Notes",
-      author: "AKTU First-Year Course Notes",
-      authors: ["AKTU First-Year Course Notes"],
-      edition: "BCS101 / BCS201 · AKTU B.Tech First Year",
+      author: "First-Year Course Notes",
+      authors: ["First-Year Course Notes"],
+      edition: "BCS101 / BCS201 · B.Tech First Year",
       isbn: "Not assigned",
       category: "CSE",
       subject: "Programming for problem solving",
@@ -1029,8 +1029,8 @@
       digitalUrl: "assets/academic/books/programming-problem-solving-complete-notes.pdf",
       digitalLabel: "Read the complete PPS notes",
       pages: 112,
-      summary: "The full AKTU Programming for Problem Solving course in one volume: C fundamentals, control flow, arrays, strings, functions, pointers, structures and file handling.",
-      subjects: ["C programming", "Problem solving", "Algorithms", "AKTU"]
+      summary: "The full Programming for Problem Solving course in one volume: C fundamentals, control flow, arrays, strings, functions, pointers, structures and file handling.",
+      subjects: ["C programming", "Problem solving", "Algorithms"]
     })
   ];
 
