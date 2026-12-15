@@ -247,6 +247,7 @@ Backend environment variables:
 | `SCHOLARSCROLL_HOST` | Bind host | `127.0.0.1`, or `0.0.0.0` when `PORT` is set |
 | `SCHOLARSCROLL_PORT` | Bind port | `8000` (a platform `PORT` variable takes precedence) |
 | `SCHOLARSCROLL_DATA_DIR` | Data directory | `server/data` |
+| `SCHOLARSCROLL_SEED_DEMO` | `0` skips the bundled student/librarian demo accounts (use on a public host) | `1` |
 | `SCHOLARSCROLL_DB` | SQLite file path | `<data>/scholarscroll.sqlite3` |
 | `SCHOLARSCROLL_HINDI_FIXTURES` | Folder of `<key>.txt` fixtures instead of downloading Hindi texts | unset |
 | `SCHOLARSCROLL_HINDI_CACHE_DAYS` | Hindi text cache lifetime | `30` |
@@ -305,6 +306,33 @@ docker run -p 8000:8000 -v scholarscroll-data:/data \
 
 On Render, Railway, Fly.io or a VPS, mount a persistent disk at `/data` and expose the service over HTTPS. The server now honours the platform `PORT` variable and binds to `0.0.0.0` automatically when `PORT` is present. Then connect the Vercel front end with `?backend=https://your-api.example.com` or the meta tag described above.
 
+### Free WSGI host (PythonAnywhere)
+
+`server/wsgi.py` runs the same router through WSGI, so a host without a custom TCP port can serve the API. PythonAnywhere's free plan includes HTTPS with 512 MB of persistent storage but only 100 CPU-seconds per day, which is enough for a small library: the Vercel front end serves the catalog, and the backend only handles sign-in, circulation and the vault.
+
+1. Create a free PythonAnywhere account and open a **Bash** console.
+2. Download just the two backend files (the static assets stay on Vercel):
+   ```bash
+   mkdir -p ~/scholarscroll
+   cd ~/scholarscroll
+   wget https://raw.githubusercontent.com/ShivamJha90/Online-Library/main/server/app.py
+   wget https://raw.githubusercontent.com/ShivamJha90/Online-Library/main/server/wsgi.py
+   ```
+3. Create a **Manual configuration** web app with the current Python version, then edit its WSGI file:
+   ```python
+   import os, sys
+   os.environ["SCHOLARSCROLL_OWNER_EMAIL"] = "owner@scholarscroll.local"
+   os.environ["SCHOLARSCROLL_OWNER_PASSWORD"] = "replace-with-a-long-unique-secret"
+   os.environ["SCHOLARSCROLL_DATA_DIR"] = "/home/YOUR_USERNAME/scholarscroll/data"
+   os.environ["SCHOLARSCROLL_SEED_DEMO"] = "0"
+   sys.path.insert(0, "/home/YOUR_USERNAME/scholarscroll")
+   from wsgi import application
+   ```
+4. Reload the web app and open `https://YOUR_USERNAME.pythonanywhere.com/api/health`.
+5. Point `index.html` at that origin with the meta tag or `?backend=...`, then sign in as the owner.
+
+`server/wsgi.py` refuses to start unless `SCHOLARSCROLL_OWNER_PASSWORD` is set, calls `init_db()` itself, and disables the published demo accounts unless `SCHOLARSCROLL_SEED_DEMO=1` is explicitly set. The threading reminder worker from the standalone server does not run under WSGI; trigger `POST /api/academic/reminders/run` from the librarian desk when needed.
+
 SQLite is suitable for a small single-instance deployment. If you need multiple backend instances, move accounts/orders to a shared database (Postgres or similar) before scaling horizontally.
 
 ## Project structure
@@ -320,6 +348,7 @@ js/reader.js               Text/PDF engines, IndexedDB cache, reader UI
 js/app.js                  State store, auth, router, views, badges/certificates, Hindi shelf, academic desk, server sync
 js/vendor/qrcode.js        MIT qrcode-generator by Kazuhiko Arase
 server/app.py              Zero-dependency Python/SQLite backend (API + static hosting)
+server/wsgi.py             WSGI adapter for free shared hosts (PythonAnywhere and similar)
 server/data/               Local SQLite database (git-ignored, created on first run)
 assets/                    Optimized logo, favicon, PWA icons
 assets/academic/           Academic shelf jackets (generated SVG covers)

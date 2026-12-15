@@ -106,6 +106,10 @@ if not OWNER_PASSWORD:
 LEGACY_OWNER_PASSWORDS = {"owner2026"}
 OWNER_SECURITY_QUESTION = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_QUESTION") or "What is your favourite library?"
 OWNER_SECURITY_ANSWER = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_ANSWER") or "library"
+# The bundled student/librarian demo accounts are convenient locally, but a
+# public deployment should start with only the owner account so the published
+# demo passwords cannot be used to read member credentials.
+SEED_DEMO = os.environ.get("SCHOLARSCROLL_SEED_DEMO", "1") != "0"
 MAX_USER_DATA_BYTES = 900 * 1024
 
 PLANS = {
@@ -898,38 +902,39 @@ def init_db() -> None:
              legacy_pattern, legacy_hint),
         )
         now = iso()
-        for seed in SEED_USERS:
-            row = conn.execute("SELECT id FROM users WHERE email = ?", (seed["email"],)).fetchone()
-            if row:
-                # Backfill recovery data for seeds created before this column
-                # existed, without touching a password the user changed.
+        if SEED_DEMO:
+            for seed in SEED_USERS:
+                row = conn.execute("SELECT id FROM users WHERE email = ?", (seed["email"],)).fetchone()
+                if row:
+                    # Backfill recovery data for seeds created before this column
+                    # existed, without touching a password the user changed.
+                    conn.execute(
+                        """UPDATE users
+                           SET security_question = ?, security_answer_hash = ?, recovery_password = ?
+                           WHERE id = ? AND (recovery_password = '' OR recovery_password IS NULL)""",
+                        (
+                            seed["security_question"],
+                            hash_answer(seed["security_answer"]),
+                            seed["password"],
+                            seed["id"],
+                        ),
+                    )
+                    continue
                 conn.execute(
-                    """UPDATE users
-                       SET security_question = ?, security_answer_hash = ?, recovery_password = ?
-                       WHERE id = ? AND (recovery_password = '' OR recovery_password IS NULL)""",
+                    """INSERT INTO users
+                       (id, name, email, password_hash, role, security_question,
+                        security_answer_hash, recovery_password, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        seed["security_question"],
-                        hash_answer(seed["security_answer"]),
-                        seed["password"],
-                        seed["id"],
+                        seed["id"], seed["name"], seed["email"], hash_password(seed["password"]),
+                        seed["role"], seed["security_question"], hash_answer(seed["security_answer"]),
+                        seed["password"], now,
                     ),
                 )
-                continue
-            conn.execute(
-                """INSERT INTO users
-                   (id, name, email, password_hash, role, security_question,
-                    security_answer_hash, recovery_password, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    seed["id"], seed["name"], seed["email"], hash_password(seed["password"]),
-                    seed["role"], seed["security_question"], hash_answer(seed["security_answer"]),
-                    seed["password"], now,
-                ),
-            )
-            conn.execute(
-                "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
-                (seed["id"], now),
-            )
+                conn.execute(
+                    "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
+                    (seed["id"], now),
+                )
         ensure_owner_account(conn, now)
         profile = conn.execute("SELECT id FROM academic_profile WHERE id = 1").fetchone()
         if not profile:
@@ -3113,8 +3118,9 @@ def main() -> int:
     print(f"  App:  http://{HOST}:{PORT}/")
     print(f"  API:  http://{HOST}:{PORT}/api/health")
     print(f"  DB:   {DB_PATH}")
-    print("  Demo: maya@scholarscroll.local / reader2026")
-    print("        elena@scholarscroll.local / admin2026")
+    if SEED_DEMO:
+        print("  Demo: maya@scholarscroll.local / reader2026")
+        print("        elena@scholarscroll.local / admin2026")
     print(f"  Owner: {OWNER_EMAIL} / {'********' if OWNER_PASSWORD_EXPLICIT else OWNER_PASSWORD}")
     print("Press Ctrl+C to stop.")
     stop_reminders = threading.Event()
