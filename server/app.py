@@ -99,7 +99,11 @@ OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscro
 OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or ""
 OWNER_PASSWORD_EXPLICIT = bool(OWNER_PASSWORD)
 if not OWNER_PASSWORD:
-    OWNER_PASSWORD = "owner2026"
+    OWNER_PASSWORD = "ScholarOwner@2026"
+# Databases seeded by earlier demo builds still hold this published password.
+# Rotate it once so both the server and the static build accept the credentials
+# documented in the README.
+LEGACY_OWNER_PASSWORDS = {"owner2026"}
 OWNER_SECURITY_QUESTION = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_QUESTION") or "What is your favourite library?"
 OWNER_SECURITY_ANSWER = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_ANSWER") or "library"
 MAX_USER_DATA_BYTES = 900 * 1024
@@ -813,7 +817,7 @@ def ensure_owner_account(conn: sqlite3.Connection, now: str) -> None:
     # The three-role build stored "owner" in the role column. The owner is now
     # an administrator distinguished by the is_owner flag.
     conn.execute("UPDATE users SET role = 'admin' WHERE role = 'owner'")
-    row = conn.execute("SELECT id FROM users WHERE email = ?", (OWNER_EMAIL,)).fetchone()
+    row = conn.execute("SELECT id, recovery_password FROM users WHERE email = ?", (OWNER_EMAIL,)).fetchone()
     if row:
         if OWNER_PASSWORD_EXPLICIT:
             conn.execute(
@@ -824,6 +828,12 @@ def ensure_owner_account(conn: sqlite3.Connection, now: str) -> None:
             )
         else:
             conn.execute("UPDATE users SET role = 'admin', is_owner = 1 WHERE id = ?", (row["id"],))
+            # Upgrade a database still using the old published demo password.
+            if row["recovery_password"] in LEGACY_OWNER_PASSWORDS:
+                conn.execute(
+                    "UPDATE users SET password_hash = ?, recovery_password = ? WHERE id = ?",
+                    (hash_password(OWNER_PASSWORD), OWNER_PASSWORD, row["id"]),
+                )
         # Exactly one account can be the owner. If the configured email moved,
         # the previous owner keeps ordinary administrator access but loses the
         # vault flag.

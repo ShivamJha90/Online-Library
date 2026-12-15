@@ -4825,11 +4825,11 @@
       role: "admin",
       owner: true,
       initials: "LO",
-      demoPassword: "owner2026",
-      recoveryPassword: "owner2026",
+      demoPassword: "ScholarOwner@2026",
+      recoveryPassword: "ScholarOwner@2026",
       securityQuestion: "What is your favourite library?",
       securityAnswerHash: "b718f1354f7247312eca086d9a024afe5fa717ddea5adeddd6f12bcf945b2e8c",
-      passwordHash: "e37838828f7335c08e5249022d9537a4d8c1f350be1b84af32f8296647bd28b9"
+      passwordHash: "cba026ec70f6e0b18c9177a70e0c31170c98e1d79ea38557428f5e24119893b3"
     }
   ];
 

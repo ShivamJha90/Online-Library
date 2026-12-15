@@ -192,7 +192,9 @@
 | --- | --- | --- |
 | Student | `maya@scholarscroll.local` | `reader2026` |
 | Admin | `elena@scholarscroll.local` | `admin2026` |
-| Owner (administrator) | `owner@scholarscroll.local` | `owner2026` |
+| Owner (administrator) | `owner@scholarscroll.local` | `ScholarOwner@2026` |
+
+**Owner access:** choose **Administrator / Librarian**, then sign in with `owner@scholarscroll.local` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
 
 Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
@@ -256,7 +258,7 @@ Backend environment variables:
 | `SCHOLARSCROLL_SMTP_TLS` | `0` disables STARTTLS | enabled |
 | `SCHOLARSCROLL_OWNER_NAME` | Owner display name | `Library Owner` |
 | `SCHOLARSCROLL_OWNER_EMAIL` | Owner sign-in email (lower-cased) | `owner@scholarscroll.local` |
-| `SCHOLARSCROLL_OWNER_PASSWORD` | Owner password; setting it on a later run rotates the password | `owner2026` (demo) |
+| `SCHOLARSCROLL_OWNER_PASSWORD` | Owner password; setting it on a later run rotates the password | `ScholarOwner@2026` (demo) |
 | `SCHOLARSCROLL_OWNER_SECURITY_QUESTION` | Owner recovery question | `What is your favourite library?` |
 | `SCHOLARSCROLL_OWNER_SECURITY_ANSWER` | Owner recovery answer | `library` (demo) |
 
