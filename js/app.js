@@ -266,7 +266,8 @@
           id: String(account.id),
           name: String(account.name || "ScholarScroll reader").slice(0, 80),
           email: String(account.email).trim().toLowerCase().slice(0, 160),
-          role: ["admin", "owner"].includes(account.role) ? account.role : "student",
+          role: ["admin", "owner"].includes(account.role) ? "admin" : "student",
+          owner: Boolean(account.owner || account.role === "owner"),
           initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
           passwordHash: String(account.passwordHash),
           securityQuestion: String(account.securityQuestion || "What is your favourite book?").slice(0, 160),
@@ -789,7 +790,8 @@
         id: String(account.id),
         name: String(account.name),
         email: String(account.email).trim().toLowerCase(),
-        role: ["admin", "owner"].includes(account.role) ? account.role : "student",
+        role: ["admin", "owner"].includes(account.role) ? "admin" : "student",
+        owner: Boolean(account.owner || account.role === "owner"),
         initials: String(account.initials || "").slice(0, 2).toUpperCase() || "SS",
         passwordHash: String(account.passwordHash),
         securityQuestion: String(account.securityQuestion || ""),
@@ -890,7 +892,8 @@
           id: String(user.id),
           name: String(user.name || "ScholarScroll reader"),
           email: String(user.email || ""),
-          role: ["admin", "owner"].includes(user.role) ? user.role : "student",
+          role: ["admin", "owner"].includes(user.role) ? "admin" : "student",
+          owner: Boolean(user.owner || user.role === "owner"),
           initials: String(user.initials || "").slice(0, 2).toUpperCase() || "SS",
           securityQuestion: user.securityQuestion || "",
           securityAnswerHash: user.securityAnswerHash || "",
@@ -901,7 +904,8 @@
       } else {
         existing.name = user.name || existing.name;
         existing.email = user.email || existing.email;
-        existing.role = ["admin", "owner"].includes(user.role) ? user.role : existing.role;
+        existing.role = ["admin", "owner"].includes(user.role) ? "admin" : existing.role;
+        existing.owner = Boolean(user.owner || user.role === "owner");
         existing.initials = user.initials || existing.initials;
         if (user.securityQuestion) existing.securityQuestion = user.securityQuestion;
         if (user.securityAnswerHash) existing.securityAnswerHash = user.securityAnswerHash;
@@ -2449,13 +2453,12 @@
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
         academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
-        owner: { title: "Owner Console · ScholarScroll", description: "Owner-only central vault: every account, order, loan and reading snapshot.", auth: true, role: "owner", sidebar: "owner", header: null, render: () => this.renderOwnerConsole() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
         bookmarks: { title: "Saved Books · ScholarScroll", description: "Your personal saved-book collection.", auth: true, sidebar: "bookmarks", header: null, render: () => this.renderBookmarks() },
         settings: { title: "Settings · ScholarScroll", description: "Profile, reader preferences and local data controls.", auth: true, sidebar: "settings", header: null, render: () => this.renderSettings() },
-        admin: { title: "PDF Administration · ScholarScroll", description: "Upload and manage browser-stored PDF documents.", auth: true, role: "admin", sidebar: "dashboard", header: "dashboard", render: () => this.renderAdmin() },
+        admin: { title: "Library Administration · ScholarScroll", description: "Upload browser-stored PDF documents. The owner account also sees every reader's central vault.", auth: true, role: "admin", sidebar: "dashboard", header: "dashboard", render: () => this.renderAdmin() },
         about: { title: "About · ScholarScroll", description: "How ScholarScroll works, where the books come from, and what the demo does.", public: true, sidebar: null, header: null, render: () => this.renderAbout() },
         sources: { title: "Sources & Licensing · ScholarScroll", description: "Project Gutenberg, Gutendex and public-domain attribution.", public: true, sidebar: null, header: null, render: () => this.renderSources() },
         privacy: { title: "Privacy · ScholarScroll", description: "What ScholarScroll stores locally and what leaves your browser.", public: true, sidebar: null, header: null, render: () => this.renderPrivacy() },
@@ -2663,7 +2666,7 @@
       this.updateBackendState(Boolean(health));
       if (force && this.router.current() === "settings") this.refreshView();
       if (health && this.store.currentUser?.server) this.hydrateReaderDataFromServer();
-      if (health && this.router.current() === "owner") this.loadOwnerConsole();
+      if (health && this.router.current() === "admin" && this.isOwnerUser()) this.loadOwnerConsole();
       return health;
     }
 
@@ -2689,8 +2692,10 @@
       document.body.classList.toggle("backend-online", active);
       // Premium PDF availability depends on whether a backend is connected.
       if (this.router.current() === "premium") this.refreshView();
-      // The owner console re-renders once the server probe finishes.
-      if (active && this.router.current() === "owner") this.loadOwnerConsole();
+      // The owner vault re-renders once the server probe finishes.
+      if (active && this.router.current() === "admin" && this.isOwnerUser()) {
+        this.loadOwnerConsole();
+      }
     }
 
     backendLabel() {
@@ -2855,7 +2860,7 @@
         const changed = this.store.mergeReaderData(user.id, result.data);
         if (changed) {
           this.hydrateUserRecords();
-          if (["dashboard", "bookmarks", "settings", "owner"].includes(this.router.current())) this.refreshView();
+          if (["dashboard", "bookmarks", "settings"].includes(this.router.current())) this.refreshView();
           this.scheduleReaderDataSync();
         }
         return result;
@@ -3212,20 +3217,26 @@
 
     homeRouteFor(user = this.store.currentUser) {
       if (!user) return "store";
-      if (user.role === "owner") return "owner";
-      if (user.role === "admin") return "admin";
+      if (user.role === "admin" || user.role === "owner") return "admin";
       return "dashboard";
     }
 
     routeRoleMatches(requiredRole, actualRole) {
       if (!requiredRole) return true;
-      if (actualRole === requiredRole) return true;
-      // The owner oversees the library and may open every librarian view.
-      return requiredRole === "admin" && actualRole === "owner";
+      return actualRole === requiredRole || (requiredRole === "admin" && actualRole === "owner");
     }
 
     isAdminUser(user = this.store.currentUser) {
       return ["admin", "owner"].includes(user?.role);
+    }
+
+    /**
+     * The owner is an administrator account whose email the server marks with
+     * the owner flag. Only that signed-in account sees the central vault inside
+     * the administration page; other librarians never receive the data.
+     */
+    isOwnerUser(user = this.store.currentUser) {
+      return Boolean(user && (user.owner === true || user.role === "owner"));
     }
 
     renderChrome() {
@@ -3233,10 +3244,7 @@
       const readerMode = document.body.classList.contains("reader-mode");
       document.body.classList.toggle("public-mode", !user && !readerMode);
       document.body.classList.toggle("authenticated-mode", Boolean(user) && !readerMode);
-      document.body.classList.toggle("admin-mode", ["admin", "owner"].includes(user?.role) && !readerMode);
-      document.querySelectorAll("[data-owner-only]").forEach((element) => {
-        element.hidden = user?.role !== "owner";
-      });
+      document.body.classList.toggle("admin-mode", this.isAdminUser(user) && !readerMode);
       document.querySelectorAll("[data-home-link]").forEach((link) => {
         link.setAttribute("href", user ? `#${this.homeRouteFor(user)}` : "#store");
         link.setAttribute("aria-label", user ? "ScholarScroll dashboard" : "ScholarScroll home");
@@ -3247,7 +3255,7 @@
       this.elements.authControl.innerHTML = user ? `
         ${this.themeToggleMarkup()}
         <a class="user-profile" href="#settings" data-route-link aria-label="Open profile settings">
-          <span class="profile-copy"><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(user.role)}</small></span>
+          <span class="profile-copy"><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(this.isOwnerUser(user) ? "owner" : user.role)}</small></span>
           <span class="profile-avatar" aria-hidden="true">${escapeHTML(user.initials)}</span>
         </a>
         <button class="logout-button" type="button" data-action="logout">Log out</button>
@@ -3266,6 +3274,12 @@
       if (requestedRoute.startsWith("book/")) {
         this.renderBookRoute(decodeURIComponent(requestedRoute.slice(5)));
         return;
+      }
+
+      // The vault used to live at #owner. Keep old links working by sending the
+      // account to its administration page, where the owner panel now lives.
+      if (requestedRoute === "owner") {
+        return this.router.navigate(this.store.currentUser ? this.homeRouteFor() : "store", true);
       }
 
       const routeName = this.routes[requestedRoute] ? requestedRoute : "store";
@@ -3290,7 +3304,7 @@
       this.renderChrome();
       if (routeName === "catalog") this.applyCatalogParams();
       this.elements.routeView.innerHTML = route.render();
-      if (routeName === "owner") window.setTimeout(() => this.loadOwnerConsole(), 0);
+      if (routeName === "admin" && this.isOwnerUser()) window.setTimeout(() => this.loadOwnerConsole(), 0);
       this.setNavigation(route);
       this.updateDocumentMeta(route);
       this.elements.routeAnnouncer.textContent = `${route.title} loaded.`;
@@ -4441,17 +4455,15 @@
       return `<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.4 12s3.5-7 9.6-7 9.6 7 9.6 7-3.5 7-9.6 7-9.6-7-9.6-7Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.1 0 9.6 7 9.6 7a17.7 17.7 0 0 1-3.2 4.2"/><path d="M6.6 6.6C3.8 8.5 2.4 12 2.4 12s3.5 7 9.6 7a10.7 10.7 0 0 0 5.4-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
     }
 
-    authRoleOptions(selected = "student", allowOwner = false) {
+    authRoleOptions(selected = "student") {
       const role = this.normalizeAccountRole(selected);
       return [
         `<option value="student" ${role === "student" ? "selected" : ""}>Student reader</option>`,
-        `<option value="admin" ${role === "admin" ? "selected" : ""}>Administrator / Librarian</option>`,
-        allowOwner ? `<option value="owner" ${role === "owner" ? "selected" : ""}>Library owner</option>` : ""
+        `<option value="admin" ${role === "admin" ? "selected" : ""}>Administrator / Librarian</option>`
       ].join("");
     }
 
     authRoleOptionLabel(role) {
-      if (role === "owner") return "the library owner";
       return role === "admin" ? "Administrator / Librarian" : "Student reader";
     }
 
@@ -4461,7 +4473,7 @@
     }
 
     normalizeAccountRole(role) {
-      return ["admin", "owner"].includes(role) ? role : "student";
+      return ["admin", "owner"].includes(role) ? "admin" : "student";
     }
 
     applyPasswordVisibility() {
@@ -4512,7 +4524,7 @@
           <form class="auth-form" data-form="login">
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
-            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions("student", true)}</select></label>
+            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions("student")}</select></label>
             <p class="form-error" id="login-error" role="alert"></p>
             <button class="button" type="submit">Sign in</button>
             <div class="auth-links">
@@ -7906,9 +7918,11 @@
           <thead><tr><th>Reader</th><th>Role</th><th>Joined</th><th>Reading</th><th>Snapshot</th><th></th></tr></thead>
           <tbody>${users.map((user) => {
             const summary = user.readerDataSummary || {};
+            const roleKey = user.owner ? "owner" : (user.role === "admin" ? "admin" : "student");
+            const roleLabel = user.owner ? "owner" : user.role;
             return `<tr>
               <td><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(user.email)}</small></td>
-              <td><span class="owner-role owner-role-${escapeHTML(user.role)}">${escapeHTML(user.role)}</span></td>
+              <td><span class="owner-role owner-role-${roleKey}">${escapeHTML(roleLabel)}</span></td>
               <td>${formatDate(user.createdAt)}<small>${user.deviceCount || 0} device${Number(user.deviceCount) === 1 ? "" : "s"} · ${user.orderCount || 0} order${Number(user.orderCount) === 1 ? "" : "s"}</small></td>
               <td>${summary.records || 0} records<small>${summary.savedBooks || 0} saved · ${summary.notes || 0} notes · ${summary.readingDays || 0} days</small></td>
               <td>${user.readerDataUpdatedAt ? formatDate(user.readerDataUpdatedAt) : "Not mirrored"}<small>${user.sessionCount || 0} active session${Number(user.sessionCount) === 1 ? "" : "s"}</small></td>
@@ -7918,16 +7932,25 @@
         </table>`;
     }
 
-    renderOwnerConsole() {
+    ownerVaultMarkup() {
       const user = this.store.currentUser;
-      if (!user || user.role !== "owner") {
-        return `<section class="content-page"><header class="page-intro"><div><p class="page-kicker">Owner vault</p><h1>Owner access required</h1><p>Sign in with the library owner account to open central storage.</p></div></header></section>`;
-      }
+      if (!this.isOwnerUser(user)) return "";
       if (!this.backend?.available) {
         return `
-          <section class="content-page owner-page">
-            <header class="page-intro"><div><p class="page-kicker">Owner vault</p><h1>Connect the library server</h1><p>The central vault stores every reader's account, orders, loans and reading snapshot in the Python/SQLite backend. Static hosting alone cannot provide it.</p></div></header>
-            <div class="owner-callout"><h2>Server not connected</h2><p>Start the bundled backend with <code>run-server.cmd</code>, or host it with a persistent disk and open this site with <code>?backend=https://your-api.example.com</code>. Then sign in as <strong>${escapeHTML(user.email)}</strong>.</p><button class="button" type="button" data-action="check-backend">Check connection</button></div>
+          <section class="owner-vault" aria-labelledby="owner-vault-title">
+            <div class="owner-vault-head">
+              <div><p class="page-kicker">Owner vault</p><h2 id="owner-vault-title">Central reader records</h2><p>The central vault stores every reader's account, orders, loans and reading snapshot in the Python/SQLite backend. Static hosting alone cannot provide it.</p></div>
+            </div>
+            <div class="owner-callout"><h2>Server not connected</h2><p>Start the bundled backend with <code>run-server.cmd</code>, or host it with a persistent disk and open this site with <code>?backend=https://your-api.example.com</code>. This panel will then show the data recognised for <strong>${escapeHTML(user.email)}</strong>.</p><button class="button" type="button" data-action="check-backend">Check connection</button></div>
+          </section>`;
+      }
+      if (!user?.server || !this.backend.hasToken()) {
+        return `
+          <section class="owner-vault" aria-labelledby="owner-vault-title">
+            <div class="owner-vault-head">
+              <div><p class="page-kicker">Owner vault</p><h2 id="owner-vault-title">Verify this owner account</h2><p>The library server is connected, but this browser is still using a local owner session.</p></div>
+            </div>
+            <div class="owner-callout"><h2>Sign in again to open the central vault</h2><p>Sign out and sign in with <strong>${escapeHTML(user.email)}</strong> as <strong>Administrator / Librarian</strong>. The server will then confirm the owner email and release the central records.</p><button class="button" type="button" data-action="logout">Sign out and verify</button></div>
           </section>`;
       }
       const overview = this.owner.overview;
@@ -7939,14 +7962,18 @@
         ["Academic loans", counts.academicLoans ?? 0, "Requests, active and closed"]
       ];
       return `
-        <section class="content-page owner-page">
-          <header class="page-intro owner-intro">
-            <div><p class="page-kicker">Owner vault</p><h1>Every account, in one place</h1><p>Only this owner account can read the central vault. Reader passwords are shown only after opening an individual record, and every export is generated on demand.</p></div>
+        <section class="owner-vault" aria-labelledby="owner-vault-title">
+          <div class="owner-vault-head">
+            <div>
+              <p class="page-kicker">Owner vault</p>
+              <h2 id="owner-vault-title">Every account, in one place</h2>
+              <p>Only the signed-in owner account <strong>${escapeHTML(user.email)}</strong> can read these records. Reader passwords appear only after opening an individual record, and every export is generated on demand.</p>
+            </div>
             <div class="owner-actions">
               <button class="button button-secondary" type="button" data-action="owner-refresh">Refresh</button>
               <button class="button" type="button" data-action="owner-export">Download all data</button>
             </div>
-          </header>
+          </div>
           ${this.owner.error ? `<p class="owner-error" role="alert">${escapeHTML(this.owner.error)}</p>` : ""}
           <div class="academic-desk-stats owner-stats">
             ${cards.map(([label, value, hint]) => `<div class="academic-desk-stat"><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(value))}</strong><small>${escapeHTML(hint)}</small></div>`).join("")}
@@ -7964,11 +7991,17 @@
 
     async loadOwnerConsole() {
       const user = this.store.currentUser;
-      if (!user || user.role !== "owner" || !this.backend?.available) return;
+      if (!this.isOwnerUser(user) || !this.backend?.available) return;
+      // A local-only owner session cannot read the server vault. Ask the user
+      // to sign in again instead of firing owner requests with no token.
+      if (!user.server || !this.backend.hasToken()) {
+        if (this.router.current() === "admin") this.refreshView();
+        return;
+      }
       if (this.owner.loading) return;
       this.owner.loading = true;
       this.owner.error = null;
-      if (this.router.current() === "owner") this.refreshView();
+      if (this.router.current() === "admin") this.refreshView();
       try {
         const [overview, list] = await Promise.all([
           this.backend.ownerOverview(),
@@ -7982,7 +8015,7 @@
           : error?.message || "The central vault could not be loaded.";
       } finally {
         this.owner.loading = false;
-        if (this.router.current() === "owner") this.refreshView();
+        if (this.router.current() === "admin") this.refreshView();
       }
     }
 
@@ -8008,10 +8041,12 @@
       const vouchers = Array.isArray(record.vouchers) ? record.vouchers : [];
       const orders = Array.isArray(record.orders) ? record.orders : [];
       const readerJson = record.readerData ? JSON.stringify(record.readerData, null, 2) : "";
+      const roleKey = user.owner ? "owner" : (user.role === "admin" ? "admin" : "student");
+      const roleLabel = user.owner ? "owner" : (user.role || "student");
       this.modal.open(`
         <div class="owner-record">
           <header class="owner-record-head">
-            <div><p class="page-kicker">Central record</p><h2 id="dialog-title">${escapeHTML(user.name || "Reader")}</h2><p>${escapeHTML(user.email || "")} · <span class="owner-role owner-role-${escapeHTML(user.role || "student")}">${escapeHTML(user.role || "student")}</span></p></div>
+            <div><p class="page-kicker">Central record</p><h2 id="dialog-title">${escapeHTML(user.name || "Reader")}</h2><p>${escapeHTML(user.email || "")} · <span class="owner-role owner-role-${roleKey}">${escapeHTML(roleLabel)}</span></p></div>
             <div class="owner-actions"><button class="button button-secondary button-small" type="button" data-action="download-owner-user">Download JSON</button><button class="button button-small" type="button" data-action="close-modal">Close</button></div>
           </header>
           <div class="owner-record-stats">
@@ -8154,7 +8189,7 @@
             </section>
             <section class="settings-card">
               <h2>Storage &amp; privacy</h2>
-              <p>Metadata, notes and reader positions use localStorage. Offline document bytes use IndexedDB. When the backend is connected, account, entitlement, voucher and device records are stored in its SQLite database, and a per-reader snapshot of reading history, notes and saved books is mirrored there for the owner console.</p>
+              <p>Metadata, notes and reader positions use localStorage. Offline document bytes use IndexedDB. When the backend is connected, account, entitlement, voucher and device records are stored in its SQLite database, and a per-reader snapshot of reading history, notes and saved books is mirrored there for the owner's administration panel.</p>
               <p class="storage-estimate"><span>Browser storage used</span><strong data-storage-estimate>Calculating…</strong></p>
               <div class="settings-actions"><button class="button button-danger" type="button" data-action="request-reset">Reset local state</button><button class="button button-secondary" type="button" data-action="logout">Log out</button></div>
             </section>
@@ -8171,9 +8206,17 @@
 
     renderAdmin() {
       const books = this.store.state.customBooks;
+      const owner = this.isOwnerUser();
       return `
-        <section class="content-page admin-page">
-          <header class="page-intro"><div><p class="page-kicker">Administrator</p><h1>Secure PDF library</h1><p>PDF bytes are validated and stored directly in browser IndexedDB for canvas-only rendering. This is a local demonstration of administrative tooling.</p></div></header>
+        <section class="content-page admin-page${owner ? " owner-page" : ""}">
+          <header class="page-intro${owner ? " owner-intro" : ""}">
+            <div>
+              <p class="page-kicker">${owner ? "Library owner · Administrator" : "Administrator"}</p>
+              <h1>${owner ? "Library administration" : "Secure PDF library"}</h1>
+              <p>${owner ? `Signed in as the owner. This account runs the same PDF tools as any librarian and additionally sees every reader's central account, orders, loans and reading snapshot.` : "PDF bytes are validated and stored directly in browser IndexedDB for canvas-only rendering. This is a local demonstration of administrative tooling."}</p>
+            </div>
+          </header>
+          ${owner ? this.ownerVaultMarkup() : ""}
           <div class="admin-status-row">
             <p class="admin-status" role="status">${escapeHTML(this.adminStatus || "Administrator session active. Uploads stay in this browser.")}</p>
             <p class="storage-estimate"><span>Browser storage used</span><strong data-storage-estimate>Calculating…</strong></p>

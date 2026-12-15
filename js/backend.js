@@ -46,7 +46,8 @@
     id: String(user?.id || ""),
     name: String(user?.name || "ScholarScroll reader"),
     email: String(user?.email || ""),
-    role: ["admin", "owner"].includes(user?.role) ? user.role : "student",
+    role: ["admin", "owner"].includes(user?.role) ? "admin" : "student",
+    owner: Boolean(user?.owner || user?.role === "owner"),
     initials: String(user?.initials || "").slice(0, 2).toUpperCase() || "SS",
     server: true
   });
@@ -314,7 +315,7 @@
       return this.request("/me/data", { method: "POST", body: { data }, keepalive });
     }
 
-    /** Owner-only vault. The server rejects every other role. */
+    /** Vault endpoints. The server admits only the flagged owner account. */
     async ownerOverview() {
       return this.request("/owner/overview");
     }

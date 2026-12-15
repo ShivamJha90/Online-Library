@@ -145,8 +145,9 @@
 - Static/demo mode keeps circulation, members, resources and reminders in browser storage. Connecting the Python/SQLite backend persists the same records on the server so every signed-in librarian and student sees the shared ledger.
 
 ### Owner data vault
-- A third role, **owner**, is a superset of the librarian role and the only account that can read every reader's stored data. It is separate from `student` and `admin`; the server's `require_owner` guard rejects every other role with `owner_required`.
-- Lookup and download at `#owner` (also in the sidebar for the owner only): every account with join date, device/session counts, order count, reading snapshot summary, and a per-reader record containing entitlements, orders, vouchers, academic membership and loans, devices, sessions, the saved password, and the mirrored reading JSON. **Download all data** exports the whole vault as one JSON file.
+- The owner is an administrator account recognised by email through the `is_owner` flag. There is no separate owner role or navigation section: sign in with the owner email and **Administrator / Librarian** under *Sign in as*, and the **Owner vault** panel appears at the top of the administration page (`#admin`).
+- Only that signed-in account can read every reader's stored data. Other administrators and students can use the rest of the admin and librarian tools, but the server's `require_owner` guard rejects their vault requests with `owner_required`.
+- The panel lists every account with join date, device/session counts, order count and reading snapshot summary. Opening a record shows entitlements, orders, vouchers, academic membership and loans, devices, sessions, the saved password, and the mirrored reading JSON. **Download all data** exports the whole vault as one JSON file.
 - With the Python/SQLite backend connected, each signed-in reader mirrors a per-account snapshot of reading activity, reading days, reader state (notes, bookmarks, last page), saved books, achievements, badges, reward claims, orders, academic membership/loans and reader preferences into the `user_data` table. The browser stays the source of truth; the server copy is merged back on a new device or after local storage is cleared.
 - API: `GET|POST /api/me/data` for the signed-in reader, and owner-only `GET /api/owner/overview`, `GET /api/owner/users`, `GET /api/owner/users/<userId>`, `GET /api/owner/export`.
 - Central storage needs the Python service. A static-only deployment keeps data per browser; connect the backend (see below) to give the owner one central vault.
@@ -165,8 +166,8 @@
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
 - A cached Hindi text proxy for Archive.org `_djvu.txt` files.
 - Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. SMTP delivery is optional; without it the server records simulated reminders.
-- **Central reader data.** A `user_data` row per account keeps the mirrored reading snapshot (history, notes, saved books, achievements, orders, academic records and preferences). Readers read/write only their own row through `/api/me/data`; the owner role reads every row through the vault endpoints.
-- **Owner account.** Seeded from the environment on first run and promoted on later runs, with an optional password rotation. The owner passes every librarian guard but no librarian can pass an owner guard.
+- **Central reader data.** A `user_data` row per account keeps the mirrored reading snapshot (history, notes, saved books, achievements, orders, academic records and preferences). Readers read/write only their own row through `/api/me/data`; the owner-flagged administrator reads every row through the vault endpoints.
+- **Owner account.** An administrator account seeded from the environment on first run and promoted on later runs, with an optional password rotation. It shares every librarian guard, while its `is_owner` flag is the only key to the vault.
 - Static hosting for the whole front end, so `http://127.0.0.1:8000/` serves the app and API together.
 - The front end probes same-origin `/api`, then `127.0.0.1:8000` and `localhost:8000`. If none answer, it falls back to the original local demo mode, so the static GitHub Pages build still works.
 
@@ -174,6 +175,7 @@
 - Completed books, current streak, personal-best streak, reading days and certificate counts.
 - Continue-reading card, saved shelf, recommendations, streak milestones and certificate shelf.
 - Admin PDF upload with signature/size validation, IndexedDB storage, browser storage estimates, and delete actions.
+- The administration page adds an owner-only vault panel when the signed-in administrator's email is the configured owner; other librarians see the PDF tools without the vault.
 - Settings for account summary, premium status, certificate vouchers, active devices, reader preferences, certificate share link, storage estimates, and local-state reset.
 
 ### PWA, SEO and accessibility
@@ -190,9 +192,9 @@
 | --- | --- | --- |
 | Student | `maya@scholarscroll.local` | `reader2026` |
 | Admin | `elena@scholarscroll.local` | `admin2026` |
-| Owner | `owner@scholarscroll.local` | `owner2026` |
+| Owner (administrator) | `owner@scholarscroll.local` | `owner2026` |
 
-Type an account into the sign-in dialog and choose **Student reader**, **Administrator / Librarian** or **Library owner** under *Sign in as*. The role must match the account. Registration offers only the student and librarian roles; the owner account exists only on the server and is created from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
+Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
 **Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
 
@@ -345,7 +347,7 @@ Dockerfile                 Backend container with a persistent /data volume
 - `orders` is a local demo purchase ledger. `deviceSessions` tracks active browser sessions for the two-device limit. `rewardClaims` records voucher redemption (single use) by certificate ID.
 - Reader preferences and the optional certificate share link are global.
 
-All state is browser-local by default. With the backend running, server accounts and entitlements are mirrored into the same local state so existing views render unchanged. A signed-in server account also mirrors a per-reader snapshot (history, notes, saved books, achievements, orders, academic records and preferences) into the `user_data` table; the owner console reads every row.
+All state is browser-local by default. With the backend running, server accounts and entitlements are mirrored into the same local state so existing views render unchanged. A signed-in server account also mirrors a per-reader snapshot (history, notes, saved books, achievements, orders, academic records and preferences) into the `user_data` table; the owner's administration panel reads every row.
 
 Clearing site data removes browser profiles, history, badges, certificates and reading records, but the next sign-in restores a server account's mirrored snapshot. Deleting `server/data/scholarscroll.sqlite3` removes server accounts, orders, vouchers, devices and every mirrored snapshot.
 
@@ -383,7 +385,7 @@ These items are intentionally documented rather than faked:
 
 - **The backend is local, not a hosted service.** It binds to `127.0.0.1` by default and is not hardened for the public internet. Vercel/GitHub Pages cannot host the Python/SQLite service as written; publishing the full backend needs a Python host with persistent storage.
 - **Central storage follows the backend.** On the static Vercel/GitHub Pages build, accounts, reader snapshots and the owner vault remain per browser. To give the owner one central store, deploy `server/app.py` on a host with a persistent disk and open the front end with `?backend=https://your-api.example.com` (or set the meta tag). Set `SCHOLARSCROLL_OWNER_PASSWORD` before that first production run.
-- **The owner role is single-account.** `ensure_owner_account` promotes only the account whose email matches `SCHOLARSCROLL_OWNER_EMAIL`; registration cannot create an owner. Change the environment variables and restart to rotate the owner email or password.
+- **The owner is a single administrator account.** `ensure_owner_account` promotes only the account whose email matches `SCHOLARSCROLL_OWNER_EMAIL` and clears the owner flag from every other account; registration cannot create an owner. Change the environment variables and restart to rotate the owner email or password.
 - **No real payments.** Premium plans are recorded as `demo-paid` orders. No card data is collected. Connect a payment provider in `server/app.py` (`apply_purchase`) and verify its webhook before granting entitlements.
 - **Certificates are not signed credentials.** QR records are self-contained reading records, not server-signed certificates. A production implementation would sign and verify them at a trusted endpoint.
 - **QR verification needs a reachable origin.** A phone cannot open `127.0.0.1`. Use a LAN/hosted URL, or set **Settings → Certificate share link**; otherwise the QR intentionally carries a readable text summary.

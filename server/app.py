@@ -90,9 +90,10 @@ SMTP_PASSWORD = os.environ.get("SCHOLARSCROLL_SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SCHOLARSCROLL_SMTP_FROM") or "library@scholarscroll.local"
 SMTP_TLS = os.environ.get("SCHOLARSCROLL_SMTP_TLS", "1") != "0"
 
-# The owner account is the only role that may read every reader's stored data.
-# Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally the email/name) before a
-# production launch; the demo defaults make the console usable on localhost.
+# The owner is an administrator account recognized by email. It signs in through
+# the librarian/admin form and is the only account that may read every reader's
+# stored data. Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally the email/name)
+# before a production launch; the demo defaults make the vault usable locally.
 OWNER_NAME = os.environ.get("SCHOLARSCROLL_OWNER_NAME") or "Library Owner"
 OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscroll.local").strip().lower()
 OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or ""
@@ -570,6 +571,7 @@ CREATE TABLE IF NOT EXISTS users (
     email               TEXT NOT NULL UNIQUE,
     password_hash       TEXT NOT NULL,
     role                TEXT NOT NULL DEFAULT 'student',
+    is_owner            INTEGER NOT NULL DEFAULT 0,
     security_question   TEXT NOT NULL DEFAULT '',
     security_answer_hash TEXT NOT NULL DEFAULT '',
     recovery_password   TEXT NOT NULL DEFAULT '',
@@ -801,30 +803,42 @@ def ensure_column(conn: sqlite3.Connection, table: str, column: str, definition:
 def ensure_owner_account(conn: sqlite3.Connection, now: str) -> None:
     """Create (or promote) the single owner account that can read every record.
 
-    The account is seeded so a fresh local database is immediately usable. In
-    production, set SCHOLARSCROLL_OWNER_EMAIL and SCHOLARSCROLL_OWNER_PASSWORD
-    before the first run; an explicit password also rotates an existing owner's
-    password without touching anyone else's account.
+    The owner is an ordinary administrator account identified by its email, so
+    it signs in through the admin/librarian form. The account is seeded so a
+    fresh local database is immediately usable. In production, set
+    SCHOLARSCROLL_OWNER_EMAIL and SCHOLARSCROLL_OWNER_PASSWORD before the first
+    run; an explicit password also rotates an existing owner's password without
+    touching anyone else's account.
     """
+    # The three-role build stored "owner" in the role column. The owner is now
+    # an administrator distinguished by the is_owner flag.
+    conn.execute("UPDATE users SET role = 'admin' WHERE role = 'owner'")
     row = conn.execute("SELECT id FROM users WHERE email = ?", (OWNER_EMAIL,)).fetchone()
     if row:
         if OWNER_PASSWORD_EXPLICIT:
             conn.execute(
-                "UPDATE users SET role = 'owner', password_hash = ?, recovery_password = ? WHERE id = ?",
+                """UPDATE users
+                   SET role = 'admin', is_owner = 1, password_hash = ?, recovery_password = ?
+                   WHERE id = ?""",
                 (hash_password(OWNER_PASSWORD), OWNER_PASSWORD, row["id"]),
             )
         else:
-            conn.execute("UPDATE users SET role = 'owner' WHERE id = ?", (row["id"],))
+            conn.execute("UPDATE users SET role = 'admin', is_owner = 1 WHERE id = ?", (row["id"],))
+        # Exactly one account can be the owner. If the configured email moved,
+        # the previous owner keeps ordinary administrator access but loses the
+        # vault flag.
+        conn.execute("UPDATE users SET is_owner = 0 WHERE id != ?", (row["id"],))
         conn.execute(
-            "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 0, ?)",
+            "INSERT OR IGNORE INTO entitlements (user_id, monthly_until, lifetime_all, updated_at) VALUES (?, NULL, 1, ?)",
             (row["id"], now),
         )
         return
+    conn.execute("UPDATE users SET is_owner = 0")
     conn.execute(
         """INSERT INTO users
-           (id, name, email, password_hash, role, security_question,
+           (id, name, email, password_hash, role, is_owner, security_question,
             security_answer_hash, recovery_password, created_at)
-           VALUES (?, ?, ?, ?, 'owner', ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, 'admin', 1, ?, ?, ?, ?)""",
         (
             "owner-scholarscroll",
             OWNER_NAME,
@@ -847,6 +861,7 @@ def init_db() -> None:
     conn = connect()
     try:
         conn.executescript(SCHEMA)
+        ensure_column(conn, "users", "is_owner", "INTEGER NOT NULL DEFAULT 0")
         ensure_column(conn, "users", "security_question", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "users", "security_answer_hash", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "users", "recovery_password", "TEXT NOT NULL DEFAULT ''")
@@ -929,6 +944,7 @@ def user_public(row: sqlite3.Row) -> dict:
         "name": row["name"],
         "email": row["email"],
         "role": row["role"],
+        "owner": bool(row["is_owner"]) if "is_owner" in row.keys() else False,
         "initials": initials_for(row["name"]),
         "securityQuestion": row["security_question"] if "security_question" in row.keys() else "",
     }
@@ -1464,14 +1480,18 @@ def require_auth(conn: sqlite3.Connection, handler: "ApiHandler") -> tuple[sqlit
 
 
 def is_admin_role(role: str | None) -> bool:
-    """Librarians and the owner share every circulation/administration right."""
+    """Administrator accounts run the library; the owner flag adds the vault.
+
+    ``owner`` remains accepted for databases created by the earlier three-role
+    build; those rows are migrated to an administrator with ``is_owner = 1``.
+    """
     return role in ("admin", "owner")
 
 
 def require_owner(conn: sqlite3.Connection, handler: "ApiHandler") -> tuple[sqlite3.Row, sqlite3.Row]:
     user, session = require_auth(conn, handler)
-    if user["role"] != "owner":
-        raise ApiError("Only the library owner can open the data vault.", 403, "owner_required")
+    if not user["is_owner"]:
+        raise ApiError("Only the library owner account can open the data vault.", 403, "owner_required")
     return user, session
 
 
@@ -1609,7 +1629,11 @@ def owner_overview(conn: sqlite3.Connection) -> dict:
             "academicResources": count("academic_resources"),
             "readerSnapshots": count("user_data"),
         },
-        "roles": {"student": role_counts.get("student", 0), "admin": role_counts.get("admin", 0), "owner": role_counts.get("owner", 0)},
+        "roles": {
+            "student": role_counts.get("student", 0),
+            "admin": role_counts.get("admin", 0) + role_counts.get("owner", 0),
+            "owner": conn.execute("SELECT COUNT(*) AS total FROM users WHERE is_owner = 1").fetchone()["total"],
+        },
     }
 
 

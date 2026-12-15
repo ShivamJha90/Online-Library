@@ -12397,12 +12397,48 @@ body.reader-mode .app-frame {
   display: none !important;
 }
 
-.owner-sidebar-link {
-  color: #f0c674;
-}
-
 .owner-page .owner-intro {
   align-items: flex-start;
+}
+
+.owner-vault {
+  margin: 0 0 26px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.owner-vault-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.owner-vault-head > div:first-child {
+  max-width: 66ch;
+}
+
+.owner-vault-head h2 {
+  margin: 4px 0 8px;
+  font-size: 1.02rem;
+}
+
+.owner-vault-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.58rem;
+  line-height: 1.7;
+}
+
+.owner-vault .owner-stats {
+  margin-top: 20px;
+}
+
+.owner-vault .academic-desk-section {
+  margin-top: 22px;
 }
 
 .owner-actions {
