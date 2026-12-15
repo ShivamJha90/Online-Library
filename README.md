@@ -196,6 +196,8 @@
 
 **Owner access:** choose **Administrator / Librarian**, then sign in with `owner@scholarscroll.local` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
 
+The password above belongs to the **static/offline demo** only. The live deployment runs its API on a private password that is set in the host environment (never committed): the published demo password is rejected by the public backend, and the bundled student/librarian demo accounts are not seeded there. Use the credentials sent to you separately for <https://onlinelibrary-beta.vercel.app/>.
+
 Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
 **Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
@@ -287,7 +289,7 @@ The `?backend=` value is stored in `localStorage`, so it only needs to be opened
 <meta name="scholarscroll-backend" content="https://your-api.example.com" />
 ```
 
-When the Python server hosts the app itself, it injects `content="auto"` into that meta tag so the browser probes the same origin automatically. On a static host with an empty value, the app skips doomed `/api` probes and runs in local demo mode.
+When the Python server hosts the app itself, it injects `content="auto"` into that meta tag so the browser probes the same origin automatically. On a static host with an empty value, the app skips doomed `/api` probes and runs in local demo mode. The public build adds a short guard that fills the meta tag with the hosted API on any non-local host, so the deployed site connects by default and a cloned copy still uses `127.0.0.1:8000` locally.
 
 > **Premium PDFs:** `assets/premium/` ships with the static deployment so the premium shelf opens without a backend. If you later exclude that folder in `.vercelignore`, those cards automatically fall back to a **Backend required** state, and the front end rewrites repository-relative PDF paths through `backend.assetUrl()` when a server is connected. Add authenticated, short-lived URLs before treating the files as licensed content.
 
@@ -306,9 +308,22 @@ docker run -p 8000:8000 -v scholarscroll-data:/data \
 
 On Render, Railway, Fly.io or a VPS, mount a persistent disk at `/data` and expose the service over HTTPS. The server now honours the platform `PORT` variable and binds to `0.0.0.0` automatically when `PORT` is present. Then connect the Vercel front end with `?backend=https://your-api.example.com` or the meta tag described above.
 
-### Free WSGI host (PythonAnywhere)
+### Free WSGI host (PythonAnywhere) — live deployment
 
-`server/wsgi.py` runs the same router through WSGI, so a host without a custom TCP port can serve the API. PythonAnywhere's free plan includes HTTPS with 512 MB of persistent storage but only 100 CPU-seconds per day, which is enough for a small library: the Vercel front end serves the catalog, and the backend only handles sign-in, circulation and the vault.
+The production API runs at <https://scholars1head.pythonanywhere.com/api/health> on PythonAnywhere's free plan: no card, HTTPS, and 512 MB of persistent storage (100 CPU-seconds/day, which is ample because the catalog and covers stay on Vercel). The frontend at <https://onlinelibrary-beta.vercel.app/> talks to it automatically on any non-local host.
+
+Live layout on the host:
+
+```
+/home/Scholars1Head/scholarscroll/app.py    API + router
+/home/Scholars1Head/scholarscroll/wsgi.py   WSGI adapter
+/home/Scholars1Head/scholarscroll/data/     SQLite database (persistent)
+/var/www/scholars1head_pythonanywhere_com_wsgi.py   env vars + entry point
+```
+
+The WSGI file holds the private owner password, `SCHOLARSCROLL_OWNER_EMAIL`, `SCHOLARSCROLL_DATA_DIR` and `SCHOLARSCROLL_SEED_DEMO=0`. It is **not** in this repository. `force_https` is enabled on the web app.
+
+To rebuild the same deployment from scratch:
 
 1. Create a free PythonAnywhere account and open a **Bash** console.
 2. Download just the two backend files (the static assets stay on Vercel):
@@ -331,7 +346,7 @@ On Render, Railway, Fly.io or a VPS, mount a persistent disk at `/data` and expo
 4. Reload the web app and open `https://YOUR_USERNAME.pythonanywhere.com/api/health`.
 5. Point `index.html` at that origin with the meta tag or `?backend=...`, then sign in as the owner.
 
-`server/wsgi.py` refuses to start unless `SCHOLARSCROLL_OWNER_PASSWORD` is set, calls `init_db()` itself, and disables the published demo accounts unless `SCHOLARSCROLL_SEED_DEMO=1` is explicitly set. The threading reminder worker from the standalone server does not run under WSGI; trigger `POST /api/academic/reminders/run` from the librarian desk when needed.
+`server/wsgi.py` refuses to start unless `SCHOLARSCROLL_OWNER_PASSWORD` is set, creates the schema itself, and disables the published demo accounts unless `SCHOLARSCROLL_SEED_DEMO=1` is explicitly set. The standalone server seeds them by default for offline use. The threading reminder worker from the standalone server does not run under WSGI; trigger `POST /api/academic/reminders/run` from the librarian desk when needed.
 
 SQLite is suitable for a small single-instance deployment. If you need multiple backend instances, move accounts/orders to a shared database (Postgres or similar) before scaling horizontally.
 
@@ -414,8 +429,8 @@ The QR is rendered at up to 300×300 CSS pixels with error correction L and can 
 
 These items are intentionally documented rather than faked:
 
-- **The backend is local, not a hosted service.** It binds to `127.0.0.1` by default and is not hardened for the public internet. Vercel/GitHub Pages cannot host the Python/SQLite service as written; publishing the full backend needs a Python host with persistent storage.
-- **Central storage follows the backend.** On the static Vercel/GitHub Pages build, accounts, reader snapshots and the owner vault remain per browser. To give the owner one central store, deploy `server/app.py` on a host with a persistent disk and open the front end with `?backend=https://your-api.example.com` (or set the meta tag). Set `SCHOLARSCROLL_OWNER_PASSWORD` before that first production run.
+- **The hosted API is a free single instance.** Production uses PythonAnywhere's free WSGI plan (100 CPU-seconds/day) with a persistent SQLite file. That is enough for a small library but not for heavy traffic or multiple app servers; move to a paid instance or Postgres before scaling. The local backend still binds to `127.0.0.1` by default.
+- **Central storage follows the backend.** On the deployed build, accounts, reader snapshots and the owner vault are stored by the hosted API and readable only by the owner token. A static-only copy (or the app with no reachable server) keeps everything in the browser profile instead.
 - **The owner is a single administrator account.** `ensure_owner_account` promotes only the account whose email matches `SCHOLARSCROLL_OWNER_EMAIL` and clears the owner flag from every other account; registration cannot create an owner. Change the environment variables and restart to rotate the owner email or password.
 - **No real payments.** Premium plans are recorded as `demo-paid` orders. No card data is collected. Connect a payment provider in `server/app.py` (`apply_purchase`) and verify its webhook before granting entitlements.
 - **Certificates are not signed credentials.** QR records are self-contained reading records, not server-signed certificates. A production implementation would sign and verify them at a trusted endpoint.

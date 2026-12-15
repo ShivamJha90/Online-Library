@@ -9,9 +9,24 @@
     />
     <meta name="theme-color" content="#0d141e" />
     <meta name="color-scheme" content="dark light" />
-    <!-- Empty on static hosts; the Python backend injects content="auto" so
-         the browser knows to probe the same origin for /api/health. -->
+    <!-- Empty in the repo; the Python backend injects content="auto" so the
+         browser probes the same origin for /api/health. The script below points
+         the public static deployment at the hosted API and leaves local
+         development on the loopback backend. -->
     <meta name="scholarscroll-backend" content="" />
+    <script>
+      (function () {
+        var meta = document.querySelector('meta[name="scholarscroll-backend"]');
+        if (!meta || meta.content.trim()) return;
+        var host = location.hostname;
+        var local = !host || host === "localhost" || host === "127.0.0.1" ||
+          host === "::1" || host === "[::1]" || location.protocol === "file:";
+        if (local) return;
+        // Free PythonAnywhere instance: the static site stays on Vercel and only
+        // accounts, circulation and owner-vault reads hit this origin.
+        meta.content = "https://scholars1head.pythonanywhere.com";
+      })();
+    </script>
     <title>ScholarScroll — Online Student Library</title>
 
     <link rel="canonical" href="./" />
@@ -46,7 +61,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Merriweather:wght@400;700&amp;display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/styles.css?v=77" />
+    <link rel="stylesheet" href="css/styles.css?v=78" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
     <link
@@ -378,12 +393,12 @@
       window.pdfjsLib = pdfjsLib;
       window.dispatchEvent(new Event("pdfjs-ready"));
     </script>
-    <script src="js/vendor/qrcode.js?v=77" defer></script>
-    <script src="js/academic.js?v=77" defer></script>
-    <script src="js/data.js?v=77" defer></script>
-    <script src="js/api.js?v=77" defer></script>
-    <script src="js/backend.js?v=77" defer></script>
-    <script src="js/reader.js?v=77" defer></script>
-    <script src="js/app.js?v=77" defer></script>
+    <script src="js/vendor/qrcode.js?v=78" defer></script>
+    <script src="js/academic.js?v=78" defer></script>
+    <script src="js/data.js?v=78" defer></script>
+    <script src="js/api.js?v=78" defer></script>
+    <script src="js/backend.js?v=78" defer></script>
+    <script src="js/reader.js?v=78" defer></script>
+    <script src="js/app.js?v=78" defer></script>
   </body>
 </html>
