@@ -218,11 +218,11 @@
       return payload;
     }
 
-    async register({ name, email, password, role, securityQuestion, securityAnswer, deviceId, deviceLabel }) {
+    async register({ name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel }) {
       const payload = await this.request("/auth/register", {
         method: "POST",
         auth: false,
-        body: { name, email, password, role, securityQuestion, securityAnswer, deviceId, deviceLabel }
+        body: { name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel }
       });
       this.setToken(payload.token);
       this.lastUser = rememberUser(payload.user);

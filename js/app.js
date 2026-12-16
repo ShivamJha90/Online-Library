@@ -4129,6 +4129,12 @@
     }
 
     handleChange(event) {
+      const registerRole = event.target.closest('form[data-form="register"] select[name="role"]');
+      if (registerRole) {
+        const inviteField = document.querySelector("#register-invite-field");
+        if (inviteField) inviteField.hidden = this.normalizeAccountRole(registerRole.value) !== "admin";
+        return;
+      }
       const academicAvailable = event.target.closest("[data-academic-available]");
       if (academicAvailable) {
         this.academic.availableOnly = Boolean(academicAvailable.checked);
@@ -4551,6 +4557,7 @@
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" maxlength="160" placeholder="you@example.com" required></label>
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
             <label>Sign up as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
+            <label id="register-invite-field" hidden>Librarian invite code<input class="form-control" name="inviteCode" type="text" autocomplete="off" maxlength="120" placeholder="Provided by the library owner"><small class="field-hint">Required to create a librarian account on a public server.</small></label>
             <label>Security question<select class="form-control" name="securityQuestion">${this.authQuestionOptions()}</select></label>
             <label>Your answer<input class="form-control" name="securityAnswer" type="text" autocomplete="off" maxlength="120" placeholder="Only you should know this" required><small class="field-hint">Answers are not case-sensitive. This is only used for password recovery.</small></label>
             <p class="form-error" id="register-error" role="alert"></p>
@@ -5110,6 +5117,7 @@
       const email = String(data.get("email") || "").trim().toLowerCase();
       const password = String(data.get("password") || "");
       const role = this.normalizeAccountRole(data.get("role"));
+      const inviteCode = String(data.get("inviteCode") || "").trim();
       const securityQuestion = String(data.get("securityQuestion") || "").trim();
       const securityAnswer = String(data.get("securityAnswer") || "").trim();
       if (!securityQuestion || !normalizeSecurityAnswer(securityAnswer)) {
@@ -5127,6 +5135,7 @@
             role,
             securityQuestion,
             securityAnswer,
+            inviteCode,
             deviceId: this.store.deviceId(),
             deviceLabel: this.store.deviceLabel()
           });

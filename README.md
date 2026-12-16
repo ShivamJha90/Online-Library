@@ -160,7 +160,7 @@
 ### Local backend (optional)
 - `server/app.py` is a **zero-dependency Python 3 + SQLite** API. It has no pip installs and no external services.
 - Server-side accounts with PBKDF2-SHA256 password hashing and bearer sessions.
-- **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) issues a six-digit OTP to the registered email, also shown in the browser for this demo, valid for three minutes. Three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
+- **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) issues a six-digit OTP: the local demo also shows it in the browser, while a public server only returns it when SMTP delivery is configured and never echoes it in the API response. Codes expire after three minutes; three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
 - **Two-device limit enforced by the server.** A third sign-in deletes the oldest device's sessions, so the evicted browser is rejected on its next heartbeat.
 - Premium plans, quotes, orders and entitlements; the server recalculates every price and voucher discount.
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
@@ -198,7 +198,7 @@
 
 The password above belongs to the **static/offline demo** only. The live deployment runs its API on a private password that is set in the host environment (never committed): the published demo password is rejected by the public backend, and the bundled student/librarian demo accounts are not seeded there. Use the credentials sent to you separately for <https://onlinelibrary-beta.vercel.app/>.
 
-Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
+Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner; on a public server, creating a librarian account requires the librarian invite code configured by the owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
 **Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
 
@@ -250,6 +250,10 @@ Backend environment variables:
 | `SCHOLARSCROLL_PORT` | Bind port | `8000` (a platform `PORT` variable takes precedence) |
 | `SCHOLARSCROLL_DATA_DIR` | Data directory | `server/data` |
 | `SCHOLARSCROLL_SEED_DEMO` | `0` skips the bundled student/librarian demo accounts (use on a public host) | `1` |
+| `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE` | Shared code required to self-register an Administrator/Librarian account. When unset, librarian sign-up is allowed only while `SCHOLARSCROLL_SEED_DEMO` is on | unset (disabled on public hosts) |
+| `SCHOLARSCROLL_OTP_ECHO` | `1` returns recovery OTPs in the API response (local demo only). Defaults to on only when demo seeding is on | `1` in demo, `0` on public hosts |
+| `SCHOLARSCROLL_BACKUP_DIR` | Folder for daily SQLite snapshots | `<data>/backups` |
+| `SCHOLARSCROLL_BACKUP_KEEP` | Number of daily snapshots to retain | `14` |
 | `SCHOLARSCROLL_DB` | SQLite file path | `<data>/scholarscroll.sqlite3` |
 | `SCHOLARSCROLL_HINDI_FIXTURES` | Folder of `<key>.txt` fixtures instead of downloading Hindi texts | unset |
 | `SCHOLARSCROLL_HINDI_CACHE_DAYS` | Hindi text cache lifetime | `30` |
@@ -266,6 +270,18 @@ Backend environment variables:
 | `SCHOLARSCROLL_OWNER_SECURITY_ANSWER` | Owner recovery answer | `library` (demo) |
 
 > **Set the owner credentials before a production launch.** The defaults are demo values published in this README. The owner can read every account's data, so use a long unique password and keep the backend on HTTPS.
+
+**Public-host safeguards.** On a deployed server (`SCHOLARSCROLL_SEED_DEMO=0`) the owner account is the only seeded account, anonymous visitors cannot self-register as librarians unless they enter `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE`, and the account-recovery OTP is never returned in an API response — it is only emailed over SMTP, so without SMTP configured the OTP endpoint returns `503 otp_unavailable`. Repeated failed sign-ins are throttled in memory (10 failures per email per 15 minutes).
+
+**Automatic backups.** Every running server keeps one consistent SQLite snapshot per day using SQLite's online backup API, written to `<backup dir>/scholarscroll-YYYY-MM-DD.sqlite3` and rotated to the newest `SCHOLARSCROLL_BACKUP_KEEP` files. Each request checks the date at most once every five minutes, so it works on WSGI hosts such as PythonAnywhere without cron. To restore, stop the web app, copy the chosen snapshot over the live `scholarscroll.sqlite3` (and remove any `-wal`/`-shm` sides files), then reload. Snapshots live on the same disk as the database, so periodically download one to a safe off-site location via the host's file browser or the vault's **Download all data** export.
+
+**Tests.** Backend regression tests cover the vault guard, public-host librarian sign-up refusal, invite codes, OTP non-disclosure, login throttling and backup rotation. Run them with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the same suite on every push via `.github/workflows/ci.yml`.
 
 API summary: `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/recovery/question`, `POST /api/auth/recovery/verify`, `POST /api/auth/recovery/otp`, `POST /api/auth/recovery/otp/verify`, `GET /api/members/<userId>/credentials`, `GET /api/me`, `GET|POST /api/me/data`, `GET /api/owner/overview`, `GET /api/owner/users`, `GET /api/owner/users/<userId>`, `GET /api/owner/export`, `GET|DELETE /api/devices`, `POST /api/devices/heartbeat`, `GET /api/premium/plans`, `POST /api/premium/quote`, `POST /api/premium/purchase`, `GET /api/premium/entitlements`, `GET /api/orders`, `GET /api/vouchers`, `POST /api/vouchers/issue`, `POST /api/vouchers/validate`, `GET /api/hindi/books`, `GET /api/hindi/text/<key>`, `GET /api/academic/state`, `POST /api/academic/books`, `DELETE /api/academic/books/<key>`, `POST /api/academic/profile`, `POST /api/academic/loans`, `POST /api/academic/loans/<id>/<approve|reject|cancel|return|renew>`, `POST /api/academic/join`, `POST /api/academic/membership/leave`, `GET /api/academic/members`, `POST /api/academic/members/<userId>/<verify|unverify|remove>`, `GET|POST /api/academic/resources`, `DELETE /api/academic/resources/<id>`, `GET /api/academic/reminders`, `POST /api/academic/reminders/preferences`, `POST /api/academic/reminders/run`.
 
@@ -318,10 +334,11 @@ Live layout on the host:
 /home/Scholars1Head/scholarscroll/app.py    API + router
 /home/Scholars1Head/scholarscroll/wsgi.py   WSGI adapter
 /home/Scholars1Head/scholarscroll/data/     SQLite database (persistent)
+/home/Scholars1Head/scholarscroll/data/backups/  Daily snapshots (14 kept)
 /var/www/scholars1head_pythonanywhere_com_wsgi.py   env vars + entry point
 ```
 
-The WSGI file holds the private owner password, `SCHOLARSCROLL_OWNER_EMAIL`, `SCHOLARSCROLL_DATA_DIR` and `SCHOLARSCROLL_SEED_DEMO=0`. It is **not** in this repository. `force_https` is enabled on the web app.
+The WSGI file holds the private owner password, `SCHOLARSCROLL_OWNER_EMAIL`, `SCHOLARSCROLL_DATA_DIR`, `SCHOLARSCROLL_SEED_DEMO=0`, `SCHOLARSCROLL_OTP_ECHO=0` and `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE`. It is **not** in this repository. `force_https` is enabled on the web app. The invite code is what lets the owner create additional librarian accounts through the normal registration form; rotate it in the WSGI file and reload the web app if it leaks.
 
 To rebuild the same deployment from scratch:
 
@@ -340,9 +357,12 @@ To rebuild the same deployment from scratch:
    os.environ["SCHOLARSCROLL_OWNER_PASSWORD"] = "replace-with-a-long-unique-secret"
    os.environ["SCHOLARSCROLL_DATA_DIR"] = "/home/YOUR_USERNAME/scholarscroll/data"
    os.environ["SCHOLARSCROLL_SEED_DEMO"] = "0"
+   os.environ["SCHOLARSCROLL_OTP_ECHO"] = "0"
+   os.environ["SCHOLARSCROLL_LIBRARIAN_INVITE_CODE"] = "choose-a-long-staff-code"
    sys.path.insert(0, "/home/YOUR_USERNAME/scholarscroll")
    from wsgi import application
    ```
+   Leave out `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE` to keep librarian sign-up closed.
 4. Reload the web app and open `https://YOUR_USERNAME.pythonanywhere.com/api/health`.
 5. Point `index.html` at that origin with the meta tag or `?backend=...`, then sign in as the owner.
 
@@ -364,7 +384,9 @@ js/app.js                  State store, auth, router, views, badges/certificates
 js/vendor/qrcode.js        MIT qrcode-generator by Kazuhiko Arase
 server/app.py              Zero-dependency Python/SQLite backend (API + static hosting)
 server/wsgi.py             WSGI adapter for free shared hosts (PythonAnywhere and similar)
-server/data/               Local SQLite database (git-ignored, created on first run)
+server/data/               Local SQLite database and daily backups (git-ignored, created on first run)
+tests/test_backend.py      Stdlib backend regression tests (guards, invite codes, OTP, backups)
+.github/workflows/ci.yml   Runs the backend tests on every push and pull request
 assets/                    Optimized logo, favicon, PWA icons
 assets/academic/           Academic shelf jackets (generated SVG covers)
 assets/academic/books/     Bundled question papers, unit notes and mathematics ebooks

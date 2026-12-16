@@ -2,6 +2,8 @@
 # Deploy the backend separately and point the front end at it with
 # ?backend=https://your-api.example.com (or the scholarscroll-backend meta tag).
 server/
+tests/
+.github/
 run-server.cmd
 serve-local.cmd
 README.md

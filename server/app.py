@@ -110,6 +110,17 @@ OWNER_SECURITY_ANSWER = os.environ.get("SCHOLARSCROLL_OWNER_SECURITY_ANSWER") or
 # public deployment should start with only the owner account so the published
 # demo passwords cannot be used to read member credentials.
 SEED_DEMO = os.environ.get("SCHOLARSCROLL_SEED_DEMO", "1") != "0"
+# Recovery codes are echoed in the API response only for the local demo. A
+# public deployment must deliver them over SMTP; without SMTP the OTP endpoint
+# refuses rather than handing every account's code to the caller.
+OTP_ECHO = os.environ.get("SCHOLARSCROLL_OTP_ECHO", "1" if SEED_DEMO else "0") != "0"
+# Librarian accounts cannot be self-created on a public host unless the owner
+# configured an invite code (or the local demo seeding is enabled).
+LIBRARIAN_INVITE_CODE = (os.environ.get("SCHOLARSCROLL_LIBRARIAN_INVITE_CODE") or "").strip()
+LIBRARIAN_SIGNUP_OPEN = SEED_DEMO
+# Daily SQLite snapshots kept alongside the live database (rotated).
+BACKUP_DIR = Path(os.environ.get("SCHOLARSCROLL_BACKUP_DIR") or (DATA_DIR / "backups"))
+BACKUP_KEEP = max(1, int(os.environ.get("SCHOLARSCROLL_BACKUP_KEEP") or "14"))
 MAX_USER_DATA_BYTES = 900 * 1024
 
 PLANS = {
@@ -427,6 +438,89 @@ def parse_iso(value: str | None) -> datetime | None:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+# ---------------------------------------------------------------------------
+# Operational safeguards: database snapshots and sign-in throttling
+# ---------------------------------------------------------------------------
+
+_backup_lock = threading.Lock()
+_backup_checked_at = 0.0
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_MAX_FAILURES = 10
+_login_lock = threading.Lock()
+_login_failures: dict[str, list[float]] = {}
+
+
+def backup_database(force: bool = False) -> Path | None:
+    """Keep one consistent SQLite snapshot per day, rotating older copies.
+
+    Uses SQLite's online backup API so a copy stays consistent while WAL
+    writes are in flight. Called opportunistically from HTTP requests, so it
+    also runs on WSGI hosts that have no cron job.
+    """
+    global _backup_checked_at
+    now_mono = time.monotonic()
+    if not force and now_mono - _backup_checked_at < 300:
+        return None
+    _backup_checked_at = now_mono
+    if not DB_PATH.exists() or not _backup_lock.acquire(blocking=False):
+        return None
+    try:
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        target = BACKUP_DIR / f"scholarscroll-{utc_now().strftime('%Y-%m-%d')}.sqlite3"
+        if target.exists() and target.stat().st_size > 0 and not force:
+            return target
+        temp = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+        temp.unlink(missing_ok=True)
+        source = sqlite3.connect(DB_PATH, timeout=30)
+        destination = sqlite3.connect(temp)
+        try:
+            source.backup(destination)
+        finally:
+            destination.close()
+            source.close()
+        os.replace(temp, target)
+        snapshots = sorted(BACKUP_DIR.glob("scholarscroll-*.sqlite3"))
+        for old in snapshots[:-BACKUP_KEEP]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return target
+    except Exception:  # noqa: BLE001 - backups must never break a request
+        traceback.print_exc()
+        return None
+    finally:
+        _backup_lock.release()
+
+
+def login_throttled(email: str) -> bool:
+    now = time.monotonic()
+    with _login_lock:
+        attempts = [stamp for stamp in _login_failures.get(email, []) if now - stamp < LOGIN_WINDOW_SECONDS]
+        if attempts:
+            _login_failures[email] = attempts
+        else:
+            _login_failures.pop(email, None)
+        return len(attempts) >= LOGIN_MAX_FAILURES
+
+
+def record_login_failure(email: str) -> None:
+    now = time.monotonic()
+    with _login_lock:
+        attempts = [stamp for stamp in _login_failures.get(email, []) if now - stamp < LOGIN_WINDOW_SECONDS]
+        attempts.append(now)
+        _login_failures[email] = attempts[-LOGIN_MAX_FAILURES:]
+        # Keep the in-memory table bounded even under a spray of addresses.
+        if len(_login_failures) > 500:
+            for key in list(_login_failures)[:100]:
+                _login_failures.pop(key, None)
+
+
+def clear_login_failures(email: str) -> None:
+    with _login_lock:
+        _login_failures.pop(email, None)
 
 
 def b64(data: bytes) -> str:
@@ -2053,6 +2147,9 @@ class ApiHandler(BaseHTTPRequestHandler):
         # body caches must be reset before the next request is dispatched.
         self._body_raw = None
         self._cached_body = None
+        # Throttled internally: the first request after the daily rollover
+        # writes a fresh snapshot and prunes old ones.
+        backup_database()
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
         query = urllib.parse.parse_qs(parsed.query)
@@ -2143,6 +2240,18 @@ class ApiHandler(BaseHTTPRequestHandler):
             role = clean_text(payload.get("role"), 24).lower()
             if role not in ("student", "admin"):
                 role = "student"
+            if role == "admin":
+                if LIBRARIAN_INVITE_CODE:
+                    supplied = str(payload.get("inviteCode") or "").strip().encode("utf-8")
+                    if not secrets.compare_digest(supplied, LIBRARIAN_INVITE_CODE.encode("utf-8")):
+                        raise ApiError("That librarian invite code is not correct.", 403, "invite_invalid")
+                elif not LIBRARIAN_SIGNUP_OPEN:
+                    raise ApiError(
+                        "Librarian accounts are created by the library owner. "
+                        "Ask the owner for the librarian invite code, or register as a student reader.",
+                        403,
+                        "librarian_signup_disabled",
+                    )
             security_question = clean_text(payload.get("securityQuestion"), 160)
             security_answer = str(payload.get("securityAnswer") or "")
             if not security_question or not normalize_answer(security_answer):
@@ -2177,9 +2286,17 @@ class ApiHandler(BaseHTTPRequestHandler):
             payload = self.read_json()
             email = clean_text(payload.get("email"), 160).lower()
             password = str(payload.get("password") or "")
+            if login_throttled(email):
+                raise ApiError(
+                    "Too many sign-in attempts. Please wait a few minutes and try again.",
+                    429,
+                    "login_throttled",
+                )
             user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
             if not user or not verify_password(password, user["password_hash"]):
+                record_login_failure(email)
                 raise ApiError("The email or password is incorrect.", 401, "credentials_invalid")
+            clear_login_failures(email)
             device_id = clean_text(payload.get("deviceId"), 120) or f"web-{secrets.token_hex(6)}"
             label = clean_text(payload.get("deviceLabel"), 120) or "Web browser"
             token, evicted = register_device(conn, user["id"], device_id, label)
@@ -2251,6 +2368,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                 wait = OTP_COOLDOWN_SECONDS - int((utc_now() - last).total_seconds())
                 if wait > 0:
                     raise ApiError(f"Please wait {wait} seconds before requesting another code.", 429, "otp_cooldown")
+            if not SMTP_HOST and not OTP_ECHO:
+                raise ApiError(
+                    "Password recovery email is not configured on this server. "
+                    "Ask the librarian to share your password.",
+                    503,
+                    "otp_unavailable",
+                )
             code = f"{secrets.randbelow(900000) + 100000}"
             now_dt = utc_now()
             expires = now_dt + timedelta(seconds=OTP_TTL_SECONDS)
@@ -2268,14 +2392,24 @@ class ApiHandler(BaseHTTPRequestHandler):
                 f"Your one-time code is {code}. It expires in 3 minutes. "
                 "If you did not request this, ignore this email.",
             )
-            self.send_json(200, {
+            if delivery == "failed" and not OTP_ECHO:
+                raise ApiError(
+                    "The recovery email could not be sent. Try again later or ask the librarian for help.",
+                    502,
+                    "otp_delivery_failed",
+                )
+            response = {
                 "email": email,
-                "otp": code,
                 "sentCount": sent + 1,
                 "remaining": max(0, OTP_MAX_SENDS - (sent + 1)),
                 "expiresAt": iso(expires),
                 "delivery": delivery,
-            })
+            }
+            # Only the local demo exposes the code in the response. A public
+            # server sends it to the registered mailbox and never returns it.
+            if OTP_ECHO:
+                response["otp"] = code
+            self.send_json(200, response)
             return
 
         if path == "/api/auth/recovery/otp/verify" and method == "POST":
