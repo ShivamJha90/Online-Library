@@ -32,6 +32,12 @@ SCHOLARSCROLL_DB                SQLite file path (default <data>/scholarscroll.s
 SCHOLARSCROLL_HINDI_FIXTURES    optional folder of "<key>.txt" fixtures used
                                 instead of downloading Hindi texts (tests/offline)
 SCHOLARSCROLL_HINDI_CACHE_DAYS  cache lifetime for downloaded texts (default 30)
+SCHOLARSCROLL_EMAIL_API_PROVIDER HTTPS email API: resend, brevo, mailtrap or generic
+SCHOLARSCROLL_EMAIL_API_KEY    API key for the HTTPS email provider
+SCHOLARSCROLL_EMAIL_API_URL    API endpoint override (required for "generic")
+SCHOLARSCROLL_EMAIL_FROM       Verified sender (defaults to SCHOLARSCROLL_SMTP_FROM)
+SCHOLARSCROLL_EMAIL_API_PROXY  Optional HTTP proxy, e.g. http://proxy.server:3128
+                                on PythonAnywhere's free plan (https_proxy also works)
 SCHOLARSCROLL_SMTP_HOST         SMTP host for academic reminder email (optional)
 SCHOLARSCROLL_SMTP_PORT         SMTP port (default 25; 587 with TLS is common)
 SCHOLARSCROLL_SMTP_USER         SMTP username (optional)
@@ -60,6 +66,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import parseaddr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -89,6 +96,21 @@ SMTP_USER = os.environ.get("SCHOLARSCROLL_SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SCHOLARSCROLL_SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SCHOLARSCROLL_SMTP_FROM") or "library@scholarscroll.local"
 SMTP_TLS = os.environ.get("SCHOLARSCROLL_SMTP_TLS", "1") != "0"
+
+# HTTPS email API. Free hosts such as PythonAnywhere block outbound SMTP but
+# allow plain HTTPS to these providers' API endpoints, so OTP codes and
+# academic reminders can still be delivered automatically.
+EMAIL_API_PROVIDERS = {
+    "resend": "https://api.resend.com/emails",
+    "brevo": "https://api.brevo.com/v3/smtp/email",
+    "mailtrap": "https://send.api.mailtrap.io/api/send",
+    "generic": "",
+}
+EMAIL_API_PROVIDER = (os.environ.get("SCHOLARSCROLL_EMAIL_API_PROVIDER") or "").strip().lower()
+EMAIL_API_KEY = (os.environ.get("SCHOLARSCROLL_EMAIL_API_KEY") or "").strip()
+EMAIL_API_URL = (os.environ.get("SCHOLARSCROLL_EMAIL_API_URL") or "").strip()
+EMAIL_FROM = (os.environ.get("SCHOLARSCROLL_EMAIL_FROM") or SMTP_FROM).strip()
+EMAIL_API_PROXY = (os.environ.get("SCHOLARSCROLL_EMAIL_API_PROXY") or "").strip()
 
 # The owner is an administrator account recognized by email. It signs in through
 # the librarian/admin form and is the only account that may read every reader's
@@ -1307,8 +1329,93 @@ def academic_reminders_for(conn: sqlite3.Connection, user_id: str | None = None)
     return [academic_reminder_public(row) for row in rows]
 
 
+def email_api_endpoint() -> str:
+    """Return the configured HTTPS email API endpoint, or an empty string."""
+    if not EMAIL_API_KEY:
+        return ""
+    if EMAIL_API_URL:
+        return EMAIL_API_URL
+    return EMAIL_API_PROVIDERS.get(EMAIL_API_PROVIDER, "")
+
+
+def email_delivery_mode() -> str:
+    if email_api_endpoint():
+        return "api"
+    if SMTP_HOST:
+        return "smtp"
+    return "simulated"
+
+
+def send_email_api(email: str, subject: str, body: str) -> str:
+    """Send one transactional message through an HTTPS email provider API."""
+    endpoint = email_api_endpoint()
+    if not endpoint:
+        return "failed"
+    provider = EMAIL_API_PROVIDER or "generic"
+    name, address = parseaddr(EMAIL_FROM)
+    name = name or APP_NAME
+    address = address or EMAIL_FROM
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": f"{APP_NAME}/1.0",
+    }
+    if provider == "brevo":
+        headers["api-key"] = EMAIL_API_KEY
+        payload = {
+            "sender": {"email": address, "name": name},
+            "to": [{"email": email}],
+            "subject": subject,
+            "textContent": body,
+        }
+    elif provider == "mailtrap":
+        headers["Api-Token"] = EMAIL_API_KEY
+        payload = {
+            "from": {"email": address, "name": name},
+            "to": [{"email": email}],
+            "subject": subject,
+            "text": body,
+        }
+    else:
+        # Resend and generic JSON APIs accept this minimal message shape.
+        headers["Authorization"] = f"Bearer {EMAIL_API_KEY}"
+        payload = {"from": EMAIL_FROM, "to": [email], "subject": subject, "text": body}
+    request = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    handlers = []
+    if EMAIL_API_PROXY:
+        handlers.append(
+            urllib.request.ProxyHandler({"http": EMAIL_API_PROXY, "https": EMAIL_API_PROXY})
+        )
+    opener = urllib.request.build_opener(*handlers)
+    try:
+        with opener.open(request, timeout=10) as response:
+            if 200 <= response.status < 300:
+                return "sent"
+            print(f"Email API ({provider}) returned HTTP {response.status}")
+            return "failed"
+    except urllib.error.HTTPError as error:
+        try:
+            detail = error.read(300).decode("utf-8", "replace")
+        except Exception:
+            detail = ""
+        finally:
+            error.close()
+        print(f"Email API ({provider}) failed: HTTP {error.code} {detail}")
+        return "failed"
+    except Exception:  # noqa: BLE001 - a mail failure must not break the ledger
+        traceback.print_exc()
+        return "failed"
+
+
 def send_reminder_email(email: str, subject: str, body: str) -> str:
-    """Deliver over SMTP when configured, otherwise keep a simulated record."""
+    """Deliver over the HTTPS API/SMTP when configured, otherwise keep a simulated record."""
+    if email_api_endpoint():
+        return send_email_api(email, subject, body)
     if not SMTP_HOST:
         return "simulated"
     try:
@@ -2165,6 +2272,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "maxDevices": MAX_DEVICES,
                         "hindiBooks": len(HINDI_BOOKS),
                         "features": ["auth", "devices", "premium", "vouchers", "hindi", "academic", "reader-data", "owner-vault"],
+                        "emailDelivery": email_delivery_mode(),
                     },
                 )
                 return
@@ -2368,7 +2476,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 wait = OTP_COOLDOWN_SECONDS - int((utc_now() - last).total_seconds())
                 if wait > 0:
                     raise ApiError(f"Please wait {wait} seconds before requesting another code.", 429, "otp_cooldown")
-            if not SMTP_HOST and not OTP_ECHO:
+            if email_delivery_mode() == "simulated" and not OTP_ECHO:
                 raise ApiError(
                     "Password recovery email is not configured on this server. "
                     "Ask the librarian to share your password.",
@@ -2385,7 +2493,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                    WHERE email = ?""",
                 (code, iso(now_dt), iso(expires), sent + 1, iso(now_dt), email),
             )
-            conn.commit()
             delivery = send_reminder_email(
                 email,
                 "Your ScholarScroll password recovery code",
@@ -2393,11 +2500,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                 "If you did not request this, ignore this email.",
             )
             if delivery == "failed" and not OTP_ECHO:
+                # A provider outage must not burn the reader's send quota or
+                # start the 30-second cooldown; roll back and let them retry.
+                conn.rollback()
                 raise ApiError(
                     "The recovery email could not be sent. Try again later or ask the librarian for help.",
                     502,
                     "otp_delivery_failed",
                 )
+            conn.commit()
             response = {
                 "email": email,
                 "sentCount": sent + 1,
@@ -2924,7 +3035,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                 raise ApiError("Only a librarian can send reminders.", 403, "admin_required")
             profile = academic_profile(conn)
             reminders = run_academic_reminders(conn, profile)
-            self.send_json(200, {"ok": True, "reminders": reminders, "smtp": bool(SMTP_HOST)})
+            self.send_json(200, {
+                "ok": True,
+                "reminders": reminders,
+                "smtp": bool(SMTP_HOST),
+                "emailApi": bool(email_api_endpoint()),
+                "delivery": email_delivery_mode(),
+            })
             return
 
         if path == "/api/academic/loans" and method == "POST":

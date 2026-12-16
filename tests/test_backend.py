@@ -8,11 +8,15 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 import unittest
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -195,6 +199,152 @@ class PublicHostSafeguards(unittest.TestCase):
             self.assertFalse((app.BACKUP_DIR / "scholarscroll-2000-01-01.sqlite3").exists())
         finally:
             app.BACKUP_KEEP = previous_keep
+
+
+class _MockEmailApiHandler(BaseHTTPRequestHandler):
+    def do_POST(self):  # noqa: N802 - http.server naming
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length)
+        try:
+            body = json.loads(raw.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            body = raw.decode("utf-8", "replace")
+        self.server.captured.append({
+            "path": self.path,
+            "headers": {key.lower(): value for key, value in self.headers.items()},
+            "json": body,
+        })
+        reply = b'{"id":"mock-message"}' if self.server.status_code < 300 else b'{"error":"mock failure"}'
+        self.send_response(self.server.status_code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(reply)))
+        self.end_headers()
+        self.wfile.write(reply)
+
+    def log_message(self, *args):  # keep test output quiet
+        pass
+
+
+@contextmanager
+def mock_email_api(status_code: int = 200):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _MockEmailApiHandler)
+    server.captured = []
+    server.status_code = status_code
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+class EmailApiDelivery(unittest.TestCase):
+    def save_email_config(self):
+        return (
+            app.EMAIL_API_PROVIDER, app.EMAIL_API_KEY, app.EMAIL_API_URL,
+            app.EMAIL_FROM, app.EMAIL_API_PROXY, app.OTP_ECHO,
+        )
+
+    def restore_email_config(self, saved):
+        (
+            app.EMAIL_API_PROVIDER, app.EMAIL_API_KEY, app.EMAIL_API_URL,
+            app.EMAIL_FROM, app.EMAIL_API_PROXY, app.OTP_ECHO,
+        ) = saved
+
+    def configure(self, server, provider="resend", key="re_test_key"):
+        app.EMAIL_API_PROVIDER = provider
+        app.EMAIL_API_KEY = key
+        app.EMAIL_API_URL = f"http://127.0.0.1:{server.server_address[1]}/send"
+        app.EMAIL_FROM = "ScholarScroll <library@example.com>"
+        app.EMAIL_API_PROXY = ""
+        app.OTP_ECHO = False
+
+    def test_https_email_api_delivers_otp_without_echoing_code(self):
+        saved = self.save_email_config()
+        with mock_email_api(200) as server:
+            try:
+                self.configure(server)
+                status, _, _ = register("Api Otp", "api-otp@example.com")
+                self.assertEqual(status, 201)
+                status, payload, _ = call("POST", "/api/auth/recovery/otp", {"email": "api-otp@example.com"})
+                self.assertEqual(status, 200, payload)
+                self.assertEqual(payload["delivery"], "sent")
+                self.assertNotIn("otp", payload)
+                self.assertEqual(len(server.captured), 1)
+                request = server.captured[0]
+                self.assertEqual(request["headers"]["authorization"], "Bearer re_test_key")
+                self.assertEqual(request["json"]["to"], ["api-otp@example.com"])
+                self.assertEqual(request["json"]["from"], "ScholarScroll <library@example.com>")
+                self.assertEqual(request["json"]["subject"], "Your ScholarScroll password recovery code")
+                match = re.search(r"\b(\d{6})\b", request["json"]["text"])
+                self.assertIsNotNone(match)
+                status, payload, _ = call(
+                    "POST", "/api/auth/recovery/otp/verify",
+                    {"email": "api-otp@example.com", "otp": match.group(1)},
+                )
+                self.assertEqual(status, 200, payload)
+                self.assertEqual(payload["password"], "reader-pass-2026")
+            finally:
+                self.restore_email_config(saved)
+
+    def test_https_email_api_failure_returns_502_without_leaking_code(self):
+        saved = self.save_email_config()
+        with mock_email_api(500) as server:
+            try:
+                self.configure(server)
+                status, _, _ = register("Api Fail", "api-fail@example.com")
+                self.assertEqual(status, 201)
+                status, payload, _ = call("POST", "/api/auth/recovery/otp", {"email": "api-fail@example.com"})
+                self.assertEqual(status, 502, payload)
+                self.assertEqual(payload["code"], "otp_delivery_failed")
+                self.assertNotIn("otp", payload)
+                self.assertEqual(len(server.captured), 1)
+                # A failed delivery must not consume the send quota or force
+                # the reader into a cooldown before they can retry.
+                status, payload, _ = call("POST", "/api/auth/recovery/otp", {"email": "api-fail@example.com"})
+                self.assertEqual(status, 502, payload)
+                self.assertEqual(payload["code"], "otp_delivery_failed")
+                self.assertEqual(len(server.captured), 2)
+            finally:
+                self.restore_email_config(saved)
+
+    def test_provider_payload_shapes(self):
+        cases = [
+            ("brevo", "api-key", "xkeysib-test", "sender", "textContent"),
+            ("mailtrap", "api-token", "mailtrap-test", "from", "text"),
+        ]
+        for provider, header_name, key, from_field, body_field in cases:
+            with self.subTest(provider=provider), mock_email_api(200) as server:
+                saved = self.save_email_config()
+                try:
+                    self.configure(server, provider=provider, key=key)
+                    result = app.send_reminder_email("reader@example.com", "Subject", "Body")
+                    self.assertEqual(result, "sent")
+                    request = server.captured[0]
+                    self.assertEqual(request["headers"][header_name], key)
+                    self.assertNotIn("authorization", request["headers"])
+                    self.assertEqual(request["json"][from_field]["email"], "library@example.com")
+                    self.assertEqual(request["json"]["to"], [{"email": "reader@example.com"}])
+                    self.assertEqual(request["json"][body_field], "Body")
+                finally:
+                    self.restore_email_config(saved)
+
+    def test_delivery_falls_back_to_simulated_without_provider(self):
+        saved = self.save_email_config()
+        saved_smtp = app.SMTP_HOST
+        try:
+            app.EMAIL_API_PROVIDER = ""
+            app.EMAIL_API_KEY = ""
+            app.EMAIL_API_URL = ""
+            app.EMAIL_API_PROXY = ""
+            app.SMTP_HOST = ""
+            self.assertEqual(app.email_delivery_mode(), "simulated")
+            self.assertEqual(app.send_reminder_email("reader@example.com", "Subject", "Body"), "simulated")
+        finally:
+            app.SMTP_HOST = saved_smtp
+            self.restore_email_config(saved)
 
 
 def tearDownModule():

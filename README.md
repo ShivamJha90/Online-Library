@@ -141,7 +141,7 @@
 - **Organisation join code.** The librarian's policy form holds a code such as `SC-ACAD`, separate from any ScholarScroll login password. Readers enter it (case-insensitively) with their class/section for a school, branch/section/ERP ID for a college, or library card for a public library. Changing the code migrates existing members, published resources and open issues instead of stranding them.
 - **Connected-reader roster.** The desk lists every connected reader with name, email, class and section or branch/section/ERP ID, library code, join date, last access time, reminder preference and verification state. A librarian can verify or disconnect a reader; a removed reader must re-enter the code and be verified again.
 - **Code-gated resources.** Librarians publish templates, test papers, practice sheets, lecture notes and book links from the desk. Only readers connected with the same library code can see or open them, and the resource panel stays locked for guests and unconnected accounts.
-- **Email reminders.** Readers can switch reminders on or off from their membership card. A note is recorded/sent on the day a copy is issued, exactly `reminderDaysBefore` days before the due date (default 2), and on the due date, with the book title and return or access-expiry date. The static build keeps a readable local outbox; the backend delivers over SMTP when configured, and an hourly worker sends due notes even when no librarian has the desk open.
+- **Email reminders.** Readers can switch reminders on or off from their membership card. A note is recorded/sent on the day a copy is issued, exactly `reminderDaysBefore` days before the due date (default 2), and on the due date, with the book title and return or access-expiry date. The static build keeps a readable local outbox; the backend delivers through the HTTPS email API (or SMTP where allowed) when configured, and an hourly worker sends due notes even when no librarian has the desk open.
 - Static/demo mode keeps circulation, members, resources and reminders in browser storage. Connecting the Python/SQLite backend persists the same records on the server so every signed-in librarian and student sees the shared ledger.
 
 ### Owner data vault
@@ -160,12 +160,12 @@
 ### Local backend (optional)
 - `server/app.py` is a **zero-dependency Python 3 + SQLite** API. It has no pip installs and no external services.
 - Server-side accounts with PBKDF2-SHA256 password hashing and bearer sessions.
-- **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) issues a six-digit OTP: the local demo also shows it in the browser, while a public server only returns it when SMTP delivery is configured and never echoes it in the API response. Codes expire after three minutes; three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
+- **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) can move to a six-digit OTP: the local demo also shows it in the browser, while a public server only emails it (HTTPS email API or SMTP) and never echoes it in the API response. Verification works through the server on any device. Codes expire after three minutes; three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
 - **Two-device limit enforced by the server.** A third sign-in deletes the oldest device's sessions, so the evicted browser is rejected on its next heartbeat.
 - Premium plans, quotes, orders and entitlements; the server recalculates every price and voucher discount.
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
 - A cached Hindi text proxy for Archive.org `_djvu.txt` files.
-- Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. SMTP delivery is optional; without it the server records simulated reminders.
+- Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. The HTTPS email API (or SMTP) is optional; without it the server records simulated reminders.
 - **Central reader data.** A `user_data` row per account keeps the mirrored reading snapshot (history, notes, saved books, achievements, orders, academic records and preferences). Readers read/write only their own row through `/api/me/data`; the owner-flagged administrator reads every row through the vault endpoints.
 - **Owner account.** An administrator account seeded from the environment on first run and promoted on later runs, with an optional password rotation. It shares every librarian guard, while its `is_owner` flag is the only key to the vault.
 - Static hosting for the whole front end, so `http://127.0.0.1:8000/` serves the app and API together.
@@ -200,7 +200,7 @@ The password above belongs to the **static/offline demo** only. The live deploym
 
 Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner; on a public server, creating a librarian account requires the librarian invite code configured by the owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
-**Forgot password?** asks the security question saved at registration. For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer sends an on-screen OTP. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
+**Forgot password?** asks the security question saved at registration (fetched from the server for server accounts, so it works on a new device). For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer shows the remaining attempts; **Send OTP to my email instead** emails a code on a configured server, while the offline/local demo shows it on screen. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
 
 Reader note: PDF pages fit both width and height in portrait, landscape and auto layouts. Zooming past 100% lets the stage pan horizontally and vertically with a wheel, touchpad or finger. The reader toolbar hides after two seconds of inactivity; tap the page to hide or show it, or move to the top edge to bring it back.
 
@@ -257,7 +257,12 @@ Backend environment variables:
 | `SCHOLARSCROLL_DB` | SQLite file path | `<data>/scholarscroll.sqlite3` |
 | `SCHOLARSCROLL_HINDI_FIXTURES` | Folder of `<key>.txt` fixtures instead of downloading Hindi texts | unset |
 | `SCHOLARSCROLL_HINDI_CACHE_DAYS` | Hindi text cache lifetime | `30` |
-| `SCHOLARSCROLL_SMTP_HOST` | SMTP host for academic reminder email | unset (simulated) |
+| `SCHOLARSCROLL_EMAIL_API_PROVIDER` | HTTPS email API provider: `resend`, `brevo`, `mailtrap` or `generic` | unset (simulated unless SMTP is set) |
+| `SCHOLARSCROLL_EMAIL_API_KEY` | API key for the HTTPS email provider | unset |
+| `SCHOLARSCROLL_EMAIL_API_URL` | Endpoint override (required for `generic`, optional for others) | provider default |
+| `SCHOLARSCROLL_EMAIL_FROM` | Verified sender, e.g. `ScholarScroll <library@yourdomain.com>` | falls back to `SCHOLARSCROLL_SMTP_FROM` |
+| `SCHOLARSCROLL_EMAIL_API_PROXY` | Optional HTTP proxy for the API call (for example `http://proxy.server:3128` on PythonAnywhere's free plan) | environment proxy |
+| `SCHOLARSCROLL_SMTP_HOST` | SMTP fallback host for email delivery (blocked on PythonAnywhere free accounts) | unset |
 | `SCHOLARSCROLL_SMTP_PORT` | SMTP port | `25` |
 | `SCHOLARSCROLL_SMTP_USER` | SMTP username | unset |
 | `SCHOLARSCROLL_SMTP_PASSWORD` | SMTP password | unset |
@@ -271,11 +276,11 @@ Backend environment variables:
 
 > **Set the owner credentials before a production launch.** The defaults are demo values published in this README. The owner can read every account's data, so use a long unique password and keep the backend on HTTPS.
 
-**Public-host safeguards.** On a deployed server (`SCHOLARSCROLL_SEED_DEMO=0`) the owner account is the only seeded account, anonymous visitors cannot self-register as librarians unless they enter `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE`, and the account-recovery OTP is never returned in an API response — it is only emailed over SMTP, so without SMTP configured the OTP endpoint returns `503 otp_unavailable`. Repeated failed sign-ins are throttled in memory (10 failures per email per 15 minutes).
+**Public-host safeguards.** On a deployed server (`SCHOLARSCROLL_SEED_DEMO=0`) the owner account is the only seeded account, anonymous visitors cannot self-register as librarians unless they enter `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE`, and the account-recovery OTP is never returned in an API response — it is only emailed through the HTTPS email API (or SMTP when available), so with neither configured the OTP endpoint returns `503 otp_unavailable`. The recovery screen on the site asks the security question first; both recovery methods now call the server when it is reachable, so they work on a new device. Repeated failed sign-ins are throttled in memory (10 failures per email per 15 minutes).
 
 **Automatic backups.** Every running server keeps one consistent SQLite snapshot per day using SQLite's online backup API, written to `<backup dir>/scholarscroll-YYYY-MM-DD.sqlite3` and rotated to the newest `SCHOLARSCROLL_BACKUP_KEEP` files. Each request checks the date at most once every five minutes, so it works on WSGI hosts such as PythonAnywhere without cron. To restore, stop the web app, copy the chosen snapshot over the live `scholarscroll.sqlite3` (and remove any `-wal`/`-shm` sides files), then reload. Snapshots live on the same disk as the database, so periodically download one to a safe off-site location via the host's file browser or the vault's **Download all data** export.
 
-**Tests.** Backend regression tests cover the vault guard, public-host librarian sign-up refusal, invite codes, OTP non-disclosure, login throttling and backup rotation. Run them with:
+**Tests.** Backend regression tests cover the vault guard, public-host librarian sign-up refusal, invite codes, OTP non-disclosure, login throttling, backup rotation and HTTPS email API delivery (using a local mock endpoint, so no provider account is needed). Run them with:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -339,6 +344,18 @@ Live layout on the host:
 ```
 
 The WSGI file holds the private owner password, `SCHOLARSCROLL_OWNER_EMAIL`, `SCHOLARSCROLL_DATA_DIR`, `SCHOLARSCROLL_SEED_DEMO=0`, `SCHOLARSCROLL_OTP_ECHO=0` and `SCHOLARSCROLL_LIBRARIAN_INVITE_CODE`. It is **not** in this repository. `force_https` is enabled on the web app. The invite code is what lets the owner create additional librarian accounts through the normal registration form; rotate it in the WSGI file and reload the web app if it leaks.
+
+**Email on PythonAnywhere's free plan.** Free accounts cannot open outbound SMTP connections, so the backend sends OTP codes and academic reminders through an HTTPS email API instead (Resend, Brevo or Mailtrap are on PythonAnywhere's allowlist). Create a provider account, verify a sender domain/address, then add to the WSGI file:
+
+```python
+os.environ["SCHOLARSCROLL_EMAIL_API_PROVIDER"] = "resend"  # or brevo / mailtrap
+os.environ["SCHOLARSCROLL_EMAIL_API_KEY"] = "your-provider-api-key"
+os.environ["SCHOLARSCROLL_EMAIL_FROM"] = "ScholarScroll <library@yourdomain.com>"
+# If the provider call reports a connection error, route it via PythonAnywhere's proxy:
+os.environ["SCHOLARSCROLL_EMAIL_API_PROXY"] = "http://proxy.server:3128"
+```
+
+Reload the web app, then check `GET /api/health` (`emailDelivery` should read `api`) and request a recovery code from a test account. Do not paste the provider key into chat, commits or the front end; keep it only in the WSGI file. Without these variables, reminders are recorded as `simulated` and the OTP endpoint returns `503 otp_unavailable`.
 
 To rebuild the same deployment from scratch:
 

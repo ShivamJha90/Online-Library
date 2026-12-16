@@ -2368,6 +2368,8 @@
       this.modal.onClose = () => this.stopAuthTimers();
       this.toast = new ToastController(document.querySelector("#toast-region"));
       this.recoveryEmail = "";
+      this.recoveryMode = "local";
+      this.recoveryServerOtp = null;
       this.recoveryTimer = null;
       this.passwordRevealTimer = null;
       this.revealedPassword = "";
@@ -4338,7 +4340,7 @@
       }
       if (form.dataset.form === "forgot-email") {
         event.preventDefault();
-        this.submitForgotEmail(form);
+        await this.submitForgotEmail(form);
       }
       if (form.dataset.form === "forgot-question") {
         event.preventDefault();
@@ -4520,9 +4522,15 @@
       this.passwordRevealTimer = null;
     }
 
-    openLogin() {
+    resetRecoveryState() {
       this.stopAuthTimers();
+      this.recoveryMode = "local";
       this.recoveryEmail = "";
+      this.recoveryServerOtp = null;
+    }
+
+    openLogin() {
+      this.resetRecoveryState();
       const server = Boolean(this.backend?.available);
       this.modal.open(`
         <div class="login-layout">
@@ -4573,11 +4581,10 @@
     }
 
     openForgotPassword() {
-      this.stopAuthTimers();
-      this.recoveryEmail = "";
+      this.resetRecoveryState();
       this.modal.open(`
         <div class="login-layout">
-          <div class="login-intro"><span class="login-mark">?</span><p class="page-kicker">Account recovery</p><h2 id="dialog-title">Forgot your password?</h2><p>First verify your security answer. If that fails, ScholarScroll sends a one-time code to your registered email.</p></div>
+          <div class="login-intro"><span class="login-mark">?</span><p class="page-kicker">Account recovery</p><h2 id="dialog-title">Forgot your password?</h2><p>First verify your security answer. If that fails, you can send a one-time code to your registered email.</p></div>
           <form class="auth-form" data-form="forgot-email">
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
             <p class="form-error" id="forgot-email-error" role="alert"></p>
@@ -4610,29 +4617,91 @@
       `, "input[name='securityAnswer']");
     }
 
-    submitForgotEmail(form) {
+    setRecoveryError(message) {
+      const element = document.querySelector("#forgot-otp-error, #forgot-question-error, #forgot-email-error");
+      if (element) element.textContent = message;
+      else this.toast.show(message, "error", 6000);
+    }
+
+    serverOtpState(payload) {
+      const expiresAt = Date.parse(payload?.expiresAt || "");
+      return {
+        sentCount: Number(payload?.sentCount) || 0,
+        remaining: Number(payload?.remaining) || 0,
+        expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 3 * 60 * 1000,
+        lastSentAt: Date.now(),
+        delivery: payload?.delivery || "",
+        demoCode: payload?.otp ? String(payload.otp) : ""
+      };
+    }
+
+    async submitForgotEmail(form) {
       const error = form.querySelector("#forgot-email-error");
+      const submit = form.querySelector("button[type='submit']");
       const email = String(new FormData(form).get("email") || "").trim().toLowerCase();
-      const account = this.auth.findAccount(email);
       if (error) error.textContent = "";
-      if (!account) {
-        if (error) error.textContent = "No ScholarScroll account uses that email address.";
-        return;
+      if (!email) return;
+      if (submit) { submit.disabled = true; submit.textContent = "Checking…"; }
+      try {
+        if (this.backend?.available) {
+          try {
+            const serverAccount = await this.backend.recoveryQuestion(email);
+            this.stopAuthTimers();
+            this.recoveryMode = "server";
+            this.recoveryEmail = email;
+            this.recoveryServerOtp = null;
+            if (serverAccount?.hasSecurityQuestion === false) {
+              await this.startOtpRecovery({
+                message: "This account has no security question saved, so we sent a one-time code to your email instead."
+              });
+              return;
+            }
+            this.openSecurityQuestion({
+              email,
+              securityQuestion: serverAccount?.securityQuestion || ""
+            });
+            return;
+          } catch (serverError) {
+            if (serverError?.code === "account_locked") {
+              this.showRecoveryLock({ email });
+              return;
+            }
+            if (serverError?.status === 429) {
+              if (error) error.textContent = serverError.message;
+              return;
+            }
+            // 404 means the account is local-only (or does not exist); a
+            // network failure means the device mirror is all we have.
+            if (serverError?.status !== 404 && serverError?.status !== null) {
+              if (error) error.textContent = serverError.message;
+              return;
+            }
+          }
+        }
+        this.stopAuthTimers();
+        this.recoveryMode = "local";
+        this.recoveryEmail = email;
+        const account = this.auth.findAccount(email);
+        if (!account) {
+          if (error) error.textContent = "No ScholarScroll account uses that email address.";
+          return;
+        }
+        if (this.store.accountLockedUntil(account.email)) {
+          this.showRecoveryLock(account);
+          return;
+        }
+        const record = this.store.authRecoveryFor(account.email);
+        // A reader who already failed once (or already has an OTP) should not be
+        // asked the same question again: the next request goes straight to a
+        // one-time code, as the recovery policy promises.
+        if ((Number(record.failedAttempts) || 0) > 0 || (Number(record.otpSentCount) || 0) > 0) {
+          await this.startOtpRecovery({ force: true, message: "You already tried this account. A one-time code is being used instead." });
+          return;
+        }
+        this.openSecurityQuestion(account);
+      } finally {
+        if (submit) { submit.disabled = false; submit.textContent = "Continue"; }
       }
-      this.recoveryEmail = account.email;
-      if (this.store.accountLockedUntil(account.email)) {
-        this.showRecoveryLock(account);
-        return;
-      }
-      const record = this.store.authRecoveryFor(account.email);
-      // A reader who already failed once (or already has an OTP) should not be
-      // asked the same question again: the next request goes straight to a
-      // one-time code, as the recovery policy promises.
-      if ((Number(record.failedAttempts) || 0) > 0 || (Number(record.otpSentCount) || 0) > 0) {
-        this.startOtpRecovery({ force: true, message: "You already tried this account. A one-time code is being used instead." });
-        return;
-      }
-      this.openSecurityQuestion(account);
     }
 
     recordAuthFailure(email) {
@@ -4659,14 +4728,29 @@
       const status = form.querySelector("#forgot-question-status");
       const email = this.recoveryEmail || String(new FormData(form).get("email") || "").trim().toLowerCase();
       const answer = new FormData(form).get("securityAnswer");
-      const account = this.auth.findAccount(email);
+      const submit = form.querySelector("button[type='submit']");
       if (error) error.textContent = "";
+      if (this.recoveryMode === "server") {
+        if (submit) { submit.disabled = true; submit.textContent = "Checking…"; }
+        try {
+          const result = await this.backend.recoveryVerify({ email, securityAnswer: String(answer || "") });
+          await this.completeServerRecovery(result, email);
+        } catch (recoveryError) {
+          if (recoveryError?.code === "account_locked") {
+            this.showRecoveryLock({ email });
+            return;
+          }
+          if (error) error.textContent = recoveryError?.message || "Your answer could not be verified. Try again.";
+          if (submit) { submit.disabled = false; submit.textContent = "Answer and sign in"; }
+        }
+        return;
+      }
+      const account = this.auth.findAccount(email);
       if (!account || this.store.accountLockedUntil(email)) {
         if (account) this.showRecoveryLock(account);
         else if (error) error.textContent = "This account is no longer available.";
         return;
       }
-      const submit = form.querySelector("button[type='submit']");
       submit.disabled = true;
       submit.textContent = "Checking…";
       try {
@@ -4732,7 +4816,87 @@
       return result;
     }
 
+    async requestServerOtp(message = "") {
+      const email = this.recoveryEmail;
+      if (!email) {
+        this.openForgotPassword();
+        return;
+      }
+      if (!this.backend?.available) {
+        this.setRecoveryError("The ScholarScroll server is not reachable right now. Check your connection and try again.");
+        return;
+      }
+      try {
+        const payload = await this.backend.recoveryRequestOtp(email);
+        this.recoveryServerOtp = this.serverOtpState(payload);
+        this.openServerOtpStep(message || `A one-time code has been sent to ${email}.`);
+      } catch (otpError) {
+        if (otpError?.code === "account_locked") {
+          this.showRecoveryLock({ email });
+          return;
+        }
+        this.setRecoveryError(otpError?.message || "The one-time code could not be sent. Try again later.");
+      }
+    }
+
+    openServerOtpStep(message) {
+      this.stopAuthTimers();
+      const email = this.recoveryEmail;
+      const state = this.recoveryServerOtp || {};
+      const remainingSec = Math.max(0, Math.ceil(((Number(state.expiresAt) || 0) - Date.now()) / 1000));
+      const left = Number(state.remaining) || 0;
+      const secondsLeft = this.formatSeconds(remainingSec);
+      const demoBox = state.demoCode ? `
+            <div class="otp-demo-box" id="otp-demo-box">
+              <span>Local test inbox · ${escapeHTML(email)}</span>
+              <strong data-otp-code>${escapeHTML(state.demoCode)}</strong>
+              <small data-otp-expiry>Valid for ${secondsLeft}</small>
+            </div>` : "";
+      this.modal.open(`
+        <div class="login-layout">
+          <div class="login-intro recovery-intro"><span class="login-mark">OTP</span><p class="page-kicker">One-time code</p><h2 id="dialog-title">Check your inbox</h2><p>We sent a 6-digit code to <b>${escapeHTML(email)}</b>. It expires in <b data-otp-expiry>${secondsLeft}</b>.</p><p class="auth-hint">Enter the code from the email. You can request ${left} more ${pluralize(left, "code")} at 30-second intervals. If it is missing, check your spam folder.</p></div>
+          <form class="auth-form" data-form="forgot-otp">
+            <input type="hidden" name="email" value="${escapeHTML(email)}">
+            ${demoBox}
+            <p class="auth-status">${escapeHTML(message || "")}</p>
+            <label>Enter the 6-digit code<input class="form-control" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required></label>
+            <p class="form-error" id="forgot-otp-error" role="alert"></p>
+            <button class="button" type="submit">Verify and sign in</button>
+            <button class="button button-secondary" type="button" id="forgot-resend" data-action="forgot-resend-otp">Send another code${left > 0 ? ` (${left} left)` : ""}</button>
+            <button class="button button-secondary" type="button" data-action="forgot-back">Use a different account</button>
+          </form>
+        </div>
+      `, "input[name='otp']");
+      this.startServerRecoveryClock();
+    }
+
+    startServerRecoveryClock() {
+      window.clearInterval(this.recoveryTimer);
+      const tick = () => {
+        const state = this.recoveryServerOtp || {};
+        const remaining = Math.max(0, Math.ceil(((Number(state.expiresAt) || 0) - Date.now()) / 1000));
+        document.querySelectorAll("[data-otp-expiry]").forEach((element) => {
+          element.textContent = remaining > 0 ? (element.tagName === "SMALL" ? `Valid for ${this.formatSeconds(remaining)}` : this.formatSeconds(remaining)) : "Expired";
+        });
+        const box = document.querySelector("#otp-demo-box");
+        if (box) box.classList.toggle("is-expired", remaining <= 0);
+        const resend = document.querySelector("#forgot-resend");
+        if (resend) {
+          const left = Number(state.remaining) || 0;
+          const cooldown = Math.max(0, Math.ceil((30 * 1000 - (Date.now() - (Number(state.lastSentAt) || 0))) / 1000));
+          resend.disabled = left <= 0 || cooldown > 0;
+          resend.textContent = left <= 0 ? "No more codes available" : cooldown > 0 ? `Send another code in ${cooldown}s` : `Send another code (${left} left)`;
+        }
+      };
+      tick();
+      this.recoveryTimer = window.setInterval(tick, 1000);
+    }
+
     async startOtpRecovery({ force = true, message = "" } = {}) {
+      if (this.recoveryMode === "server") {
+        await this.requestServerOtp(message);
+        return;
+      }
       const email = this.recoveryEmail;
       const account = this.auth.findAccount(email);
       if (!account) {
@@ -4827,6 +4991,21 @@
     }
 
     async resendOtp() {
+      if (this.recoveryMode === "server") {
+        const state = this.recoveryServerOtp || {};
+        const cooldown = Math.max(0, Math.ceil((30 * 1000 - (Date.now() - (Number(state.lastSentAt) || 0))) / 1000));
+        const error = document.querySelector("#forgot-otp-error");
+        if (cooldown > 0) {
+          if (error) error.textContent = `Please wait ${cooldown} seconds before requesting another code.`;
+          return;
+        }
+        if ((Number(state.remaining) || 0) <= 0) {
+          if (error) error.textContent = "No more codes are available for this account today.";
+          return;
+        }
+        await this.requestServerOtp("A new one-time code has been sent to your registered email.");
+        return;
+      }
       const email = this.recoveryEmail;
       const account = this.auth.findAccount(email);
       if (!account) return;
@@ -4851,9 +5030,25 @@
     async submitForgotOtp(form) {
       const error = form.querySelector("#forgot-otp-error");
       const email = this.recoveryEmail || String(new FormData(form).get("email") || "").trim().toLowerCase();
-      const account = this.auth.findAccount(email);
       const entered = String(new FormData(form).get("otp") || "").trim();
       if (error) error.textContent = "";
+      if (this.recoveryMode === "server") {
+        const submit = form.querySelector("button[type='submit']");
+        if (submit) { submit.disabled = true; submit.textContent = "Verifying…"; }
+        try {
+          const result = await this.backend.recoveryVerifyOtp({ email, otp: entered });
+          await this.completeServerRecovery(result, email);
+        } catch (verifyError) {
+          if (verifyError?.code === "account_locked") {
+            this.showRecoveryLock({ email });
+            return;
+          }
+          if (error) error.textContent = verifyError?.message || "That code could not be verified. Request another one.";
+          if (submit) { submit.disabled = false; submit.textContent = "Verify and sign in"; }
+        }
+        return;
+      }
+      const account = this.auth.findAccount(email);
       if (!account) {
         if (error) error.textContent = "This account is no longer available.";
         return;
@@ -4907,6 +5102,40 @@
           <p class="auth-hint">Signed in on another device? Your librarian can read the saved password from the member record.</p>
         </div>
       `, "[data-action='open-login']");
+    }
+
+    async completeServerRecovery(result, email) {
+      const password = String(result?.password || "");
+      const serverUser = result?.user || {};
+      if (!password) {
+        throw new Error("The saved password is unavailable on the server. Ask your librarian for help.");
+      }
+      const loginResult = await this.backend.login({
+        email,
+        password,
+        deviceId: this.store.deviceId(),
+        deviceLabel: this.store.deviceLabel()
+      });
+      const user = loginResult.user || serverUser;
+      this.store.clearAuthRecovery(email);
+      try {
+        const passwordHash = await this.auth.hash(password);
+        this.store.addLocalAccount({
+          ...user,
+          passwordHash,
+          securityQuestion: user.securityQuestion || this.authQuestionFor({}),
+          securityAnswerHash: "",
+          recoveryPassword: password,
+          server: true
+        });
+      } catch {
+        /* The server session is authoritative; the local mirror is best effort. */
+      }
+      const signedIn = this.enterServerSession(loginResult);
+      this.finishSignIn(signedIn, { server: true, evicted: loginResult.evictedDevices });
+      this.recoveryMode = "local";
+      this.recoveryServerOtp = null;
+      this.showRecoveredPassword(password, signedIn);
     }
 
     async signInFromRecovery(account) {
