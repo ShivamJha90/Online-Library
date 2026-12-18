@@ -2451,7 +2451,7 @@
       };
 
       this.routes = {
-        store: { title: "ScholarScroll · Live Public Library", description: "Search 79,000+ public-domain books, read securely in the browser, and keep notes and progress.", public: true, sidebar: null, header: "store", render: () => this.renderStorefront() },
+        store: { title: "ScholarScroll · Live Public Library", description: "Search Project Gutenberg classics, read securely in the browser, and keep notes and progress.", public: true, sidebar: null, header: "store", render: () => this.renderStorefront() },
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
         academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
@@ -5875,7 +5875,7 @@
       return `
         <section class="storefront-page">
           <div class="storefront-hero">
-            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and 79,000+ free books.</em></h1><p>Search the full Gutendex collection in real time. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><div class="hero-library-stat"><strong>${this.catalog.totalCount ? this.catalog.totalCount.toLocaleString() : "79,000+"}</strong><span>public-domain editions</span><small>Metadata updates directly from Gutendex</small></div>
+            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and free books to read.</em></h1><p>Search Project Gutenberg's live catalog through Gutendex. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><div class="hero-library-stat"><strong>Live</strong><span>Project Gutenberg catalog</span><small>Search results load on demand via Gutendex</small></div>
           </div>
           ${this.catalogNoticeMarkup()}
           ${query ? this.renderSearchSection(query) : `
@@ -5910,7 +5910,7 @@
             </a>
             <a class="pulse-card pulse-card-blue" href="#catalog" data-route-link>
               <span class="pulse-icon" aria-hidden="true">✦</span>
-              <span class="pulse-copy"><strong>Live classics</strong><small>79,000+ public-domain books</small></span>
+              <span class="pulse-copy"><strong>Live classics</strong><small>Project Gutenberg via Gutendex</small></span>
               <span class="pulse-go" aria-hidden="true">Explore <span>→</span></span>
             </a>
             <a class="pulse-card pulse-card-green" href="#premium" data-route-link>
@@ -6009,14 +6009,14 @@
             ? this.catalog.searchLanguage
               ? `${languageLabel} books`
               : `Books sorted by ${sortLabel}`
-            : "Browse public-domain books";
+            : "Browse Project Gutenberg books";
       const subtitle = query
-        ? (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.")
+        ? "Search results update live from Project Gutenberg through Gutendex."
         : showingTrack
           ? `${activeTrack.level || activeTrack.kicker} · ${this.booksForTrack(activeTrack.key).length} free ${pluralize(this.booksForTrack(activeTrack.key).length, "edition")} in this track.`
           : browsing
-            ? `${this.catalog.browseCount ? this.catalog.browseCount.toLocaleString() : "Live"} ${pluralize(this.catalog.browseCount, "record")} from Gutendex · ${sortLabel}.`
-            : (this.catalog.totalCount ? `${this.catalog.totalCount.toLocaleString()} records available through the public API.` : "Real-time metadata from Project Gutenberg.");
+            ? `Live results from Project Gutenberg via Gutendex · ${sortLabel}.`
+            : "Live metadata fetched from Project Gutenberg through Gutendex; books load on demand.";
       return `
         <section class="content-page live-catalog-page${showingTrack ? " has-reading-track" : ""}">
           <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : showingTrack ? '<button class="button button-secondary button-small" type="button" data-action="clear-track">All reading tracks</button>' : ""}</header>
@@ -6079,7 +6079,7 @@
         : "";
       return `
         ${notice}
-        <div class="search-summary"><span>${this.catalog.browseLoading ? `${results.length.toLocaleString()} quick ${pluralize(results.length, "match", "matches")}` : `${this.catalog.browseCount.toLocaleString()} ${pluralize(this.catalog.browseCount, "record")}`} · ${languageLabel}</span><span>Showing ${results.length.toLocaleString()}</span></div>
+        <div class="search-summary"><span>${this.catalog.browseLoading ? `${results.length.toLocaleString()} quick ${pluralize(results.length, "match", "matches")}` : "Live results from Gutendex"} · ${languageLabel}</span><span>Showing ${results.length.toLocaleString()}</span></div>
         <div class="live-book-grid">${results.length ? results.map((book) => this.liveBookCard(book)).join("") : this.emptyState(`No ${languageLabel} books matched this sort order. Try another language or reset the filters.`)}</div>
         ${this.catalog.browseLoading ? '<p class="results-end">Checking the live catalog…</p>' : this.catalog.browseHasMore ? `<div class="load-more-row"><button class="button button-secondary" type="button" data-action="load-more" ${this.catalog.browseLoadingMore ? "disabled" : ""}>${this.catalog.browseLoadingMore ? "Loading more…" : "Load more books"}</button></div>` : results.length ? '<p class="results-end">End of results for this browse.</p>' : ""}
       `;
@@ -6119,10 +6119,9 @@
         });
       }
       const results = this.uniqueBooks([...extras, ...this.catalog.searchResults]);
-      const matchCount = Math.max(this.catalog.searchCount, results.length);
       if (!results.length) return this.noResultsMarkup(query);
       return `
-        <div class="search-summary"><span>${matchCount.toLocaleString()} matching ${pluralize(matchCount, "record")}</span><span>Showing ${results.length.toLocaleString()}</span></div>
+        <div class="search-summary"><span>Live search results from Gutendex</span><span>Showing ${results.length.toLocaleString()}</span></div>
         <div class="live-book-grid">${results.map((book) => this.liveBookCard(book)).join("")}</div>
         ${this.catalog.searchHasMore ? `<div class="load-more-row"><button class="button button-secondary" type="button" data-action="load-more" ${this.catalog.loadingMore ? "disabled" : ""}>${this.catalog.loadingMore ? "Loading more…" : "Load more results"}</button></div>` : '<p class="results-end">End of results for this search.</p>'}
       `;
@@ -6287,7 +6286,7 @@
               <section class="dashboard-section"><header class="section-heading"><h2>Previous reading</h2><span>${previous.length} ${pluralize(previous.length, "title")} · grouped by reading track</span></header><div class="track-reading-list">${this.trackedReadingMarkup(previous)}</div></section>
               <section class="dashboard-section"><header class="section-heading"><h2>Streak badges</h2><span>${streak.badges.length} of ${Config.STREAK_MILESTONES.length} unlocked</span></header>${this.badgeShelf(streak)}</section>
               <section class="dashboard-section"><header class="section-heading"><h2>Certificates</h2><span>${achievements.length} ${pluralize(achievements.length, "certificate")}</span></header>${this.certificateShelf(achievements, challenge)}</section>
-              ${query ? `<section class="dashboard-section"><header class="section-heading"><h2>Live search results</h2><span>${this.catalog.searchCount.toLocaleString()} matches</span></header>${this.renderSearchGrid()}</section>` : ""}
+              ${query ? `<section class="dashboard-section"><header class="section-heading"><h2>Live search results</h2><span>Loaded from Gutendex</span></header>${this.renderSearchGrid()}</section>` : ""}
               <section class="dashboard-section"><header class="section-heading"><h2>${query ? "More from your search" : "Recommended from Gutendex"}</h2><a href="#catalog" data-route-link>View all</a></header><div class="new-books-row">${this.catalog.loadingPopular ? this.loadingCards(5) : recommendations.slice(0, 5).map((book) => this.compactBookCard(book)).join("")}</div></section>
             </div>
             <aside class="discovery-column">
@@ -8494,7 +8493,7 @@
         <section class="content-page prose-page">
           <header class="page-intro"><div><p class="page-kicker">About</p><h1>A calmer way to read the classics</h1><p>ScholarScroll is a student-built library for public-domain books. It combines live catalog discovery, a free Hindi classics shelf and a distraction-free reader with progress tracking.</p></div></header>
           <div class="prose-grid">
-            <article class="prose-card"><h2>What it does</h2><p>Search more than 79,000 Project Gutenberg editions through Gutendex, read text editions in a protected reader, keep private notes and bookmarks, and store documents for offline reading.</p></article>
+            <article class="prose-card"><h2>What it does</h2><p>Search Project Gutenberg's live catalog through Gutendex, read available text editions in a protected reader, keep private notes and bookmarks, and store documents for offline reading. This site does not store the whole Gutenberg catalog; book details and texts are fetched on demand.</p></article>
             <article class="prose-card"><h2>हिंदी पुस्तकालय</h2><p>भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, सूरदास और प्रेमचंद सहित बीस सार्वजनिक-डोमेन हिंदी कृतियाँ — बिना शुल्क पढ़ें। पाठ Internet Archive से आते हैं और स्थानीय सर्वर उन्हें कैश करता है।</p></article>
             <article class="prose-card"><h2>Reading streaks &amp; badges</h2><p>Every day you read is recorded. Milestones at 1, 7, 30, 180 and 365 consecutive days unlock a badge carrying your name and a personal congratulation.</p></article>
             <article class="prose-card"><h2>Certificates &amp; vouchers</h2><p>Completing three books inside a seven-day window unlocks an Avid Reader certificate and a single-use discount voucher for the premium shelf. The QR code verifies the reading record but never contains the voucher code.</p></article>

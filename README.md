@@ -7,7 +7,7 @@
 ## Features
 
 ### Live catalog
-- Search **79,000+ Project Gutenberg editions** through the public [Gutendex](https://gutendex.com/) API.
+- Search Project Gutenberg's live catalog through the public [Gutendex](https://gutendex.com/) API. Book metadata and texts are fetched on demand rather than stored in this repository.
 - Predictive search suggestions blending local history and live catalog results.
 - Language and sorting filters that browse the catalog even without a search term, paginated results with "Load more", and URL-synced `#catalog?lang=fr&sort=ascending` deep links.
 - **Reading-track discovery.** Discover groups the bundled free editions into *Quick Reads*, *Classic Fiction*, *Student Growth & Ideas*, *History & Ideas*, *Academic* and *हिंदी साहित्य*, with URL-synced `#catalog?track=quick-reads` deep links. My Library groups previous reading and saved books by the same tracks.
