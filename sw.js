@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v81";
+const VERSION = "v82";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=81",
-  "./js/academic.js?v=81",
-  "./js/data.js?v=81",
-  "./js/api.js?v=81",
-  "./js/backend.js?v=81",
-  "./js/reader.js?v=81",
-  "./js/app.js?v=81",
-  "./js/vendor/qrcode.js?v=81",
+  "./css/styles.css?v=82",
+  "./js/academic.js?v=82",
+  "./js/data.js?v=82",
+  "./js/api.js?v=82",
+  "./js/backend.js?v=82",
+  "./js/reader.js?v=82",
+  "./js/app.js?v=82",
+  "./js/vendor/qrcode.js?v=82",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
@@ -96,7 +96,8 @@ const SHELL_ASSETS = [
   "./assets/favicon-32.png",
   "./assets/apple-touch-icon.png",
   "./assets/icon-192.png",
-  "./assets/icon-512.png"
+  "./assets/icon-512.png",
+  "./assets/library-reading-room.jpg"
 ];
 
 self.addEventListener("install", (event) => {

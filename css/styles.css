@@ -2996,7 +2996,7 @@ body.reader-mode {
   display: grid;
   min-height: 360px;
   overflow: hidden;
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.6fr);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 34%, 440px);
   align-items: center;
   gap: 46px;
   padding: clamp(38px, 6vw, 72px);
@@ -3056,38 +3056,35 @@ body.reader-mode {
   gap: 9px;
 }
 
-.hero-library-stat {
+.hero-library-art {
   position: relative;
   z-index: 2;
-  padding: 27px;
-  border: 1px solid rgba(242, 201, 76, 0.25);
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  aspect-ratio: 5 / 4;
+  border: 1px solid rgba(242, 201, 76, 0.28);
   border-radius: 21px;
-  background: rgba(9, 14, 21, 0.46);
+  background: #0b121c;
+  box-shadow: 0 24px 52px rgba(3, 8, 16, 0.46);
 }
 
-.hero-library-stat strong,
-.hero-library-stat span,
-.hero-library-stat small {
+.hero-library-art::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(8, 13, 21, 0.04) 40%, rgba(8, 13, 21, 0.34));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  content: "";
+  pointer-events: none;
+}
+
+.hero-library-art img {
   display: block;
-}
-
-.hero-library-stat strong {
-  color: var(--yellow-soft);
-  font-size: clamp(2rem, 4vw, 3.4rem);
-  letter-spacing: -0.05em;
-}
-
-.hero-library-stat span {
-  margin-top: 2px;
-  color: var(--text);
-  font-size: 0.7rem;
-  font-weight: 650;
-}
-
-.hero-library-stat small {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 0.54rem;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .store-section {
@@ -4420,8 +4417,8 @@ body.reader-mode {
     grid-template-columns: 1fr;
   }
 
-  .hero-library-stat {
-    max-width: 340px;
+  .hero-library-art {
+    max-width: 460px;
   }
 
   .reader-complete span {
@@ -4480,8 +4477,8 @@ body.reader-mode {
     border-radius: 21px;
   }
 
-  .hero-library-stat {
-    padding: 20px;
+  .hero-library-art {
+    border-radius: 15px;
   }
 
   .live-book-grid {
@@ -7939,19 +7936,9 @@ button.milestone-card:hover {
   color: #3a5678;
 }
 
-:root[data-theme="daylight"] .hero-library-stat {
+:root[data-theme="daylight"] .hero-library-art {
   border-color: rgba(45, 108, 223, 0.18);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 16px 34px rgba(31, 71, 131, 0.1);
-  backdrop-filter: blur(12px);
-}
-
-:root[data-theme="daylight"] .hero-library-stat strong {
-  color: #12315c;
-}
-
-:root[data-theme="daylight"] .hero-library-stat span {
-  color: #17355b;
+  box-shadow: 0 22px 44px rgba(31, 71, 131, 0.16);
 }
 
 :root[data-theme="daylight"] .store-section-heading h2 {

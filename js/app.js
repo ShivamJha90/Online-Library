@@ -5875,7 +5875,7 @@
       return `
         <section class="storefront-page">
           <div class="storefront-hero">
-            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and free books to read.</em></h1><p>Search Project Gutenberg's live catalog through Gutendex. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><div class="hero-library-stat"><strong>Live</strong><span>Project Gutenberg catalog</span><small>Search results load on demand via Gutendex</small></div>
+            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and free books to read.</em></h1><p>Search Project Gutenberg's live catalog through Gutendex. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><figure class="hero-library-art"><img src="assets/library-reading-room.jpg" width="1280" height="854" decoding="async" fetchpriority="high" alt="The Main Reading Room of the Library of Congress: arched windows, carved balconies, bookshelves and long reading desks glowing under warm lamps." /></figure>
           </div>
           ${this.catalogNoticeMarkup()}
           ${query ? this.renderSearchSection(query) : `
@@ -8516,6 +8516,7 @@
             <article class="prose-card"><h2>हिंदी स्रोत</h2><p>हिंदी कृतियाँ <a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive</a> के सार्वजनिक-डोमेन स्कैन से आती हैं, और मीराबाई जैसी कुछ कृतियाँ Wikisource से जुड़ी हैं। स्थानीय सर्वर पाठ को डाउनलोड और कैश करता है; मूल स्रोत लिंक हर कार्ड पर दिया गया है।</p></article>
             <article class="prose-card"><h2>Reader technology</h2><p>PDF documents are rendered with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener noreferrer">PDF.js</a>. QR codes are generated locally with the MIT-licensed <code>qrcode-generator</code> library, so certificate codes never leave your browser.</p></article>
             <article class="prose-card"><h2>Attribution &amp; takedown</h2><p>If you believe a work is presented incorrectly, contact the project maintainer with the title, source identifier and the nature of the concern. Public-domain status is always determined by the source archive and your local law.</p></article>
+            <article class="prose-card"><h2>Hero photograph</h2><p>The storefront photograph shows the Main Reading Room of the Library of Congress, photographed by Carol M. Highsmith for the Library of Congress and released as public domain.</p></article>
           </div>
         </section>
       `;
