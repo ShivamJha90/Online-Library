@@ -4885,8 +4885,9 @@
     },
     achievements: [],
     badges: [],
-    /* Paid premium access per member: an active monthly window, a lifetime
-       all-access flag, and lifetime unlocks for individual titles. */
+    /* Paid premium access per member: an active Complete Premium window,
+       timed single-book passes (plus legacy lifetime unlocks kept so no reader
+       loses access they already bought). */
     premiumAccess: {
       "student-maya": { monthlyUntil: null, lifetimeAll: false, books: {} },
       "admin-elena": { monthlyUntil: null, lifetimeAll: false, books: {} }
@@ -5071,31 +5072,34 @@
     /* Paid premium plans (local demo prices, Indian rupees). */
     PREMIUM_PLANS: [
       {
-        id: "monthly",
-        name: "Monthly access",
+        id: "single",
+        name: "Single book pass",
         price: 50,
+        priceSuffix: "for 2 weeks",
+        scope: "book",
+        durationDays: 14,
+        tagline: "One book for 2 weeks.",
+        detail: "Pick any one readable premium title and read it for 2 weeks (14 days)."
+      },
+      {
+        id: "monthly",
+        name: "Complete Premium · 1 month",
+        price: 150,
+        priceSuffix: "for 1 month",
         scope: "all",
         durationDays: 30,
-        tagline: "Every premium book for one month.",
-        detail: "One month of unlimited premium reading. Renews only when you choose."
+        tagline: "Complete Premium section for 1 month.",
+        detail: "Every premium book and PDF edition for 30 days. Renews only when you choose."
       },
       {
-        id: "single",
-        name: "Lifetime single book",
-        price: 150,
-        scope: "book",
-        durationDays: null,
-        tagline: "Own one premium title for life.",
-        detail: "Pick any one readable premium title and keep lifetime access to it."
-      },
-      {
-        id: "lifetime",
-        name: "Lifetime all-access",
+        id: "yearly",
+        name: "Complete Premium · 1 year",
         price: 1000,
+        priceSuffix: "for 1 year",
         scope: "all",
-        durationDays: null,
-        tagline: "Every premium book, forever.",
-        detail: "One payment for lifetime access to the entire premium shelf."
+        durationDays: 365,
+        tagline: "Complete Premium section for 1 year.",
+        detail: "Every premium book and PDF edition for 365 days. One payment, no auto-renewal."
       }
     ],
     VOUCHER_PERCENTS: [10, 20, 30, 40, 50],

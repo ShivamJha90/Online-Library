@@ -511,7 +511,13 @@
         if (candidate.books && typeof candidate.books === "object") {
           Object.entries(candidate.books).forEach(([key, record]) => {
             if (!key || !record || typeof record !== "object") return;
-            books[key] = { ...record, lifetime: true };
+            const expiresAt = dateValue(record.expiresAt) !== null ? record.expiresAt : null;
+            const lifetime = Boolean(record.lifetime) || !expiresAt;
+            books[key] = {
+              ...record,
+              lifetime,
+              expiresAt: lifetime ? null : expiresAt
+            };
           });
         }
         // Earlier local builds used voucher unlocks. Preserve them as lifetime
@@ -1801,16 +1807,39 @@
         : { monthlyUntil: null, lifetimeAll: false, books: {} };
     }
 
+    bookAccessActive(record, now = Date.now()) {
+      if (!record || typeof record !== "object") return false;
+      if (record.lifetime || !record.expiresAt) return true;
+      const expires = dateValue(record.expiresAt);
+      return expires !== null && expires > now;
+    }
+
+    activeBookKeys(access, now = Date.now()) {
+      return Object.entries(access?.books || {})
+        .filter(([, record]) => this.bookAccessActive(record, now))
+        .map(([key]) => key);
+    }
+
     premiumAccessStatus(userId = this.currentUser?.id) {
       const access = this.premiumAccessFor(userId);
+      const now = Date.now();
       const monthlyUntilValue = dateValue(access.monthlyUntil);
-      const monthlyActive = monthlyUntilValue !== null && monthlyUntilValue > Date.now();
-      const bookKeys = Object.keys(access.books || {});
+      const monthlyActive = monthlyUntilValue !== null && monthlyUntilValue > now;
+      const bookKeys = this.activeBookKeys(access, now);
+      const activeBooks = bookKeys.map((key) => access.books[key]);
+      const lifetimeBookCount = activeBooks.filter((record) => record.lifetime || !record.expiresAt).length;
       const active = Boolean(access.lifetimeAll) || monthlyActive || bookKeys.length > 0;
       let label = "No premium access yet";
       if (access.lifetimeAll) label = "Lifetime all-access";
-      else if (monthlyActive) label = `Monthly access · until ${formatDate(access.monthlyUntil)}`;
-      else if (bookKeys.length) label = `${bookKeys.length} lifetime ${pluralize(bookKeys.length, "book")}`;
+      else if (monthlyActive) label = `Complete Premium · until ${formatDate(access.monthlyUntil)}`;
+      else if (bookKeys.length) {
+        if (lifetimeBookCount === bookKeys.length) {
+          label = `${bookKeys.length} lifetime ${pluralize(bookKeys.length, "book")}`;
+        } else {
+          const latest = Math.max(...activeBooks.map((record) => dateValue(record.expiresAt) || 0));
+          label = `${bookKeys.length} book ${pluralize(bookKeys.length, "pass", "passes")} · until ${formatDate(new Date(latest).toISOString())}`;
+        }
+      }
       return {
         active,
         lifetimeAll: Boolean(access.lifetimeAll),
@@ -1830,7 +1859,7 @@
       if (access.lifetimeAll) return true;
       const monthlyUntilValue = dateValue(access.monthlyUntil);
       if (monthlyUntilValue !== null && monthlyUntilValue > Date.now()) return true;
-      return Boolean(access.books?.[bookKey]);
+      return this.bookAccessActive(access.books?.[bookKey]);
     }
 
     /* Compatibility aliases used by older UI code. */
@@ -1839,7 +1868,7 @@
     }
 
     premiumUnlockCount(userId = this.currentUser?.id) {
-      return Object.keys(this.premiumAccessFor(userId).books || {}).length;
+      return this.activeBookKeys(this.premiumAccessFor(userId)).length;
     }
 
     planById(planId) {
@@ -1938,7 +1967,8 @@
       if (plan.scope === "book") {
         book = this.premiumBook(options.bookKey);
         if (!book || !book.reader) return { ok: false, error: "Choose a readable premium book first." };
-        if (access.lifetimeAll || access.books?.[book.key]) {
+        const existing = access.books?.[book.key];
+        if (access.lifetimeAll || (existing && (existing.lifetime || !existing.expiresAt))) {
           return { ok: false, error: "You already have lifetime access to this book." };
         }
       } else if (access.lifetimeAll) {
@@ -1967,14 +1997,18 @@
         state.premiumAccess[userId] ||= { monthlyUntil: null, lifetimeAll: false, books: {} };
         const access = state.premiumAccess[userId];
         access.books ||= {};
-        if (quote.plan.id === "monthly") {
+        if (quote.plan.scope === "all") {
           const base = Math.max(Date.now(), dateValue(access.monthlyUntil) || 0);
           access.monthlyUntil = new Date(base + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString();
-        } else if (quote.plan.id === "lifetime") {
-          access.lifetimeAll = true;
         } else if (quote.book) {
+          const existing = access.books[quote.book.key];
+          const base = Math.max(
+            Date.now(),
+            existing && !existing.lifetime && dateValue(existing.expiresAt) ? dateValue(existing.expiresAt) : 0
+          );
           access.books[quote.book.key] = {
-            lifetime: true,
+            lifetime: false,
+            expiresAt: new Date(base + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString(),
             plan: "single",
             purchasedAt: now,
             pricePaid: quote.total
@@ -2455,7 +2489,7 @@
         catalog: { title: "Live Catalog · ScholarScroll", description: "Browse and search the live Project Gutenberg catalog through Gutendex.", public: true, sidebar: "catalog", header: "catalog", render: () => this.renderCatalog() },
         academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
-        premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with monthly, single-book and lifetime access.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
+        premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with a 2-week single-book pass, 1-month Complete Premium or 1-year Complete Premium.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
         hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
         bookmarks: { title: "Saved Books · ScholarScroll", description: "Your personal saved-book collection.", auth: true, sidebar: "bookmarks", header: null, render: () => this.renderBookmarks() },
@@ -5691,7 +5725,7 @@
       }
       if (book.premium && !this.store.hasPremiumAccess(book.key)) {
         this.router.navigate("premium", true);
-        this.toast.show("That premium title needs an active plan or a lifetime unlock.", "warning", 6000);
+        this.toast.show("That premium title needs an active premium plan or book pass.", "warning", 6000);
         return;
       }
       if (this.premiumEditionNeedsBackend(book)) {
@@ -6294,7 +6328,7 @@
               ${this.challengeCard(challenge)}
               ${this.readingTrackMiniList()}
               <section class="dashboard-section"><header class="section-heading"><h2>New public-domain books</h2><span>Live</span></header><div class="special-list">${this.catalog.loadingNewest ? this.loadingCards(3) : this.catalog.newest.slice(0, 4).map((book) => this.listBookCard(book)).join("")}</div></section>
-              <section class="dashboard-section premium-teaser"><header class="section-heading"><h2>Premium shelf</h2><a href="#premium" data-route-link>Open</a></header><p class="dashboard-note">${premiumTotal} curated ${pluralize(premiumTotal, "title")} · monthly, single-book or lifetime access.</p><a class="button button-secondary button-small" href="#premium" data-route-link>Visit premium books</a></section>
+              <section class="dashboard-section premium-teaser"><header class="section-heading"><h2>Premium shelf</h2><a href="#premium" data-route-link>Open</a></header><p class="dashboard-note">${premiumTotal} curated ${pluralize(premiumTotal, "title")} · 2-week single-book pass, 1-month or 1-year Complete Premium.</p><a class="button button-secondary button-small" href="#premium" data-route-link>Visit premium books</a></section>
               <section class="dashboard-section hindi-teaser"><header class="section-heading"><h2>हिंदी पुस्तकालय</h2><a href="#hindi" data-route-link>खोलें</a></header><p class="dashboard-note">गीता, रामायण, महाभारत, पुराण, कबीर और प्रेमचंद — ${(Config.HINDI_BOOKS || []).length} मुफ़्त हिंदी कृतियाँ।</p><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी में पढ़ें</a></section>
               <section class="dashboard-section"><header class="section-heading"><h2>Your saved books</h2><a href="#bookmarks" data-route-link>Open</a></header><p class="dashboard-note">${saved.length} saved ${pluralize(saved.length, "title")} · Notes and reader positions are stored on this device.</p></section>
             </aside>
@@ -6500,10 +6534,12 @@
       const planNote = user
         ? (status.active ? `Your access: ${escapeHTML(status.label)}` : "No active premium access yet.")
         : "Sign in to choose a plan.";
+      const planKickers = { single: "One book", monthly: "Complete section", yearly: "Best value" };
+      const actionLabels = { single: "Pick a title", monthly: "Get 1 month", yearly: "Get 1 year" };
       const planButton = (plan) => {
-        const label = plan.id === "single" ? "Choose a book below" : `Get ${plan.name.toLowerCase()}`;
-        if (plan.id === "single") {
-          return `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="premium-shelf">Pick a title · ₹${plan.price}</button>`;
+        const label = actionLabels[plan.id] || `Get ${plan.name}`;
+        if (plan.scope === "book") {
+          return `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="premium-shelf">${escapeHTML(label)} · ₹${plan.price}</button>`;
         }
         return user
           ? `<button class="button" type="button" data-action="buy-plan" data-plan="${plan.id}">${escapeHTML(label)} · ₹${plan.price}</button>`
@@ -6515,7 +6551,7 @@
             <div class="premium-hero-copy">
               <p class="page-kicker">Members' reading room</p>
               <h1>Premium books</h1>
-              <p class="premium-lede">A curated shelf of public-domain essentials and supplied PDF editions — philosophy, classics, cognition, mindset and money. Choose a monthly pass, a single lifetime title, or lifetime access to the whole shelf.</p>
+              <p class="premium-lede">A curated shelf of public-domain essentials and supplied PDF editions — philosophy, classics, cognition, mindset and money. Choose one book for two weeks, the complete Premium section for one month, or the complete Premium section for one year.</p>
               <div class="premium-hero-actions">
                 <a class="button button-secondary" href="#catalog" data-route-link>Browse the free catalog</a>
                 ${user
@@ -6552,10 +6588,10 @@
             </header>
             <div class="plan-grid">
               ${Config.PREMIUM_PLANS.map((plan) => `
-                <article class="plan-card ${plan.id === "lifetime" ? "plan-card-featured" : ""}">
-                  <span class="page-kicker">${plan.id === "monthly" ? "Short-term" : plan.id === "single" ? "One title" : "Best value"}</span>
+                <article class="plan-card ${plan.id === "yearly" ? "plan-card-featured" : ""}">
+                  <span class="page-kicker">${planKickers[plan.id] || "Premium"}</span>
                   <h3>${escapeHTML(plan.name)}</h3>
-                  <p class="plan-price"><strong>₹${plan.price}</strong><span>${plan.id === "monthly" ? "/ month" : "one time"}</span></p>
+                  <p class="plan-price"><strong>₹${plan.price}</strong><span>${escapeHTML(plan.priceSuffix || "")}</span></p>
                   <p class="plan-tagline">${escapeHTML(plan.tagline)}</p>
                   <p class="plan-detail">${escapeHTML(plan.detail)}</p>
                   ${planButton(plan)}
@@ -6636,10 +6672,24 @@
       const edition = book.collection === "Reader editions" ? "PDF edition" : "Gutenberg text";
       const unlocked = Boolean(user && this.store.hasPremiumAccess(book.key));
       const status = user ? this.store.premiumAccessStatus() : null;
+      const access = user ? this.store.premiumAccessFor(user.id) : null;
+      const bookRecord = access?.books?.[book.key] || null;
+      const bookPassActive = Boolean(bookRecord && this.store.bookAccessActive(bookRecord));
+      const legacyBookLifetime = Boolean(status?.lifetimeAll || (bookPassActive && (bookRecord.lifetime || !bookRecord.expiresAt)));
       const needsBackend = this.premiumEditionNeedsBackend(book);
       const accessLabel = unlocked
-        ? (status?.lifetimeAll || status?.bookKeys?.includes(book.key) ? "Lifetime access" : "Monthly access")
+        ? (legacyBookLifetime ? "Lifetime access" : status?.monthlyActive ? "Complete Premium" : bookPassActive ? "Book pass" : "Premium")
         : "Premium";
+      const includedLabel = unlocked
+        ? (legacyBookLifetime
+            ? "Included for life"
+            : bookPassActive
+              ? `Access until ${formatDate(bookRecord.expiresAt)}`
+              : status?.monthlyActive
+                ? `Complete Premium until ${formatDate(status.monthlyUntil)}`
+                : "Included in your access")
+        : "Premium access required";
+      const singlePlan = this.store.planById("single");
       return `
         <article class="premium-card ${unlocked ? "is-open" : "is-locked"} ${needsBackend ? "is-backend-only" : ""}">
           <div class="premium-cover-stage">
@@ -6652,13 +6702,13 @@
             <p class="premium-author">${escapeHTML(book.author)}</p>
             <p class="premium-summary">${escapeHTML(book.summary)}</p>
             <div class="premium-card-actions">
-              <small>${book.pages ? `${book.pages} pages · ` : ""}${needsBackend ? "PDF served by the backend" : unlocked ? "Included in your access" : "Premium access required"}</small>
+              <small>${book.pages ? `${book.pages} pages · ` : ""}${needsBackend ? "PDF served by the backend" : includedLabel}</small>
               ${needsBackend
                 ? `<button class="button button-secondary" type="button" data-action="premium-backend-help">Connect backend</button>`
                 : unlocked
                   ? `<button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">Read now</button>`
                   : user
-                    ? `<button class="button" type="button" data-action="buy-single" data-book-key="${escapeHTML(book.key)}">Lifetime · ₹150</button>`
+                    ? `<button class="button" type="button" data-action="buy-single" data-book-key="${escapeHTML(book.key)}">One book · 2 weeks · ₹${singlePlan?.price ?? 50}</button>`
                     : `<button class="button" type="button" data-action="open-login">Sign in for access</button>`}
             </div>
           </div>
@@ -8375,7 +8425,7 @@
             <section class="settings-card settings-premium-card">
               <h2>Premium access</h2>
               <p class="settings-status ${access.active ? "is-active" : ""}"><strong>${access.active ? "Active" : "Not active"}</strong> · ${escapeHTML(access.label)}</p>
-              <p>Monthly passes, single lifetime titles and lifetime all-access are managed from the premium shelf. Demo checkout only; no real payment is taken.</p>
+              <p>Single-book 2-week passes and 1-month or 1-year Complete Premium plans are managed from the premium shelf. Demo checkout only; no real payment is taken.</p>
               <div class="settings-actions"><a class="button button-small" href="#premium" data-route-link>View premium plans</a><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी पुस्तकालय</a></div>
             </section>
             <section class="settings-card settings-backend-card">
@@ -8497,7 +8547,7 @@
             <article class="prose-card"><h2>हिंदी पुस्तकालय</h2><p>भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, सूरदास और प्रेमचंद सहित बीस सार्वजनिक-डोमेन हिंदी कृतियाँ — बिना शुल्क पढ़ें। पाठ Internet Archive से आते हैं और स्थानीय सर्वर उन्हें कैश करता है।</p></article>
             <article class="prose-card"><h2>Reading streaks &amp; badges</h2><p>Every day you read is recorded. Milestones at 1, 7, 30, 180 and 365 consecutive days unlock a badge carrying your name and a personal congratulation.</p></article>
             <article class="prose-card"><h2>Certificates &amp; vouchers</h2><p>Completing three books inside a seven-day window unlocks an Avid Reader certificate and a single-use discount voucher for the premium shelf. The QR code verifies the reading record but never contains the voucher code.</p></article>
-            <article class="prose-card"><h2>Premium shelf</h2><p>Three demo plans: ₹50 for a month of premium access, ₹150 for one premium book for life, or ₹1000 for lifetime all-access. No real payment is taken until a payment provider is connected.</p></article>
+            <article class="prose-card"><h2>Premium shelf</h2><p>Three demo plans: ₹50 for one book for 2 weeks, ₹150 for the complete Premium section for 1 month, or ₹1000 for the complete Premium section for 1 year. No real payment is taken until a payment provider is connected.</p></article>
             <article class="prose-card"><h2>Optional library server</h2><p>Run <code>run-server.cmd</code> locally, or host the included Python/SQLite backend, to enable server-side accounts, the two-device limit, purchases and vouchers. Without it the app falls back to browser-only demo mode.</p></article>
             <article class="prose-card"><h2>Honest boundaries</h2><p>Certificates are reading records, not legal credentials. Screenshot blocking is a deterrent, not a guarantee. Payments are simulated until a provider is added.</p></article>
           </div>
@@ -8727,15 +8777,18 @@
 
     openPremiumGate(book) {
       if (!book) return;
+      const singlePlan = this.store.planById("single");
+      const monthlyPlan = this.store.planById("monthly");
+      const yearlyPlan = this.store.planById("yearly");
       this.modal.open(`
         <div class="premium-gate">
           <span class="page-kicker">Premium title</span>
           <h2 id="dialog-title">Unlock “${escapeHTML(book.title)}”</h2>
-          <p>This title is part of the paid premium shelf. Choose monthly access, buy this book for life, or unlock the whole shelf for life.</p>
+          <p>This title is part of the paid premium shelf. Read this book for 2 weeks, or unlock the complete Premium section for 1 month or 1 year.</p>
           <div class="premium-gate-options">
-            <button class="button" type="button" data-action="buy-plan" data-plan="monthly">Monthly access · ₹50</button>
-            <button class="button button-secondary" type="button" data-action="buy-single" data-book-key="${escapeHTML(book.key)}">This book for life · ₹150</button>
-            <button class="button button-secondary" type="button" data-action="buy-plan" data-plan="lifetime">Everything for life · ₹1000</button>
+            <button class="button" type="button" data-action="buy-single" data-book-key="${escapeHTML(book.key)}">This book · 2 weeks · ₹${singlePlan?.price ?? 50}</button>
+            <button class="button button-secondary" type="button" data-action="buy-plan" data-plan="monthly">Complete Premium · 1 month · ₹${monthlyPlan?.price ?? 150}</button>
+            <button class="button button-secondary" type="button" data-action="buy-plan" data-plan="yearly">Complete Premium · 1 year · ₹${yearlyPlan?.price ?? 1000}</button>
           </div>
           <p class="premium-gate-note">Vouchers from certificates can be applied at checkout. Prices are demo amounts; no real payment is taken.</p>
           <div class="modal-actions"><button class="button button-secondary" type="button" data-action="close-modal">Not now</button></div>
@@ -8754,7 +8807,7 @@
       }
       const book = plan.scope === "book" ? this.store.premiumBook(bookKey) : null;
       if (plan.scope === "book" && !book) {
-        this.toast.show("Choose a premium book to buy for life.", "info");
+        this.toast.show("Choose a premium book for the single-book pass.", "info");
         return;
       }
       const suggested = String(voucherCode || "").trim();
@@ -8957,7 +9010,7 @@
               <span><strong>${escapeHTML(certificateId.slice(-10).toUpperCase())}</strong>Certificate ID</span>
             </div>
             <div class="certificate-reward certificate-voucher">
-              <div><span class="page-kicker">Certificate voucher</span><h3>Hurray! You earned ${voucher.discountPercent}% off premium</h3><p>Use code <strong>${escapeHTML(voucher.code)}</strong> before ${formatDate(voucher.expiresAt)} on a monthly pass, a single lifetime book or lifetime all-access. One use only, tied to ${escapeHTML(owner.email)}.</p><p class="voucher-fineprint">${voucherState === "used"
+              <div><span class="page-kicker">Certificate voucher</span><h3>Hurray! You earned ${voucher.discountPercent}% off premium</h3><p>Use code <strong>${escapeHTML(voucher.code)}</strong> before ${formatDate(voucher.expiresAt)} on a 2-week single-book pass or a Complete Premium plan. One use only, tied to ${escapeHTML(owner.email)}.</p><p class="voucher-fineprint">${voucherState === "used"
                 ? "This voucher has already been used."
                 : voucherState === "expired"
                   ? "This voucher has expired."

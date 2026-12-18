@@ -63,9 +63,9 @@
 
 ### Premium plans and vouchers
 - The premium shelf is paid. Three local-demo plans are offered in Indian rupees:
-  - **₹50** for one month of access to every premium title,
-  - **₹150** for lifetime access to one premium title,
-  - **₹1000** for lifetime access to the whole premium shelf.
+  - **₹50** for one premium book for **2 weeks** (14 days),
+  - **₹150** for the complete Premium section for **1 month** (30 days),
+  - **₹1000** for the complete Premium section for **1 year** (365 days).
 - No reading target, certificate or voucher grants free premium reading. Checkout is a clearly labelled local demo; no card details are collected and no real payment is processed.
 - Payment integration is intentionally deferred. `LibraryStateStore.purchasePlan()` is the local fallback hook; the backend's `apply_purchase()` is where a real gateway confirmation should be added later.
 - Completing the 3-books-in-7-days target now issues a **10%, 20%, 30%, 40% or 50% discount voucher** instead of free access.
@@ -428,7 +428,7 @@ Dockerfile                 Backend container with a persistent /data volume
 - `scholarscroll-library-v8` is the canonical state key.
 - Legacy keys from earlier ScholarScroll builds and the old Lumina v3–v7 keys are migrated on first load.
 - Per user: `readingActivity`, `readingDays`, reader records, saved books, saved metadata snapshots, badges and achievements.
-- `premiumAccess` stores an active `monthlyUntil` window, a `lifetimeAll` flag and lifetime `books` unlocks. Older `premiumUnlocks` voucher unlocks migrate into lifetime single-book access.
+- `premiumAccess` stores an active Complete Premium window (`monthlyUntil`), timed single-book passes in `books` (`expiresAt`, `lifetime: false`), and legacy `lifetimeAll` / lifetime `books` unlocks so access already bought is preserved. Older `premiumUnlocks` voucher unlocks migrate into lifetime single-book access.
 - `orders` is a local demo purchase ledger. `deviceSessions` tracks active browser sessions for the two-device limit. `rewardClaims` records voucher redemption (single use) by certificate ID.
 - Reader preferences and the optional certificate share link are global.
 

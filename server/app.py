@@ -146,26 +146,26 @@ BACKUP_KEEP = max(1, int(os.environ.get("SCHOLARSCROLL_BACKUP_KEEP") or "14"))
 MAX_USER_DATA_BYTES = 900 * 1024
 
 PLANS = {
+    "single": {
+        "id": "single",
+        "name": "Single book pass",
+        "price": 50,
+        "scope": "book",
+        "durationDays": 14,
+    },
     "monthly": {
         "id": "monthly",
-        "name": "Monthly access",
-        "price": 50,
+        "name": "Complete Premium · 1 month",
+        "price": 150,
         "scope": "all",
         "durationDays": 30,
     },
-    "single": {
-        "id": "single",
-        "name": "Lifetime single book",
-        "price": 150,
-        "scope": "book",
-        "durationDays": None,
-    },
-    "lifetime": {
-        "id": "lifetime",
-        "name": "Lifetime all-access",
+    "yearly": {
+        "id": "yearly",
+        "name": "Complete Premium · 1 year",
         "price": 1000,
         "scope": "all",
-        "durationDays": None,
+        "durationDays": 365,
     },
 }
 
@@ -733,6 +733,7 @@ CREATE TABLE IF NOT EXISTS book_entitlements (
     book_key     TEXT NOT NULL,
     purchased_at TEXT NOT NULL,
     price_paid   INTEGER NOT NULL DEFAULT 0,
+    expires_at   TEXT,
     PRIMARY KEY (user_id, book_key)
 );
 
@@ -997,6 +998,7 @@ def init_db() -> None:
         ensure_column(conn, "users", "recovery_password", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
         ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "book_entitlements", "expires_at", "TEXT")
         # Early demo seeds used an institution-shaped example ERP. Remove that
         # example from demo records and reset an unchanged default pattern;
         # real IDs and custom librarian patterns are left untouched.
@@ -1084,13 +1086,28 @@ def user_public(row: sqlite3.Row) -> dict:
 def entitlements_for(conn: sqlite3.Connection, user_id: str) -> dict:
     row = conn.execute("SELECT * FROM entitlements WHERE user_id = ?", (user_id,)).fetchone()
     books = {}
+    now = utc_now()
     for item in conn.execute("SELECT * FROM book_entitlements WHERE user_id = ? ORDER BY purchased_at", (user_id,)):
-        books[item["book_key"]] = {
-            "lifetime": True,
-            "plan": "single",
-            "purchasedAt": item["purchased_at"],
-            "pricePaid": item["price_paid"],
-        }
+        expires_raw = item["expires_at"] if "expires_at" in item.keys() else None
+        if expires_raw:
+            expires = parse_iso(expires_raw)
+            if not expires or expires <= now:
+                continue
+            books[item["book_key"]] = {
+                "lifetime": False,
+                "plan": "single",
+                "purchasedAt": item["purchased_at"],
+                "expiresAt": expires_raw,
+                "pricePaid": item["price_paid"],
+            }
+        else:
+            # Rows from before timed book passes were lifetime unlocks.
+            books[item["book_key"]] = {
+                "lifetime": True,
+                "plan": "single",
+                "purchasedAt": item["purchased_at"],
+                "pricePaid": item["price_paid"],
+            }
     return {
         "monthlyUntil": row["monthly_until"] if row else None,
         "lifetimeAll": bool(row["lifetime_all"]) if row else False,
@@ -1915,7 +1932,8 @@ def quote_plan(
     if plan["scope"] == "book":
         if not book_key:
             raise ApiError("Choose a readable premium book first.", 400, "book_missing")
-        if entitlements["lifetimeAll"] or book_key in entitlements["books"]:
+        existing = entitlements["books"].get(book_key)
+        if entitlements["lifetimeAll"] or (existing and existing.get("lifetime")):
             raise ApiError("You already have lifetime access to this book.", 409, "already_owned")
     elif entitlements["lifetimeAll"]:
         raise ApiError("You already have lifetime all-access.", 409, "already_owned")
@@ -1950,24 +1968,39 @@ def apply_purchase(conn: sqlite3.Connection, user_id: str, quote: dict) -> dict:
     order_id = f"order-{secrets.token_hex(8)}"
     conn.execute("BEGIN IMMEDIATE")
     try:
-        if plan["id"] == "monthly":
+        if plan["scope"] == "all":
             row = conn.execute("SELECT monthly_until FROM entitlements WHERE user_id = ?", (user_id,)).fetchone()
-            current = parse_iso(row["monthly_until"]) if row else None
+            current_raw = row["monthly_until"] if row else None
+            current = parse_iso(current_raw) if current_raw else None
             base = max(utc_now(), current) if current else utc_now()
-            monthly_until = iso(base + timedelta(days=plan["durationDays"]))
+            window_until = iso(base + timedelta(days=plan["durationDays"]))
             conn.execute(
-                "UPDATE entitlements SET monthly_until = ?, updated_at = ? WHERE user_id = ?",
-                (monthly_until, now, user_id),
-            )
-        elif plan["id"] == "lifetime":
-            conn.execute(
-                "UPDATE entitlements SET lifetime_all = 1, updated_at = ? WHERE user_id = ?",
-                (now, user_id),
+                """INSERT INTO entitlements (user_id, monthly_until, lifetime_all, updated_at)
+                   VALUES (?, ?, 0, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                       monthly_until = excluded.monthly_until,
+                       updated_at = excluded.updated_at""",
+                (user_id, window_until, now),
             )
         else:
+            book_key = quote["bookKey"]
+            row = conn.execute(
+                "SELECT * FROM book_entitlements WHERE user_id = ? AND book_key = ?",
+                (user_id, book_key),
+            ).fetchone()
+            if row and not (row["expires_at"] if "expires_at" in row.keys() else None):
+                raise ApiError("You already have lifetime access to this book.", 409, "already_owned")
+            current = parse_iso(row["expires_at"]) if row else None
+            base = max(utc_now(), current) if current else utc_now()
+            expires_at = iso(base + timedelta(days=plan["durationDays"]))
             conn.execute(
-                "INSERT OR REPLACE INTO book_entitlements (user_id, book_key, purchased_at, price_paid) VALUES (?, ?, ?, ?)",
-                (user_id, quote["bookKey"], now, quote["total"]),
+                """INSERT INTO book_entitlements (user_id, book_key, purchased_at, price_paid, expires_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id, book_key) DO UPDATE SET
+                       purchased_at = excluded.purchased_at,
+                       price_paid = excluded.price_paid,
+                       expires_at = excluded.expires_at""",
+                (user_id, book_key, now, quote["total"], expires_at),
             )
         conn.execute(
             """INSERT INTO orders
