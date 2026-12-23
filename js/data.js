@@ -5102,7 +5102,7 @@
         detail: "Every premium book and PDF edition for 365 days. One payment, no auto-renewal."
       }
     ],
-    VOUCHER_PERCENTS: [10, 20, 30, 40, 50],
+    VOUCHER_PERCENTS: [5, 10, 15, 20, 25, 30],
     VOUCHER_VALID_DAYS: 7,
     MAX_DEVICES: 2,
     PREMIUM_BOOKS: premiumBooks,

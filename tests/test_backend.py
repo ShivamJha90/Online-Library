@@ -267,7 +267,7 @@ class PremiumPlans(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(payload["code"], "plan_invalid")
 
-    def test_single_book_pass_lasts_two_weeks_and_stacks(self):
+    def test_single_book_pass_lasts_two_weeks_and_blocks_same_book_until_expiry(self):
         token = self.register_student("Book Pass", "book-pass@example.com")
         status, payload, _ = self.purchase(token, "single", "premium-meditations")
         self.assertEqual(status, 201, payload)
@@ -278,13 +278,26 @@ class PremiumPlans(unittest.TestCase):
         self.assertAlmostEqual(self.days_from_now(record["expiresAt"]), 14, delta=0.1)
         self.assertNotIn("premium-walden", payload["entitlements"]["books"])
 
-        status, payload, _ = self.purchase(token, "single", "premium-meditations")
-        self.assertEqual(status, 201, payload)
-        record = payload["entitlements"]["books"]["premium-meditations"]
-        self.assertAlmostEqual(self.days_from_now(record["expiresAt"]), 28, delta=0.1)
+        status, payload, _ = self.quote(token, "single", "premium-meditations")
+        self.assertEqual(status, 409, payload)
+        self.assertEqual(payload["code"], "book_pass_active")
 
-    def test_complete_premium_month_and_year_stack(self):
-        token = self.register_student("Complete Stack", "complete-stack@example.com")
+        status, payload, _ = self.purchase(token, "single", "premium-meditations")
+        self.assertEqual(status, 409, payload)
+        self.assertEqual(payload["code"], "book_pass_active")
+
+        # A different title still needs its own pass; the active pass belongs
+        # only to the title it was bought for.
+        status, payload, _ = self.purchase(token, "single", "premium-walden")
+        self.assertEqual(status, 201, payload)
+        self.assertAlmostEqual(
+            self.days_from_now(payload["entitlements"]["books"]["premium-walden"]["expiresAt"]),
+            14,
+            delta=0.1,
+        )
+
+    def test_complete_premium_month_and_year_block_any_other_plan(self):
+        token = self.register_student("Complete Active", "complete-active@example.com")
         status, payload, _ = self.purchase(token, "monthly")
         self.assertEqual(status, 201, payload)
         self.assertEqual(payload["order"]["planId"], "monthly")
@@ -292,24 +305,45 @@ class PremiumPlans(unittest.TestCase):
         self.assertFalse(payload["entitlements"]["lifetimeAll"])
         self.assertAlmostEqual(self.days_from_now(payload["entitlements"]["monthlyUntil"]), 30, delta=0.1)
 
-        status, payload, _ = self.purchase(token, "yearly")
-        self.assertEqual(status, 201, payload)
-        self.assertEqual(payload["order"]["planId"], "yearly")
-        self.assertEqual(payload["order"]["amount"], 1000)
-        self.assertAlmostEqual(self.days_from_now(payload["entitlements"]["monthlyUntil"]), 395, delta=0.1)
+        for plan_id, book_key in (
+            ("monthly", None),
+            ("yearly", None),
+            ("single", "premium-meditations"),
+        ):
+            status, payload, _ = self.quote(token, plan_id, book_key)
+            self.assertEqual(status, 409, (plan_id, payload))
+            self.assertEqual(payload["code"], "access_active")
+            status, payload, _ = self.purchase(token, plan_id, book_key)
+            self.assertEqual(status, 409, (plan_id, payload))
+            self.assertEqual(payload["code"], "access_active")
 
     def test_expired_entitlements_are_ignored_and_renew_from_now(self):
         token = self.register_student("Renew Pass", "renew-pass@example.com")
         status, payload, _ = self.purchase(token, "monthly")
         self.assertEqual(status, 201, payload)
-        status, payload, _ = self.purchase(token, "single", "premium-walden")
-        self.assertEqual(status, 201, payload)
-
         user_id = payload["user"]["id"]
+        status, payload, _ = self.purchase(token, "single", "premium-walden")
+        self.assertEqual(status, 409, payload)
+
         past = app.iso(app.utc_now() - timedelta(days=1))
         conn = app.connect()
         try:
             conn.execute("UPDATE entitlements SET monthly_until = ? WHERE user_id = ?", (past, user_id))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, payload, _ = call("GET", "/api/premium/entitlements", token=token)
+        self.assertEqual(status, 200, payload)
+        self.assertFalse(payload["entitlements"]["lifetimeAll"])
+
+        status, payload, _ = self.purchase(token, "single", "premium-walden")
+        self.assertEqual(status, 201, payload)
+        record = payload["entitlements"]["books"]["premium-walden"]
+        self.assertAlmostEqual(self.days_from_now(record["expiresAt"]), 14, delta=0.1)
+
+        conn = app.connect()
+        try:
             conn.execute(
                 "UPDATE book_entitlements SET expires_at = ? WHERE user_id = ? AND book_key = ?",
                 (past, user_id, "premium-walden"),
@@ -327,9 +361,8 @@ class PremiumPlans(unittest.TestCase):
         self.assertAlmostEqual(self.days_from_now(payload["entitlements"]["monthlyUntil"]), 30, delta=0.1)
 
         status, payload, _ = self.purchase(token, "single", "premium-walden")
-        self.assertEqual(status, 201, payload)
-        record = payload["entitlements"]["books"]["premium-walden"]
-        self.assertAlmostEqual(self.days_from_now(record["expiresAt"]), 14, delta=0.1)
+        self.assertEqual(status, 409, payload)
+        self.assertEqual(payload["code"], "access_active")
 
     def test_legacy_lifetime_access_is_preserved_and_blocks_repurchase(self):
         status, payload, _ = register("Legacy All", "legacy-all@example.com")
@@ -397,13 +430,239 @@ class PremiumPlans(unittest.TestCase):
         self.assertEqual(status, 201, payload)
         self.assertEqual(payload["order"]["amount"], expected_total)
         self.assertEqual(payload["order"]["voucherCode"], code)
+        user_id = payload["user"]["id"]
         redeemed = next(item for item in payload["vouchers"] if item["code"] == code)
         self.assertIsNotNone(redeemed["redeemedAt"])
         self.assertEqual(redeemed["planId"], "monthly")
 
+        # Complete Premium is still active, so another plan is blocked before
+        # the spent voucher would even be considered.
+        status, payload, _ = self.purchase(token, "single", "premium-meditations", voucher=code)
+        self.assertEqual(status, 409)
+        self.assertEqual(payload["code"], "access_active")
+
+        # Once the plan expires the same spent voucher cannot be used again.
+        conn = app.connect()
+        try:
+            conn.execute(
+                "UPDATE entitlements SET monthly_until = ? WHERE user_id = ?",
+                (app.iso(app.utc_now() - timedelta(days=1)), user_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         status, payload, _ = self.purchase(token, "single", "premium-meditations", voucher=code)
         self.assertEqual(status, 400)
         self.assertEqual(payload["code"], "voucher_used")
+
+    def test_voucher_percent_card_is_5_to_30_and_legacy_rows_normalize(self):
+        self.assertEqual(app.VOUCHER_PERCENTS, [5, 10, 15, 20, 25, 30])
+        token = self.register_student("Voucher Card", "voucher-card@example.com")
+        status, payload, _ = call(
+            "POST", "/api/vouchers/issue", {"certificateId": "certificate-card-test"}, token=token
+        )
+        self.assertEqual(status, 201, payload)
+        voucher = payload["voucher"]
+        self.assertIn(voucher["discountPercent"], app.VOUCHER_PERCENTS)
+
+        conn = app.connect()
+        try:
+            conn.execute(
+                "UPDATE vouchers SET discount_percent = 40 WHERE code = ?", (voucher["code"],)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        app.init_db()
+        conn = app.connect()
+        try:
+            row = conn.execute(
+                "SELECT discount_percent FROM vouchers WHERE code = ?", (voucher["code"],)
+            ).fetchone()
+        finally:
+            conn.close()
+        expected = app.normalize_voucher_percent(40, "certificate-card-test")
+        self.assertIn(expected, app.VOUCHER_PERCENTS)
+        self.assertEqual(row["discount_percent"], expected)
+
+        status, payload, _ = call(
+            "POST", "/api/vouchers/validate", {"code": voucher["code"]}, token=token
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["discountPercent"], expected)
+        status, payload, _ = self.quote(token, "yearly", voucher=voucher["code"])
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["percent"], expected)
+        self.assertEqual(payload["total"], round(1000 * (100 - expected) / 100))
+
+        # Even a 5% voucher (lowest card value) is honoured for a single pass.
+        conn = app.connect()
+        try:
+            conn.execute(
+                "UPDATE vouchers SET discount_percent = 5 WHERE code = ?", (voucher["code"],)
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        status, payload, _ = self.quote(token, "single", "premium-meditations", voucher=voucher["code"])
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["percent"], 5)
+        self.assertEqual(payload["total"], 48)
+
+    def test_multiple_vouchers_are_rejected_on_every_voucher_endpoint(self):
+        token = self.register_student("Voucher Stack", "voucher-stack@example.com")
+        codes = []
+        for index in range(2):
+            status, payload, _ = call(
+                "POST",
+                "/api/vouchers/issue",
+                {"certificateId": f"certificate-stack-{index}"},
+                token=token,
+            )
+            self.assertEqual(status, 201, payload)
+            codes.append(payload["voucher"]["code"])
+
+        bodies = [
+            {"planId": "monthly", "voucherCode": codes},
+            {"planId": "monthly", "voucherCode": ",".join(codes)},
+            {"planId": "monthly", "voucherCode": " ".join(codes)},
+            {"planId": "monthly", "voucherCode": codes[0], "voucherCodes": [codes[1]]},
+            {"planId": "monthly", "voucherCodes": [codes[0], codes[1]]},
+            {"planId": "monthly", "vouchers": codes},
+        ]
+        for body in bodies:
+            status, payload, _ = call("POST", "/api/premium/quote", body, token=token)
+            self.assertEqual(status, 400, (body, payload))
+            self.assertEqual(payload["code"], "voucher_multiple", body)
+            status, payload, _ = call("POST", "/api/premium/purchase", body, token=token)
+            self.assertEqual(status, 400, (body, payload))
+            self.assertEqual(payload["code"], "voucher_multiple", body)
+
+        for body in (
+            {"code": codes},
+            {"code": ",".join(codes)},
+            {"code": codes[0], "voucherCode": codes[1]},
+        ):
+            status, payload, _ = call("POST", "/api/vouchers/validate", body, token=token)
+            self.assertEqual(status, 400, (body, payload))
+            self.assertEqual(payload["code"], "voucher_multiple", body)
+
+        # Nothing was redeemed by the rejected attempts.
+        status, payload, _ = call("GET", "/api/vouchers", token=token)
+        self.assertEqual(status, 200, payload)
+        self.assertTrue(all(item["redeemedAt"] is None for item in payload["vouchers"]))
+
+    def test_voucher_lockout_on_yearly_plan_until_expiry_then_new_voucher(self):
+        token = self.register_student("Yearly Lock", "yearly-lock@example.com")
+        vouchers = []
+        for index in range(2):
+            status, payload, _ = call(
+                "POST",
+                "/api/vouchers/issue",
+                {"certificateId": f"certificate-yearly-lock-{index}"},
+                token=token,
+            )
+            self.assertEqual(status, 201, payload)
+            vouchers.append(payload["voucher"])
+
+        first, second = vouchers
+        status, quote, _ = self.quote(token, "yearly", voucher=first["code"])
+        self.assertEqual(status, 200, quote)
+        status, payload, _ = self.purchase(token, "yearly", voucher=first["code"])
+        self.assertEqual(status, 201, payload)
+        self.assertEqual(payload["order"]["amount"], quote["total"])
+        self.assertAlmostEqual(self.days_from_now(payload["entitlements"]["monthlyUntil"]), 365, delta=0.1)
+        user_id = payload["user"]["id"]
+
+        # During the yearly validity window, no plan or voucher can be stacked.
+        for plan_id, book_key in (("yearly", None), ("monthly", None), ("single", "premium-walden")):
+            for voucher in (None, second["code"]):
+                status, payload, _ = self.quote(token, plan_id, book_key, voucher=voucher)
+                self.assertEqual(status, 409, (plan_id, voucher, payload))
+                self.assertEqual(payload["code"], "access_active")
+                status, payload, _ = self.purchase(token, plan_id, book_key, voucher=voucher)
+                self.assertEqual(status, 409, (plan_id, voucher, payload))
+                self.assertEqual(payload["code"], "access_active")
+
+        # The second voucher was not consumed by the blocked attempts.
+        status, payload, _ = call("POST", "/api/vouchers/validate", {"code": second["code"]}, token=token)
+        self.assertEqual(status, 200, payload)
+
+        past = app.iso(app.utc_now() - timedelta(days=1))
+        conn = app.connect()
+        try:
+            conn.execute("UPDATE entitlements SET monthly_until = ? WHERE user_id = ?", (past, user_id))
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, quote, _ = self.quote(token, "yearly", voucher=second["code"])
+        self.assertEqual(status, 200, quote)
+        self.assertEqual(quote["percent"], second["discountPercent"])
+        status, payload, _ = self.purchase(token, "yearly", voucher=second["code"])
+        self.assertEqual(status, 201, payload)
+        self.assertEqual(payload["order"]["voucherCode"], second["code"])
+        self.assertAlmostEqual(self.days_from_now(payload["entitlements"]["monthlyUntil"]), 365, delta=0.1)
+
+    def test_voucher_lockout_on_single_book_pass_until_expiry(self):
+        token = self.register_student("Single Lock", "single-lock@example.com")
+        vouchers = []
+        for index in range(2):
+            status, payload, _ = call(
+                "POST",
+                "/api/vouchers/issue",
+                {"certificateId": f"certificate-single-lock-{index}"},
+                token=token,
+            )
+            self.assertEqual(status, 201, payload)
+            vouchers.append(payload["voucher"])
+
+        first, second = vouchers
+        status, payload, _ = self.purchase(
+            token, "single", "premium-meditations", voucher=first["code"]
+        )
+        self.assertEqual(status, 201, payload)
+        user_id = payload["user"]["id"]
+
+        for voucher in (None, second["code"]):
+            status, payload, _ = self.quote(
+                token, "single", "premium-meditations", voucher=voucher
+            )
+            self.assertEqual(status, 409, payload)
+            self.assertEqual(payload["code"], "book_pass_active")
+            status, payload, _ = self.purchase(
+                token, "single", "premium-meditations", voucher=voucher
+            )
+            self.assertEqual(status, 409, payload)
+            self.assertEqual(payload["code"], "book_pass_active")
+
+        past = app.iso(app.utc_now() - timedelta(days=1))
+        conn = app.connect()
+        try:
+            conn.execute(
+                "UPDATE book_entitlements SET expires_at = ? WHERE user_id = ? AND book_key = ?",
+                (past, user_id, "premium-meditations"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        status, quote, _ = self.quote(
+            token, "single", "premium-meditations", voucher=second["code"]
+        )
+        self.assertEqual(status, 200, quote)
+        self.assertEqual(quote["percent"], second["discountPercent"])
+        status, payload, _ = self.purchase(
+            token, "single", "premium-meditations", voucher=second["code"]
+        )
+        self.assertEqual(status, 201, payload)
+        self.assertEqual(payload["order"]["voucherCode"], second["code"])
+        self.assertAlmostEqual(
+            self.days_from_now(payload["entitlements"]["books"]["premium-meditations"]["expiresAt"]),
+            14,
+            delta=0.1,
+        )
 
 
 class _MockEmailApiHandler(BaseHTTPRequestHandler):

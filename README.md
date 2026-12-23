@@ -68,9 +68,11 @@
   - **₹1000** for the complete Premium section for **1 year** (365 days).
 - No reading target, certificate or voucher grants free premium reading. Checkout is a clearly labelled local demo; no card details are collected and no real payment is processed.
 - Payment integration is intentionally deferred. `LibraryStateStore.purchasePlan()` is the local fallback hook; the backend's `apply_purchase()` is where a real gateway confirmation should be added later.
-- Completing the 3-books-in-7-days target now issues a **10%, 20%, 30%, 40% or 50% discount voucher** instead of free access.
+- Completing the 3-books-in-7-days target now issues a **5%, 10%, 15%, 20%, 25% or 30% discount voucher** instead of free access (vouchers stored under the older 10–50% card are normalized to one of the current values).
 - A voucher is **single-use**, expires after **7 days**, applies only to a premium purchase (single book or all-access) and is bound to the recipient’s registered email address. It cannot be transferred, shared or redeemed from another account.
-- With the backend running, vouchers are issued and redeemed on the server, so the same code cannot be reused from another browser.
+- **Only one voucher can be applied per order** — extra fields, lists or comma/space-separated codes are rejected. Discounts never stack.
+- **No stacking or early renewal:** while Complete Premium is active, every plan and extra voucher is blocked until it expires, because one-month and one-year plans already include every premium book. A 2-week single-book pass likewise blocks another pass or voucher for that same book until it expires. After expiry the reader can choose a plan and use another voucher.
+- With the backend running, vouchers are issued and redeemed on the server, so the same code cannot be reused from another browser and the restrictions are re-checked inside the purchase transaction.
 - Premium gating is enforced in the reader entry points and in the direct `#reader/<book-key>` route, so a copied URL cannot bypass a locked title.
 
 ### Content protection and device limit
@@ -145,7 +147,7 @@
 - Static/demo mode keeps circulation, members, resources and reminders in browser storage. Connecting the Python/SQLite backend persists the same records on the server so every signed-in librarian and student sees the shared ledger.
 
 ### Owner data vault
-- The owner is an administrator account recognised by email through the `is_owner` flag. There is no separate owner role or navigation section: sign in with the owner email and **Administrator / Librarian** under *Sign in as*, and the **Owner vault** panel appears at the top of the administration page (`#admin`).
+- The owner is an administrator account recognised by email through the `is_owner` flag. There is no separate owner role or navigation section: sign in with the owner email and password, and the **Owner vault** panel appears at the top of the administration page (`#admin`).
 - Only that signed-in account can read every reader's stored data. Other administrators and students can use the rest of the admin and librarian tools, but the server's `require_owner` guard rejects their vault requests with `owner_required`.
 - The panel lists every account with join date, device/session counts, order count and reading snapshot summary. Opening a record shows entitlements, orders, vouchers, academic membership and loans, devices, sessions, the saved password, and the mirrored reading JSON. **Download all data** exports the whole vault as one JSON file.
 - With the Python/SQLite backend connected, each signed-in reader mirrors a per-account snapshot of reading activity, reading days, reader state (notes, bookmarks, last page), saved books, achievements, badges, reward claims, orders, academic membership/loans and reader preferences into the `user_data` table. The browser stays the source of truth; the server copy is merged back on a new device or after local storage is cleared.
@@ -162,7 +164,7 @@
 - Server-side accounts with PBKDF2-SHA256 password hashing and bearer sessions.
 - **Password recovery** with a saved security question. A correct answer signs the reader in and shows the saved password for five seconds. A wrong answer (or a repeat request) can move to a six-digit OTP: the local demo also shows it in the browser, while a public server only emails it (HTTPS email API or SMTP) and never echoes it in the API response. Verification works through the server on any device. Codes expire after three minutes; three OTPs are allowed at 30-second intervals, and five invalid attempts lock the account for a day with the librarian-help message. The saved password is visible only to the reader and to a librarian viewing that member's roster record.
 - **Two-device limit enforced by the server.** A third sign-in deletes the oldest device's sessions, so the evicted browser is rejected on its next heartbeat.
-- Premium plans, quotes, orders and entitlements; the server recalculates every price and voucher discount.
+- Premium plans, quotes, orders and entitlements; the server recalculates every price, normalizes vouchers to the 5–30% card, rejects multiple voucher codes (`voucher_multiple`), and blocks stacked purchases (`access_active`, `book_pass_active`, `already_owned`) inside the purchase transaction.
 - Deterministic single-use, email-bound vouchers with a 7-day expiry.
 - A cached Hindi text proxy for Archive.org `_djvu.txt` files.
 - Academic circulation: a shared library profile/join code, published academic titles, loan requests, approvals, renewals, returns, aggregate copy counts, a connected-member roster with last-access times, code-gated resources and a reminder outbox. The HTTPS email API (or SMTP) is optional; without it the server records simulated reminders.
@@ -194,11 +196,11 @@
 | Admin | `elena@scholarscroll.local` | `admin2026` |
 | Owner (administrator) | `owner@scholarscroll.local` | `ScholarOwner@2026` |
 
-**Owner access:** choose **Administrator / Librarian**, then sign in with `owner@scholarscroll.local` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
+**Owner access:** sign in with `owner@scholarscroll.local` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
 
 The password above belongs to the **static/offline demo** only. The live deployment runs its API on a private password that is set in the host environment (never committed): the published demo password is rejected by the public backend, and the bundled student/librarian demo accounts are not seeded there. Use the credentials sent to you separately for <https://onlinelibrary-beta.vercel.app/>.
 
-Type an account into the sign-in dialog and choose **Student reader** or **Administrator / Librarian** under *Sign in as*. The role must match the account. The owner signs in as an administrator; the server recognises the configured owner email and adds the vault panel to the administration page. Registration offers only the student and librarian roles, so it cannot create an owner; on a public server, creating a librarian account requires the librarian invite code configured by the owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
+Type an account into the sign-in dialog. Sign-in authenticates by email and password only; the account record decides whether it is a student, librarian or owner, so there is no role picker to get wrong. The owner is recognised by the configured owner email and gets the vault panel on the administration page. Registration offers only the student and librarian roles, so it cannot create an owner; on a public server, creating a librarian account requires the librarian invite code configured by the owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
 **Forgot password?** asks the security question saved at registration (fetched from the server for server accounts, so it works on a new device). For the seeded accounts the answers are `frankenstein` (student), `london` (admin) and `library` (owner), matched case-insensitively. A wrong answer shows the remaining attempts; **Send OTP to my email instead** emails a code on a configured server, while the offline/local demo shows it on screen. **New User? Sign In** opens registration, where a security question and answer are required. On the static build, accounts created in this browser persist in local storage; the Python server stores them when it is available.
 
@@ -428,7 +430,7 @@ Dockerfile                 Backend container with a persistent /data volume
 - `scholarscroll-library-v8` is the canonical state key.
 - Legacy keys from earlier ScholarScroll builds and the old Lumina v3–v7 keys are migrated on first load.
 - Per user: `readingActivity`, `readingDays`, reader records, saved books, saved metadata snapshots, badges and achievements.
-- `premiumAccess` stores an active Complete Premium window (`monthlyUntil`), timed single-book passes in `books` (`expiresAt`, `lifetime: false`), and legacy `lifetimeAll` / lifetime `books` unlocks so access already bought is preserved. Older `premiumUnlocks` voucher unlocks migrate into lifetime single-book access.
+- `premiumAccess` stores an active Complete Premium window (`monthlyUntil`), timed single-book passes in `books` (`expiresAt`, `lifetime: false`), and legacy `lifetimeAll` / lifetime `books` unlocks so access already bought is preserved. Older `premiumUnlocks` voucher unlocks migrate into lifetime single-book access. New purchases start their timed window at payment time and never extend or stack onto an active plan.
 - `orders` is a local demo purchase ledger. `deviceSessions` tracks active browser sessions for the two-device limit. `rewardClaims` records voucher redemption (single use) by certificate ID.
 - Reader preferences and the optional certificate share link are global.
 

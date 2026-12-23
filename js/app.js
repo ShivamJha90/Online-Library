@@ -1887,6 +1887,65 @@
       return percents[Math.abs(hash) % percents.length];
     }
 
+    /** Keep legacy voucher rows on the current 5-30% card. */
+    normalizeVoucherPercent(value, certificateId) {
+      const percent = Number(value);
+      return this.config.VOUCHER_PERCENTS.includes(percent)
+        ? percent
+        : this.discountForCertificate(certificateId);
+    }
+
+    singleVoucherCode(value) {
+      if (value === null || value === undefined) return { ok: true, code: "" };
+      if (Array.isArray(value) || typeof value === "object") {
+        return {
+          ok: false,
+          code: "voucher_multiple",
+          error: "Only one voucher can be applied per order."
+        };
+      }
+      const raw = String(value).trim();
+      if (!raw) return { ok: true, code: "" };
+      const tokens = raw.split(/[\s,;]+/).filter(Boolean);
+      if (tokens.length !== 1) {
+        return {
+          ok: false,
+          code: "voucher_multiple",
+          error: "Only one voucher can be applied per order."
+        };
+      }
+      return { ok: true, code: tokens[0] };
+    }
+
+    singleVoucherFromPayload(payload) {
+      if (!payload || typeof payload !== "object") return { ok: true, code: "" };
+      const fields = [
+        "voucherCode",
+        "voucherCodes",
+        "vouchers",
+        "couponCode",
+        "couponCodes",
+        "discountCode",
+        "discountCodes"
+      ];
+      let found = "";
+      for (const field of fields) {
+        if (!Object.prototype.hasOwnProperty.call(payload, field)) continue;
+        const parsed = this.singleVoucherCode(payload[field]);
+        if (!parsed.ok) return parsed;
+        if (!parsed.code) continue;
+        if (found) {
+          return {
+            ok: false,
+            code: "voucher_multiple",
+            error: "Only one voucher can be applied per order."
+          };
+        }
+        found = parsed.code;
+      }
+      return { ok: true, code: found };
+    }
+
     /**
      * Resolve the discount voucher attached to a certificate. The voucher is
      * bound to the recipient's account and registered email address.
@@ -1899,8 +1958,10 @@
       const expiresAt = achievement.rewardExpiresAt || claim?.rewardExpiresAt || null;
       const redeemedAt = claim?.redeemedAt || null;
       const owner = this.config.users.find((user) => user.id === achievement.userId) || null;
-      const percent = Number(achievement.discountPercent || claim?.discountPercent)
-        || this.discountForCertificate(certificateId);
+      const percent = this.normalizeVoucherPercent(
+        achievement.discountPercent ?? claim?.discountPercent,
+        certificateId
+      );
       return {
         certificateId,
         code,
@@ -1941,7 +2002,9 @@
      */
     validateVoucherForCheckout(code, userId = this.currentUser?.id) {
       if (!userId) return { ok: false, error: "Sign in to use a voucher." };
-      const normalized = String(code || "").trim().toUpperCase();
+      const parsed = this.singleVoucherCode(code);
+      if (!parsed.ok) return parsed;
+      const normalized = parsed.code.toUpperCase();
       if (!normalized) return { ok: false, error: "Enter a voucher code first." };
       const user = this.currentUser;
       const achievement = this.findCertificateByVoucher(normalized, userId);
@@ -1962,23 +2025,49 @@
       if (!userId) return { ok: false, error: "Sign in to buy premium access." };
       const plan = this.planById(planId);
       if (!plan) return { ok: false, error: "Choose a valid premium plan." };
+      const now = Date.now();
       const access = this.premiumAccessFor(userId);
+      if (access.lifetimeAll) {
+        return { ok: false, code: "already_owned", error: "You already have lifetime all-access." };
+      }
       let book = null;
       if (plan.scope === "book") {
         book = this.premiumBook(options.bookKey);
         if (!book || !book.reader) return { ok: false, error: "Choose a readable premium book first." };
         const existing = access.books?.[book.key];
-        if (access.lifetimeAll || (existing && (existing.lifetime || !existing.expiresAt))) {
-          return { ok: false, error: "You already have lifetime access to this book." };
+        if (existing && (existing.lifetime || !existing.expiresAt)) {
+          return { ok: false, code: "already_owned", error: "You already have lifetime access to this book." };
         }
-      } else if (access.lifetimeAll) {
-        return { ok: false, error: "You already have lifetime all-access." };
+      }
+      const monthlyUntilValue = dateValue(access.monthlyUntil);
+      if (monthlyUntilValue !== null && monthlyUntilValue > now) {
+        const until = formatDate(access.monthlyUntil);
+        return {
+          ok: false,
+          code: "access_active",
+          error: `Complete Premium is active until ${until}. You already have access to every premium book; you can choose another plan or use a voucher after it expires.`
+        };
+      }
+      if (plan.scope === "book") {
+        const existing = access.books?.[book.key];
+        if (existing) {
+          const expires = dateValue(existing.expiresAt);
+          if (expires === null || expires > now) {
+            const until = expires !== null ? formatDate(existing.expiresAt) : "the end of the pass";
+            return {
+              ok: false,
+              code: "book_pass_active",
+              error: `Your 2-week pass for this book is active until ${until}. You can buy it again or use another voucher after it expires.`
+            };
+          }
+        }
       }
       let percent = 0;
       let voucher = null;
-      const code = String(options.voucherCode || "").trim();
-      if (code) {
-        const validation = this.validateVoucherForCheckout(code, userId);
+      const voucherInput = this.singleVoucherFromPayload(options);
+      if (!voucherInput.ok) return voucherInput;
+      if (voucherInput.code) {
+        const validation = this.validateVoucherForCheckout(voucherInput.code, userId);
         if (!validation.ok) return validation;
         percent = validation.percent;
         voucher = validation.voucher;
@@ -1991,24 +2080,22 @@
     purchasePlan(planId, options = {}, userId = this.currentUser?.id) {
       const quote = this.quotePlan(planId, options, userId);
       if (!quote.ok) return quote;
-      const now = new Date().toISOString();
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString();
       const orderId = createId("order");
       this.commit((state) => {
         state.premiumAccess[userId] ||= { monthlyUntil: null, lifetimeAll: false, books: {} };
         const access = state.premiumAccess[userId];
         access.books ||= {};
         if (quote.plan.scope === "all") {
-          const base = Math.max(Date.now(), dateValue(access.monthlyUntil) || 0);
-          access.monthlyUntil = new Date(base + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString();
+          // No stacking: an active Complete Premium window was rejected by
+          // quotePlan, so a fresh purchase always starts now.
+          access.monthlyUntil = new Date(nowMs + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString();
         } else if (quote.book) {
-          const existing = access.books[quote.book.key];
-          const base = Math.max(
-            Date.now(),
-            existing && !existing.lifetime && dateValue(existing.expiresAt) ? dateValue(existing.expiresAt) : 0
-          );
+          // Same for a single-book pass: the previous active pass expired.
           access.books[quote.book.key] = {
             lifetime: false,
-            expiresAt: new Date(base + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString(),
+            expiresAt: new Date(nowMs + quote.plan.durationDays * this.config.DAY_IN_MS).toISOString(),
             plan: "single",
             purchasedAt: now,
             pricePaid: quote.total
@@ -4505,15 +4592,6 @@
       ].join("");
     }
 
-    authRoleOptionLabel(role) {
-      return role === "admin" ? "Administrator / Librarian" : "Student reader";
-    }
-
-    authRoleMismatchError(actualRole) {
-      const actual = this.normalizeAccountRole(actualRole);
-      return `This account is registered as ${this.authRoleOptionLabel(actual)}. Change “Sign in as” to ${this.authRoleOptionLabel(actual)} and try again.`;
-    }
-
     normalizeAccountRole(role) {
       return ["admin", "owner"].includes(role) ? "admin" : "student";
     }
@@ -4572,7 +4650,6 @@
           <form class="auth-form" data-form="login">
             <label>Email address<input class="form-control" name="email" type="email" autocomplete="username" placeholder="you@example.com" required></label>
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
-            <label>Sign in as<select class="form-control" name="role">${this.authRoleOptions("student")}</select></label>
             <p class="form-error" id="login-error" role="alert"></p>
             <button class="button" type="submit">Sign in</button>
             <div class="auth-links">
@@ -5333,7 +5410,6 @@
         const data = new FormData(form);
         const email = data.get("email");
         const password = data.get("password");
-        const role = this.normalizeAccountRole(data.get("role"));
         let serverResult = null;
         if (this.backend?.available) {
           try {
@@ -5350,18 +5426,12 @@
           }
         }
         if (serverResult) {
-          if (this.normalizeAccountRole(serverResult.user?.role) !== role) {
-            try { await this.backend.logout(); } catch { /* the token is discarded locally */ }
-            throw new Error(this.authRoleMismatchError(serverResult.user?.role));
-          }
           const signedIn = this.enterServerSession(serverResult);
           this.finishSignIn(signedIn, { server: true, evicted: serverResult.evictedDevices });
         } else {
+          // The account record decides the role. Never let a form field grant
+          // or guess permissions during sign-in.
           const signedIn = await this.auth.signIn(email, password);
-          if (this.normalizeAccountRole(signedIn?.role) !== role) {
-            this.auth.signOut();
-            throw new Error(this.authRoleMismatchError(signedIn?.role));
-          }
           this.finishSignIn(signedIn, { server: false });
         }
       } catch (loginError) {
@@ -5815,10 +5885,16 @@
       const readLabel = !this.store.currentUser
         ? "Sign in to read"
         : needsPremium ? "Get premium access" : "Read now";
+      const detailStats = [];
+      if (Number(book.pages) > 0) detailStats.push(`<span><strong>${Number(book.pages).toLocaleString()}</strong> ${pluralize(Number(book.pages), "page")}</span>`);
+      if (Number(book.downloadCount) > 0) detailStats.push(`<span><strong>${compactNumber(book.downloadCount)}</strong> downloads</span>`);
+      detailStats.push(`<span><strong>${book.reader?.engine === "pdf" ? "PDF.js" : book.reader ? "Text" : "Metadata"}</strong> format</span>`);
+      const category = String(book.category || "").trim();
+      const displayCategory = category && !/^general(?:\s+collection)?$/i.test(category) ? category : "Public-domain literature";
       this.modal.open(`
         <div class="live-book-detail">
           <div class="detail-cover-wrap">${this.coverMarkup(book, "detail-live-cover")}</div>
-          <div><p class="page-kicker">${escapeHTML(book.category || "Public-domain collection")}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats"><span><strong>${book.pages ? Number(book.pages).toLocaleString() : compactNumber(book.downloadCount)}</strong> ${book.pages ? pluralize(Number(book.pages), "page") : "downloads"}</span><span><strong>${book.reader?.engine === "pdf" ? "PDF.js" : "Protected text"}</strong> reader</span></div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
+          <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
         </div>
       `);
     }
@@ -6195,11 +6271,18 @@
     liveBookCard(book) {
       const saved = this.store.currentUser && this.store.isSaved(book.key);
       const pages = Number(book.pages) > 0 ? `${Number(book.pages).toLocaleString()} ${Number(book.pages) === 1 ? "page" : "pages"}` : "";
+      const downloads = Number(book.downloadCount) || 0;
+      const rawCategory = String(book.category || "").trim();
+      const category = rawCategory && !/^general(?:\s+collection)?$/i.test(rawCategory) ? rawCategory : "Public-domain literature";
       const editionLabel = book.source === "custom"
         ? "Private upload"
         : book.source === "bundled"
           ? (book.premium ? "Premium PDF edition" : book.reader?.engine === "text" ? "Free text edition" : "Free PDF edition")
-          : `${compactNumber(book.downloadCount)} downloads`;
+          : downloads > 0 ? `${compactNumber(downloads)} downloads` : "Public-domain edition";
+      const meta = [editionLabel, pages].filter(Boolean).join(" · ");
+      const action = this.store.currentUser
+        ? `<button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${book.reader ? "Read" : "Unavailable"}</button>`
+        : `<button type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}">Details</button>`;
       return `
         <article class="live-book-card" data-action="view-book" data-book-key="${escapeHTML(book.key)}">
           <div class="live-cover-stage">
@@ -6207,7 +6290,7 @@
             ${this.store.currentUser ? `<button class="bookmark-button ${saved ? "active" : ""}" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}" aria-label="${saved ? "Remove" : "Save"} ${escapeHTML(book.title)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg></button>` : ""}
             <span class="reader-format ${book.reader ? "ready" : ""}">${book.reader?.engine === "pdf" ? "PDF" : book.reader ? "TEXT" : "METADATA"}</span>
           </div>
-          <div class="live-book-copy"><span>${escapeHTML(book.category || "General")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${editionLabel}${pages ? ` · ${pages}` : ""}</small><button type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${this.store.currentUser ? "Read" : "Sign in to read"}</button></div></div>
+          <div class="live-book-copy"><span>${escapeHTML(category)}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${escapeHTML(meta)}</small>${action}</div></div>
         </article>
       `;
     }
@@ -6235,7 +6318,7 @@
         <span class="cover-frame">
           <span class="live-cover-fallback cover-plate" data-cover-fallback style="--cover-hue:${hue}" aria-hidden="true">
             <span class="cover-plate-frame">
-              <span class="cover-plate-kicker">ScholarScroll Classics</span>
+              <span class="cover-plate-kicker">${book.premium ? "ScholarScroll Premium" : book.hindi ? "ScholarScroll Hindi" : "ScholarScroll Classics"}</span>
               <span class="cover-plate-ornament" aria-hidden="true"><i></i><b>S</b><i></i></span>
               <strong>${escapeHTML(shortTitle)}</strong>
               <span class="cover-plate-rule" aria-hidden="true"></span>
@@ -6462,7 +6545,7 @@
               <strong>${books.length}</strong>
               <span>हिंदी कृतियाँ</span>
               <small>${server ? "स्थानीय सर्वर से पाठ उपलब्ध" : "सीधे सार्वजनिक स्रोत से"}</small>
-              <span class="backend-chip ${server ? "is-online" : ""}">${server ? "Server online" : "Local mode"}</span>
+              <span class="backend-chip ${server ? "is-online" : ""}">${server ? "सर्वर ऑनलाइन" : "स्थानीय मोड"}</span>
             </aside>
           </header>
 
@@ -6493,7 +6576,7 @@
           <div class="hindi-card-body">
             <span class="hindi-kicker">${escapeHTML(book.category)}${premium ? " · प्रीमियम" : ""}</span>
             <h2>${escapeHTML(book.title)}</h2>
-            <p class="hindi-author">${escapeHTML(book.author)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} pages` : ""}</p>
+            <p class="hindi-author">${escapeHTML(book.author)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} पृष्ठ` : ""}</p>
             <p class="hindi-summary">${escapeHTML(book.summary)}</p>
             <div class="hindi-actions">
               ${canRead
@@ -6536,8 +6619,16 @@
         : "Sign in to choose a plan.";
       const planKickers = { single: "One book", monthly: "Complete section", yearly: "Best value" };
       const actionLabels = { single: "Pick a title", monthly: "Get 1 month", yearly: "Get 1 year" };
+      const completeActive = Boolean(user && status?.monthlyActive);
+      const lifetimeAll = Boolean(user && status?.lifetimeAll);
       const planButton = (plan) => {
         const label = actionLabels[plan.id] || `Get ${plan.name}`;
+        if (lifetimeAll) {
+          return `<button class="button button-secondary" type="button" disabled>Lifetime access active</button>`;
+        }
+        if (completeActive) {
+          return `<button class="button button-secondary" type="button" disabled>Included until ${formatDate(status.monthlyUntil)}</button>`;
+        }
         if (plan.scope === "book") {
           return `<button class="button button-secondary" type="button" data-action="scroll-section" data-section="premium-shelf">${escapeHTML(label)} · ₹${plan.price}</button>`;
         }
@@ -6545,6 +6636,7 @@
           ? `<button class="button" type="button" data-action="buy-plan" data-plan="${plan.id}">${escapeHTML(label)} · ₹${plan.price}</button>`
           : `<button class="button" type="button" data-action="open-login">Sign in · ₹${plan.price}</button>`;
       };
+      const voucherLocked = lifetimeAll || completeActive;
       return `
         <section class="content-page premium-page">
           <header class="premium-hero">
@@ -6572,9 +6664,11 @@
               <span class="voucher-tag">${voucher.discountPercent}% OFF</span>
               <div>
                 <strong>Hurray! Your certificate voucher is ready.</strong>
-                <p>Code <b>${escapeHTML(voucher.code)}</b> · valid until ${formatDate(voucher.expiresAt)}. One use, only for ${escapeHTML(voucher.email)}.</p>
+                <p>Code <b>${escapeHTML(voucher.code)}</b> · valid until ${formatDate(voucher.expiresAt)}. One voucher per order, one use only, tied to ${escapeHTML(voucher.email)}. Another voucher cannot be applied to a plan until its active access expires.</p>
               </div>
-              <button class="button button-small" type="button" data-action="buy-plan" data-plan="monthly" data-voucher-code="${escapeHTML(voucher.code)}">Use on a plan</button>
+              ${voucherLocked
+                ? `<button class="button button-small button-secondary" type="button" disabled>${lifetimeAll ? "Access already active" : "Use after expiry"}</button>`
+                : `<button class="button button-small" type="button" data-action="buy-plan" data-plan="monthly" data-voucher-code="${escapeHTML(voucher.code)}">Use on a plan</button>`}
             </div>
           `).join("") : ""}
 
@@ -6598,6 +6692,7 @@
                 </article>
               `).join("")}
             </div>
+            <p class="premium-rules">One voucher per order — vouchers never stack. Complete Premium already covers every premium book, so no other plan or extra voucher can be applied until it expires. A 2-week book pass works the same way for that same book.</p>
             <p class="premium-note">This is a local demo checkout — no real payment is taken and no card details are collected. Premium access is stored in this browser.</p>
           </section>
 
@@ -6880,7 +6975,7 @@
       } else if (summary.available <= 0) {
         primaryAction = `<button class="button button-secondary" type="button" disabled>All copies issued</button>`;
       } else if (!user) {
-        primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Sign in to request</button>`;
+        primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">View details</button>`;
       } else {
         primaryAction = `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">Request issue</button>`;
       }
@@ -6906,16 +7001,18 @@
             <button class="academic-title-button" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">${escapeHTML(book.title)}</button>
             <p class="academic-author">${escapeHTML(book.author)}</p>
             <p class="academic-summary">${escapeHTML(book.summary || "A course reference title in the academic collection.")}</p>
-            <dl class="academic-meta">
-              <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
-              <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
-              <div><dt>Shelf</dt><dd>${escapeHTML(book.shelf || "—")}</dd></div>
-              <div><dt>Issue</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days · ₹${Number(book.finePerDay ?? profile.finePerDay) || 0}/day</dd></div>
-            </dl>
+            <details class="academic-disclosure">
+              <summary><span>Details</span><small>Edition, ISBN, shelf &amp; issue terms</small></summary>
+              <dl class="academic-meta">
+                <div><dt>Edition</dt><dd>${escapeHTML(book.edition || "Library edition")}</dd></div>
+                <div><dt>ISBN</dt><dd>${escapeHTML(book.isbn || "—")}</dd></div>
+                <div><dt>Shelf</dt><dd>${escapeHTML(book.shelf || "—")}</dd></div>
+                <div><dt>Issue</dt><dd>${Number(book.loanDays) || profile.defaultLoanDays} days · ₹${Number(book.finePerDay ?? profile.finePerDay) || 0}/day</dd></div>
+              </dl>
+            </details>
             <div class="academic-card-actions">
               ${primaryAction}
               ${digitalAction}
-              <button class="text-button academic-detail-link" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">Details</button>
             </div>
           </div>
         </article>
@@ -8425,7 +8522,7 @@
             <section class="settings-card settings-premium-card">
               <h2>Premium access</h2>
               <p class="settings-status ${access.active ? "is-active" : ""}"><strong>${access.active ? "Active" : "Not active"}</strong> · ${escapeHTML(access.label)}</p>
-              <p>Single-book 2-week passes and 1-month or 1-year Complete Premium plans are managed from the premium shelf. Demo checkout only; no real payment is taken.</p>
+              <p>Single-book 2-week passes and 1-month or 1-year Complete Premium plans are managed from the premium shelf. One voucher per order; once a plan is active, no other plan or extra voucher can be applied until it expires. Demo checkout only; no real payment is taken.</p>
               <div class="settings-actions"><a class="button button-small" href="#premium" data-route-link>View premium plans</a><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी पुस्तकालय</a></div>
             </section>
             <section class="settings-card settings-backend-card">
@@ -8444,7 +8541,7 @@
                     return `<li class="voucher-status voucher-status-${state}"><div><strong>${voucher.discountPercent}% off premium</strong><span>${escapeHTML(voucher.code)}</span><small>${state === "active" ? `Valid until ${formatDate(voucher.expiresAt)}` : state === "used" ? "Already used" : `Expired ${formatDate(voucher.expiresAt)}`} · ${escapeHTML(voucher.email)}</small></div><span class="voucher-chip">${state === "active" ? "Active" : state === "used" ? "Used" : "Expired"}</span></li>`;
                   }).join("")}</ul>`
                 : `<p>No certificate vouchers yet. Finish ${Config.AVID_READER_TARGET} books in ${Config.AVID_READER_WINDOW_DAYS} days to earn a single-use discount voucher.</p>`}
-              <p class="settings-hint">Vouchers are private to your registered email, work once, expire after ${Config.VOUCHER_VALID_DAYS} days and cannot be transferred.</p>
+              <p class="settings-hint">Vouchers are private to your registered email, accept only 5%, 10%, 15%, 20%, 25% or 30% off, work once, cannot be combined with another voucher, and expire after ${Config.VOUCHER_VALID_DAYS} days. After using one on a plan, another voucher for that plan can only be applied once the active access expires.</p>
             </section>
             <section class="settings-card">
               <h2>Devices <span class="settings-count">${devices.length} of ${Config.MAX_DEVICES}</span></h2>
@@ -8766,6 +8863,19 @@
         return;
       }
       const voucher = this.store.voucherForCertificate(achievement);
+      const access = this.store.premiumAccessStatus();
+      if (access.lifetimeAll) {
+        this.toast.show("You already have lifetime access, so no voucher is needed.", "info", 5000);
+        return;
+      }
+      if (access.monthlyActive) {
+        this.toast.show(
+          `Complete Premium is active until ${formatDate(access.monthlyUntil)}. Keep this voucher for after it expires; another plan or voucher cannot be applied now.`,
+          "info",
+          6500
+        );
+        return;
+      }
       this.modal.close();
       this.router.navigate("premium");
       if (!voucher || voucher.redeemed || voucher.expired) {
@@ -8812,8 +8922,12 @@
       }
       const suggested = String(voucherCode || "").trim();
       const quote = this.store.quotePlan(planId, { bookKey, voucherCode: suggested });
-      const percent = quote.ok ? quote.percent : 0;
-      const total = quote.ok ? quote.total : plan.price;
+      if (!quote.ok) {
+        this.toast.show(quote.error || "This plan cannot be purchased right now.", "error", 6500);
+        return;
+      }
+      const percent = quote.percent;
+      const total = quote.total;
       const discount = plan.price - total;
       this.modal.open(`
         <form class="checkout-form" data-form="checkout" data-plan="${escapeHTML(plan.id)}" data-book-key="${escapeHTML(book?.key || "")}" data-percent="${percent}">
@@ -8829,14 +8943,14 @@
             </div>
             <div class="checkout-total"><span>Total</span><strong data-checkout-total>₹${total}</strong></div>
           </div>
-          <label class="checkout-voucher-label" for="checkout-voucher">Voucher code (optional)
+          <label class="checkout-voucher-label" for="checkout-voucher">Voucher code (optional — one per order)
             <div class="checkout-voucher-row">
-              <input class="form-control" id="checkout-voucher" name="voucherCode" type="text" value="${escapeHTML(suggested)}" placeholder="SCHOLAR-XXXXXX" autocomplete="off" spellcheck="false">
+              <input class="form-control" id="checkout-voucher" name="voucherCode" type="text" value="${escapeHTML(suggested)}" placeholder="SCHOLAR-XXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
               <button class="button button-secondary button-small" type="button" data-action="apply-voucher">Apply</button>
             </div>
           </label>
           <p class="form-error" id="checkout-error" role="alert"></p>
-          <p class="checkout-note">Local demo checkout — no real payment is taken and no card details are collected. The voucher is single-use and tied to ${escapeHTML(user.email)}.</p>
+          <p class="checkout-note">Local demo checkout — no real payment is taken and no card details are collected. One voucher per order, single-use and tied to ${escapeHTML(user.email)}. Extra vouchers cannot be stacked on an active plan; wait until it expires.</p>
           <div class="modal-actions">
             <button class="button button-secondary" type="button" data-action="close-modal">Cancel</button>
             <button class="button" type="submit" data-checkout-submit>Pay ₹${total} (demo)</button>

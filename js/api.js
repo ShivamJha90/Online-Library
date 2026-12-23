@@ -205,7 +205,7 @@
         title,
         author: authors[0],
         authors,
-        category: shelf || subject || "General collection",
+        category: shelf || subject || "Public-domain literature",
         subjects: Array.isArray(rawBook.subjects) ? rawBook.subjects.slice(0, 8) : [],
         languages: Array.isArray(rawBook.languages) ? rawBook.languages : [],
         summary,

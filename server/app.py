@@ -83,7 +83,7 @@ HOST = os.environ.get("SCHOLARSCROLL_HOST") or ("0.0.0.0" if os.environ.get("POR
 PORT = int(os.environ.get("PORT") or os.environ.get("SCHOLARSCROLL_PORT") or "8000")
 
 MAX_DEVICES = 2
-VOUCHER_PERCENTS = [10, 20, 30, 40, 50]
+VOUCHER_PERCENTS = [5, 10, 15, 20, 25, 30]
 VOUCHER_VALID_DAYS = 7
 SESSION_VALID_DAYS = 30
 MAX_JSON_BODY = 1024 * 1024
@@ -643,6 +643,15 @@ def voucher_percent(certificate_id: str) -> int:
     return VOUCHER_PERCENTS[int(digest[:8], 16) % len(VOUCHER_PERCENTS)]
 
 
+def normalize_voucher_percent(value: object, certificate_id: str) -> int:
+    """Keep every voucher on the current 5-30% card, including old rows."""
+    try:
+        percent = int(value)
+    except (TypeError, ValueError):
+        percent = 0
+    return percent if percent in VOUCHER_PERCENTS else voucher_percent(certificate_id)
+
+
 def voucher_code(certificate_id: str) -> str:
     digest = hashlib.sha256(f"scholarscroll-code:{certificate_id}".encode("utf-8")).hexdigest()
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -999,6 +1008,20 @@ def init_db() -> None:
         ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
         ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "book_entitlements", "expires_at", "TEXT")
+        # Move vouchers issued under the older 10-50% card onto the current
+        # supported values. Voucher codes stay the same and redemption links
+        # keep working; only the percentage is clamped to 5-30%.
+        for voucher in conn.execute(
+            "SELECT code, certificate_id, discount_percent FROM vouchers"
+        ).fetchall():
+            normalized = normalize_voucher_percent(
+                voucher["discount_percent"], voucher["certificate_id"]
+            )
+            if normalized != voucher["discount_percent"]:
+                conn.execute(
+                    "UPDATE vouchers SET discount_percent = ? WHERE code = ?",
+                    (normalized, voucher["code"]),
+                )
         # Early demo seeds used an institution-shaped example ERP. Remove that
         # example from demo records and reset an unchanged default pattern;
         # real IDs and custom librarian patterns are left untouched.
@@ -1902,6 +1925,64 @@ def owner_export(conn: sqlite3.Connection) -> dict:
 # ---------------------------------------------------------------------------
 
 
+VOUCHER_FIELDS = (
+    "voucherCode",
+    "voucherCodes",
+    "vouchers",
+    "couponCode",
+    "couponCodes",
+    "discountCode",
+    "discountCodes",
+    "code",
+)
+
+
+def normalize_voucher_code_value(value: object) -> str | None:
+    """Return one voucher code, rejecting lists and stacked code strings."""
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple, set, dict)):
+        raise ApiError(
+            "Only one voucher can be applied per order.",
+            400,
+            "voucher_multiple",
+        )
+    if not isinstance(value, str):
+        value = str(value)
+    code = value.strip()
+    if not code:
+        return None
+    tokens = [token for token in re.split(r"[\s,;]+", code) if token]
+    if len(tokens) != 1:
+        raise ApiError(
+            "Only one voucher can be applied per order.",
+            400,
+            "voucher_multiple",
+        )
+    return tokens[0]
+
+
+def voucher_code_from_payload(payload: dict, primary: str = "voucherCode") -> str | None:
+    if not isinstance(payload, dict):
+        raise ApiError("Send a valid JSON body.", 400, "bad_request")
+    fields = [primary] + [field for field in VOUCHER_FIELDS if field != primary]
+    codes: list[str] = []
+    for field in fields:
+        if field not in payload:
+            continue
+        code = normalize_voucher_code_value(payload.get(field))
+        if code is None:
+            continue
+        codes.append(code)
+        if len(codes) > 1:
+            raise ApiError(
+                "Only one voucher can be applied per order.",
+                400,
+                "voucher_multiple",
+            )
+    return codes[0] if codes else None
+
+
 def find_voucher(conn: sqlite3.Connection, code: str, user_id: str) -> sqlite3.Row:
     normalized = clean_text(code, 64).upper()
     if not normalized:
@@ -1917,6 +1998,44 @@ def find_voucher(conn: sqlite3.Connection, code: str, user_id: str) -> sqlite3.R
     return row
 
 
+def ensure_plan_purchasable(
+    entitlements: dict,
+    plan: dict,
+    book_key: str | None,
+    now: datetime | None = None,
+) -> None:
+    """Enforce non-stacking access and same-plan voucher lockout windows."""
+    now = now or utc_now()
+    if entitlements.get("lifetimeAll"):
+        raise ApiError("You already have lifetime all-access.", 409, "already_owned")
+    if plan["scope"] == "book":
+        existing = entitlements.get("books", {}).get(book_key)
+        if existing and (existing.get("lifetime") or not existing.get("expiresAt")):
+            raise ApiError("You already have lifetime access to this book.", 409, "already_owned")
+    monthly_raw = entitlements.get("monthlyUntil")
+    monthly_until = parse_iso(monthly_raw) if monthly_raw else None
+    if monthly_until and monthly_until > now:
+        until = monthly_until.date().isoformat()
+        raise ApiError(
+            f"Complete Premium is active until {until}. You already have access to every premium book; "
+            "you can choose another plan or use a voucher after it expires.",
+            409,
+            "access_active",
+        )
+    if plan["scope"] == "book":
+        existing = entitlements.get("books", {}).get(book_key)
+        if existing:
+            expires = parse_iso(existing.get("expiresAt")) if existing.get("expiresAt") else None
+            if not expires or expires > now:
+                until = expires.date().isoformat() if expires else "the end of the pass"
+                raise ApiError(
+                    f"Your 2-week pass for this book is active until {until}. "
+                    "You can buy it again or use another voucher after it expires.",
+                    409,
+                    "book_pass_active",
+                )
+
+
 def quote_plan(
     conn: sqlite3.Connection,
     user_id: str,
@@ -1929,20 +2048,16 @@ def quote_plan(
         raise ApiError("Choose a valid premium plan.", 400, "plan_invalid")
     entitlements = entitlements_for(conn, user_id)
     book_key = clean_text(book_key, 160) or None
-    if plan["scope"] == "book":
-        if not book_key:
-            raise ApiError("Choose a readable premium book first.", 400, "book_missing")
-        existing = entitlements["books"].get(book_key)
-        if entitlements["lifetimeAll"] or (existing and existing.get("lifetime")):
-            raise ApiError("You already have lifetime access to this book.", 409, "already_owned")
-    elif entitlements["lifetimeAll"]:
-        raise ApiError("You already have lifetime all-access.", 409, "already_owned")
+    if plan["scope"] == "book" and not book_key:
+        raise ApiError("Choose a readable premium book first.", 400, "book_missing")
+    ensure_plan_purchasable(entitlements, plan, book_key)
 
     percent = 0
     voucher = None
+    voucher_code_value = normalize_voucher_code_value(voucher_code_value)
     if voucher_code_value:
         row = find_voucher(conn, voucher_code_value, user_id)
-        percent = int(row["discount_percent"])
+        percent = normalize_voucher_percent(row["discount_percent"], row["certificate_id"])
         voucher = {
             "code": row["code"],
             "certificateId": row["certificate_id"],
@@ -1963,17 +2078,18 @@ def quote_plan(
 
 
 def apply_purchase(conn: sqlite3.Connection, user_id: str, quote: dict) -> dict:
-    now = iso()
+    now_dt = utc_now()
+    now = iso(now_dt)
     plan = quote["plan"]
     order_id = f"order-{secrets.token_hex(8)}"
     conn.execute("BEGIN IMMEDIATE")
     try:
+        # Re-check inside the write transaction so two simultaneous tabs cannot
+        # stack a second plan before the first purchase becomes visible.
+        entitlements = entitlements_for(conn, user_id)
+        ensure_plan_purchasable(entitlements, plan, quote["bookKey"], now_dt)
         if plan["scope"] == "all":
-            row = conn.execute("SELECT monthly_until FROM entitlements WHERE user_id = ?", (user_id,)).fetchone()
-            current_raw = row["monthly_until"] if row else None
-            current = parse_iso(current_raw) if current_raw else None
-            base = max(utc_now(), current) if current else utc_now()
-            window_until = iso(base + timedelta(days=plan["durationDays"]))
+            window_until = iso(now_dt + timedelta(days=plan["durationDays"]))
             conn.execute(
                 """INSERT INTO entitlements (user_id, monthly_until, lifetime_all, updated_at)
                    VALUES (?, ?, 0, ?)
@@ -1984,15 +2100,7 @@ def apply_purchase(conn: sqlite3.Connection, user_id: str, quote: dict) -> dict:
             )
         else:
             book_key = quote["bookKey"]
-            row = conn.execute(
-                "SELECT * FROM book_entitlements WHERE user_id = ? AND book_key = ?",
-                (user_id, book_key),
-            ).fetchone()
-            if row and not (row["expires_at"] if "expires_at" in row.keys() else None):
-                raise ApiError("You already have lifetime access to this book.", 409, "already_owned")
-            current = parse_iso(row["expires_at"]) if row else None
-            base = max(utc_now(), current) if current else utc_now()
-            expires_at = iso(base + timedelta(days=plan["durationDays"]))
+            expires_at = iso(now_dt + timedelta(days=plan["durationDays"]))
             conn.execute(
                 """INSERT INTO book_entitlements (user_id, book_key, purchased_at, price_paid, expires_at)
                    VALUES (?, ?, ?, ?, ?)
@@ -3262,12 +3370,13 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/premium/quote" and method == "POST":
             user, _ = require_auth(conn, self)
             payload = self.read_json()
+            voucher_code_value = voucher_code_from_payload(payload)
             quote = quote_plan(
                 conn,
                 user["id"],
                 payload.get("planId"),
                 payload.get("bookKey"),
-                payload.get("voucherCode"),
+                voucher_code_value,
             )
             self.send_json(200, {"ok": True, **quote})
             return
@@ -3275,12 +3384,13 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/premium/purchase" and method == "POST":
             user, _ = require_auth(conn, self)
             payload = self.read_json()
+            voucher_code_value = voucher_code_from_payload(payload)
             quote = quote_plan(
                 conn,
                 user["id"],
                 payload.get("planId"),
                 payload.get("bookKey"),
-                payload.get("voucherCode"),
+                voucher_code_value,
             )
             order = apply_purchase(conn, user["id"], quote)
             response = session_payload(conn, user["id"])
@@ -3309,13 +3419,16 @@ class ApiHandler(BaseHTTPRequestHandler):
         if path == "/api/vouchers/validate" and method == "POST":
             user, _ = require_auth(conn, self)
             payload = self.read_json()
-            row = find_voucher(conn, payload.get("code"), user["id"])
+            code = voucher_code_from_payload(payload, primary="code")
+            row = find_voucher(conn, code, user["id"])
             self.send_json(
                 200,
                 {
                     "ok": True,
                     "code": row["code"],
-                    "discountPercent": row["discount_percent"],
+                    "discountPercent": normalize_voucher_percent(
+                        row["discount_percent"], row["certificate_id"]
+                    ),
                     "expiresAt": row["expires_at"],
                     "email": row["email"],
                 },

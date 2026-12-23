@@ -284,7 +284,7 @@ figure {
   position: relative;
   padding: 8px 0;
   color: var(--muted);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 600;
   transition: color 150ms ease;
 }
@@ -6915,6 +6915,23 @@ button.milestone-card:hover {
   line-height: 1.65;
 }
 
+.premium-rules {
+  margin: 0;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(242, 201, 76, 0.05);
+  color: var(--text-soft);
+  font-size: 0.66rem;
+  line-height: 1.65;
+}
+
+:root[data-theme="daylight"] .premium-rules {
+  border-color: rgba(23, 58, 110, 0.12);
+  background: rgba(255, 255, 255, 0.65);
+  color: #34506f;
+}
+
 .voucher-banner {
   display: flex;
   flex-wrap: wrap;
@@ -8632,7 +8649,7 @@ button.milestone-card:hover {
   }
 
   .header-navigation a {
-    font-size: 0.66rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -10289,6 +10306,63 @@ html.instant-scroll {
   white-space: nowrap;
 }
 
+.academic-disclosure {
+  margin: 4px 0 5px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-raised);
+}
+
+.academic-disclosure summary {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  color: var(--text-soft);
+  cursor: pointer;
+  font-size: 0.66rem;
+  font-weight: 750;
+  list-style: none;
+}
+
+.academic-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.academic-disclosure summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.academic-disclosure summary span::before {
+  color: var(--academic-accent, var(--yellow));
+  content: "+";
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.academic-disclosure[open] summary span::before {
+  content: "−";
+}
+
+.academic-disclosure summary small {
+  color: var(--muted);
+  font-size: 0.56rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.academic-disclosure .academic-meta {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
 .academic-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -11730,7 +11804,7 @@ html.dock-hidden .icon-sidebar {
   display: block;
   color: var(--muted);
   content: attr(data-mobile-label);
-  font-size: 0.45rem;
+  font-size: 0.75rem;
   font-weight: 650;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -12665,5 +12739,2326 @@ body.reader-mode .app-frame {
 
   .owner-actions {
     justify-content: flex-start;
+  }
+}
+
+
+/* ==========================================================================
+   v84 phone-friendly layout, readability, contrast and touch targets
+   These rules are scoped to narrow screens so the desktop layout keeps its
+   existing proportions while phones get readable type, larger tap targets,
+   denser book shelves and a dock that never hides the end of a page.
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* The dock becomes a true bottom navigation bar on phones and tablets. */
+  .icon-sidebar,
+  :root[data-theme="daylight"] .icon-sidebar {
+    inset: auto 0 0 0;
+    width: 100% !important;
+    max-width: 100%;
+    height: calc(66px + env(safe-area-inset-bottom, 0px));
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    transform: none;
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: rgba(13, 20, 31, 0.96);
+    box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.32);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  }
+
+  :root[data-theme="daylight"] .icon-sidebar {
+    border-top-color: rgba(23, 58, 110, 0.14);
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 -12px 30px rgba(31, 71, 131, 0.14);
+  }
+
+  html.dock-hidden .icon-sidebar {
+    transform: translateY(110%);
+  }
+
+  .icon-sidebar .sidebar-logo,
+  .icon-sidebar .sidebar-bottom {
+    display: none !important;
+  }
+
+  .icon-sidebar .sidebar-nav,
+  :root[data-theme="daylight"] .icon-sidebar .sidebar-nav {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 680px;
+    height: 66px;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 0;
+    margin: 0 auto !important;
+    padding: 3px 4px 4px;
+  }
+
+  .icon-sidebar .sidebar-link {
+    display: flex !important;
+    width: auto !important;
+    min-width: 0;
+    max-width: none;
+    height: 58px;
+    flex: 1 1 0 !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 2px 3px;
+    border-radius: 12px;
+  }
+
+  .icon-sidebar .sidebar-link svg,
+  .sidebar-link svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .icon-sidebar .sidebar-link::before,
+  .sidebar-link::before {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    color: #aebacb;
+    content: attr(data-mobile-label);
+    font-size: clamp(12px, 3vw, 12.5px);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :root[data-theme="daylight"] .sidebar-link::before,
+  :root[data-theme="daylight"] .icon-sidebar .sidebar-link::before {
+    color: #536b8c;
+  }
+
+  .icon-sidebar .sidebar-link.active::before,
+  :root[data-theme="daylight"] .icon-sidebar .sidebar-link.active::before {
+    color: #151a22;
+  }
+
+  .icon-sidebar .sidebar-link:hover {
+    transform: none;
+  }
+
+  .app-frame,
+  .public-mode .app-frame {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.reader-mode .app-frame {
+    padding-bottom: 0 !important;
+  }
+
+  /* Keep toasts above the bottom bar. */
+  .toast-region {
+    right: 12px;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    width: auto;
+  }
+
+  /* Global controls: comfortable touch targets and readable labels. */
+  .button {
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .button-small {
+    min-height: 42px;
+    padding: 8px 13px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+
+  .text-button,
+  .inline-read {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    padding: 6px 4px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .theme-toggle {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-radius: 13px;
+  }
+
+  .auth-control .button,
+  .auth-control .button-small {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+  }
+
+  .user-profile {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .profile-avatar {
+    width: 42px;
+    height: 42px;
+    font-size: 13px;
+  }
+
+  .global-search-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .toast {
+    grid-template-columns: 32px minmax(0, 1fr) 40px;
+    gap: 10px;
+    padding: 11px 10px 11px 12px;
+  }
+
+  .toast-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+
+  .toast-message {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .toast-dismiss {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    margin: -14px -10px 0 12px;
+    border-radius: 12px;
+    font-size: 24px;
+    line-height: 1;
+  }
+
+  .form-control,
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  input[type="text"],
+  input[type="number"],
+  select,
+  textarea {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  textarea.form-control {
+    min-height: 92px;
+  }
+
+  .password-toggle {
+    width: 42px;
+    height: 42px;
+  }
+
+  .password-field .form-control {
+    padding-right: 52px;
+  }
+
+  .form-error {
+    min-height: 20px;
+    font-size: 12.5px;
+  }
+
+  .auth-form label,
+  .upload-card label,
+  .voucher-form label {
+    font-size: 13px;
+  }
+
+  .auth-link,
+  .auth-hint,
+  .voucher-intro {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .auth-link {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .auth-links {
+    gap: 4px 16px;
+  }
+
+  /* Headings, kickers and general copy. */
+  .page-kicker,
+  .hero-eyebrow,
+  .store-section-heading span,
+  .dashboard-welcome span,
+  .track-kicker,
+  .track-level,
+  .book-category,
+  .section-heading > span {
+    font-size: 12px;
+    letter-spacing: 0.07em;
+    line-height: 1.4;
+  }
+
+  .page-intro p:last-child,
+  .store-section-heading p,
+  .section-heading p,
+  .dashboard-welcome p,
+  .dashboard-note,
+  .catalog-filter-hint,
+  .search-summary,
+  .empty-slot,
+  .premium-spotlight-note,
+  .premium-note,
+  .premium-spotlight-subtitle,
+  .hindi-note,
+  .academic-desk-note {
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  .section-heading a,
+  .section-heading button,
+  .store-section-heading a,
+  .store-section-heading button {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .page-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .brand-logo {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+
+  /* Storefront and live catalogue cards. */
+  .storefront-hero {
+    gap: 22px;
+    padding: 26px 20px;
+  }
+
+  .storefront-hero h1 {
+    margin-bottom: 12px;
+    font-size: clamp(2rem, 10vw, 2.6rem);
+    letter-spacing: -0.045em;
+  }
+
+  .storefront-hero p {
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .hero-actions {
+    gap: 10px;
+  }
+
+  .live-book-grid {
+    gap: 18px 12px;
+  }
+
+  .live-cover-stage {
+    aspect-ratio: 3 / 3.7;
+    border-radius: 14px;
+  }
+
+  .live-cover,
+  .live-cover-fallback {
+    width: 72%;
+    height: 88%;
+  }
+
+  .live-cover-fallback {
+    padding: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: linear-gradient(150deg, #3f5674, #1e3048);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.42);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .live-cover-fallback .cover-plate-frame {
+    width: 88%;
+    gap: 0.4em;
+    padding: 0.9em 0.55em;
+  }
+
+  .live-cover-fallback .cover-plate-kicker {
+    font-size: 7px;
+    letter-spacing: 0.14em;
+  }
+
+  .live-cover-fallback .cover-plate-ornament b {
+    font-size: 10px;
+  }
+
+  .live-cover-fallback .cover-plate strong {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .live-cover-fallback .cover-plate em {
+    font-size: 8.5px;
+    line-height: 1.3;
+  }
+
+  .live-cover-fallback .cover-plate-ornament i {
+    width: 1em;
+  }
+
+  .reader-format {
+    top: 8px;
+    left: 8px;
+    padding: 5px 8px;
+    border-left-width: 3px;
+    border-radius: 7px;
+    background: rgba(6, 11, 18, 0.94);
+    color: #d6dfea;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+  }
+
+  .reader-format.ready {
+    color: #b6f0d3;
+  }
+
+  .bookmark-button {
+    width: 40px;
+    height: 40px;
+    top: 8px;
+    right: 8px;
+  }
+
+  .bookmark-button svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .live-book-copy {
+    padding: 9px 2px 0;
+  }
+
+  .live-book-copy > span {
+    max-width: 100%;
+    margin-bottom: 4px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .live-book-copy h3 {
+    display: block;
+    height: auto;
+    margin-bottom: 4px;
+    overflow: visible;
+    font-size: 15px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+
+  .live-book-copy > p {
+    display: -webkit-box;
+    margin-bottom: 8px;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-overflow: clip;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .live-book-copy > div {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-top: 7px;
+  }
+
+  .live-book-copy small {
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .live-book-copy > div button {
+    min-height: 40px;
+    margin-left: auto;
+    padding: 6px 4px 6px 8px;
+    font-size: 13px;
+    font-weight: 750;
+  }
+
+  .availability {
+    top: 8px;
+    left: 8px;
+    padding: 5px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: rgba(7, 12, 20, 0.94);
+    color: #e8eef6;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+
+  .availability.available {
+    border-color: rgba(85, 197, 141, 0.55);
+    border-left: 3px solid var(--green);
+    color: #b9f0d5;
+  }
+
+  .availability.unavailable {
+    border-color: rgba(239, 125, 125, 0.5);
+    border-left: 3px solid var(--red);
+    color: #ffd0d0;
+  }
+
+  .live-cover-button:focus-visible,
+  .live-book-card:focus-within {
+    outline: none;
+  }
+
+  /* Dashboard, saved books and compact shelves. */
+  .dashboard-page,
+  .content-page {
+    padding: 20px 14px 34px;
+  }
+
+  .storefront-page {
+    padding: 14px 14px 32px;
+  }
+
+  .dashboard-section,
+  .settings-card,
+  .prose-card {
+    padding: 16px 14px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-card > span:last-child {
+    font-size: 12px;
+  }
+
+  .continue-card {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 12px;
+    padding: 13px;
+  }
+
+  .continue-cover {
+    width: 62px;
+    height: 88px;
+  }
+
+  .continue-copy h2 {
+    font-size: 17px;
+  }
+
+  .continue-copy > p {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .continue-card .button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .round-action {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .special-card {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    min-height: 76px;
+    gap: 11px;
+    padding: 10px;
+  }
+
+  .special-copy span {
+    font-size: 11px;
+  }
+
+  .special-copy strong {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .special-copy small {
+    font-size: 12px;
+  }
+
+  .special-copy strong,
+  .special-copy small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .new-book-card .book-name,
+  .library-card .book-name,
+  .popular-card .book-name {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .book-author {
+    display: block;
+    max-width: 100%;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .library-meta {
+    font-size: 11px;
+  }
+
+  .pulse-card {
+    min-height: 132px;
+    padding: 16px;
+  }
+
+  .pulse-card strong {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .pulse-card span,
+  .pulse-card small {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .streak-dial span,
+  .milestone-medal {
+    font-size: 11px;
+  }
+
+  .streak-hero p,
+  .streak-hero small {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .quote-card {
+    padding: 16px 16px 14px 48px;
+  }
+
+  .quote-card blockquote {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  /* Premium page: readable cards and compact two-column shelves. */
+  .premium-hero,
+  .hindi-hero,
+  .academic-hero {
+    gap: 18px;
+    padding: 22px 18px;
+    border-radius: 22px;
+  }
+
+  .premium-hero h1,
+  .hindi-hero h1,
+  .academic-hero h1 {
+    font-size: clamp(1.85rem, 8.5vw, 2.4rem);
+    line-height: 1.1;
+  }
+
+  .premium-lede,
+  .hindi-lede,
+  .academic-lede {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .premium-hero-actions,
+  .hindi-hero-actions,
+  .academic-hero-actions {
+    gap: 9px;
+  }
+
+  .premium-status-card,
+  .academic-hero-card {
+    padding: 16px;
+  }
+
+  .premium-status-card span {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .premium-plans {
+    padding: 16px 14px;
+    border-radius: 20px;
+  }
+
+  .premium-rules {
+    padding: 12px 13px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .premium-note {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .plan-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .plan-card {
+    gap: 7px;
+    padding: 17px 15px;
+  }
+
+  .plan-card .page-kicker {
+    font-size: 12px;
+  }
+
+  .plan-card h3 {
+    font-size: 19px;
+  }
+
+  .plan-price strong {
+    font-size: 2rem;
+  }
+
+  .plan-price span {
+    font-size: 12.5px;
+  }
+
+  .plan-tagline {
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+
+  .plan-detail {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .plan-card .button {
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .premium-rights-badge {
+    font-size: 12px;
+    padding: 6px 11px;
+  }
+
+  .premium-grid,
+  .premium-spotlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .premium-cover-stage {
+    min-height: 142px;
+    padding: 12px 8px;
+  }
+
+  .premium-cover-image,
+  .premium-cover-stage .live-cover-fallback {
+    width: 86px;
+    height: 128px;
+  }
+
+  .premium-cover-stage .live-cover-fallback {
+    padding: 7px;
+    font-size: 11.5px;
+  }
+
+  .premium-access-badge {
+    top: 8px;
+    right: 8px;
+    padding: 5px 8px;
+    border-width: 1px;
+    background: rgba(7, 12, 20, 0.94);
+    color: #ffe29a;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+  }
+
+  .premium-access-badge-muted {
+    color: #e7edf5;
+    border-color: rgba(200, 212, 228, 0.5);
+  }
+
+  .premium-card-body {
+    gap: 5px;
+    padding: 12px 11px 13px;
+  }
+
+  .premium-card-body h2,
+  .premium-card-body h3 {
+    font-size: 15px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .premium-author {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .premium-summary {
+    margin: 4px 0 9px;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .premium-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .premium-card-actions small {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .premium-card-actions .button {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .voucher-banner {
+    align-items: flex-start;
+    gap: 11px;
+    padding: 14px;
+  }
+
+  .voucher-banner > div {
+    min-width: 0;
+    flex-basis: 180px;
+  }
+
+  .voucher-tag {
+    font-size: 12.5px;
+  }
+
+  .voucher-banner strong {
+    font-size: 14px;
+  }
+
+  .voucher-banner p,
+  .voucher-chip small,
+  .voucher-wallet-note {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  /* Hindi shelf: swipeable category row and compact horizontal cards. */
+  .hindi-page {
+    gap: 20px;
+  }
+
+  .hindi-lede {
+    margin-bottom: 16px;
+  }
+
+  .hindi-stat-card {
+    padding: 16px;
+  }
+
+  .hindi-stat-card small,
+  .hindi-stat-card > span {
+    font-size: 12.5px;
+  }
+
+  .hindi-filter-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-inline: -14px;
+    padding: 2px 14px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hindi-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hindi-filter {
+    min-height: 42px;
+    flex: 0 0 auto;
+    padding: 8px 15px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .hindi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .hindi-book-card {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .hindi-cover-stage,
+  .hindi-cover-stage.is-portrait {
+    min-height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .hindi-cover-image,
+  .hindi-cover-stage .live-cover-fallback {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+  }
+
+  .hindi-cover-badge {
+    top: 7px;
+    left: 7px;
+    max-width: calc(100% - 14px);
+    overflow: hidden;
+    padding: 4px 7px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(8, 14, 23, 0.92);
+    color: #ffe29a;
+    font-size: 10px;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hindi-card-body {
+    gap: 4px;
+    padding: 12px 12px 12px;
+  }
+
+  .hindi-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+  }
+
+  .hindi-card-body h2 {
+    font-size: 16px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .hindi-author {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .hindi-summary {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .hindi-actions {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding-top: 7px;
+  }
+
+  .hindi-actions .button {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .hindi-source-link {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    padding: 4px 2px;
+    font-size: 12.5px;
+  }
+
+  .hindi-note {
+    padding: 14px;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+
+  /* Academic shelf: compact covers, readable cards and disclosure panel. */
+  .academic-page {
+    gap: 20px;
+  }
+
+  .academic-policy-strip {
+    gap: 7px 14px;
+    padding: 11px 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .academic-hero-card > span,
+  .academic-hero-card p,
+  .academic-hero-card .academic-hero-stats span {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .academic-membership,
+  .academic-resources,
+  .academic-loans,
+  .academic-explainer article,
+  .academic-desk-cta {
+    padding: 16px 14px;
+  }
+
+  .academic-membership-copy p,
+  .academic-membership-side small,
+  .academic-explainer p,
+  .academic-desk-cta p:last-child,
+  .academic-empty p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .academic-explainer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .academic-explainer h2 {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .academic-explainer-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 11px;
+  }
+
+  .academic-shelf > .section-heading {
+    gap: 10px;
+  }
+
+  .academic-shelf-tools {
+    gap: 10px;
+  }
+
+  .academic-search input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .academic-toggle {
+    min-height: 42px;
+    font-size: 13px;
+  }
+
+  .academic-toggle input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .academic-subject-row {
+    gap: 7px;
+    margin-inline: -14px;
+    padding: 2px 14px 6px;
+  }
+
+  .academic-subject-filter {
+    min-height: 42px;
+    gap: 6px;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  .academic-subject-filter small {
+    font-size: 11.5px;
+  }
+
+  .academic-count {
+    margin-bottom: 12px;
+    font-size: 12.5px;
+  }
+
+  .academic-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .academic-cover-stage {
+    min-height: 142px;
+    padding: 12px;
+  }
+
+  .academic-cover-image,
+  .academic-cover-stage .live-cover-fallback {
+    width: 84px;
+    height: 126px;
+  }
+
+  .academic-cover-stage .live-cover-fallback {
+    padding: 7px;
+    font-size: 10.5px;
+  }
+
+  .academic-availability {
+    top: 9px;
+    left: 9px;
+    padding: 5px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(6, 12, 20, 0.95);
+    font-size: 11px;
+    line-height: 1.1;
+  }
+
+  .academic-availability-available {
+    border-color: rgba(85, 197, 141, 0.55);
+    color: #b9f0d5;
+  }
+
+  .academic-availability-low {
+    border-color: rgba(242, 201, 76, 0.55);
+    color: #ffe29a;
+  }
+
+  .academic-availability-out,
+  .academic-availability-reference {
+    border-color: rgba(239, 125, 125, 0.5);
+    color: #ffd0d0;
+  }
+
+  .academic-format-row {
+    right: 9px;
+    bottom: 9px;
+    gap: 5px;
+  }
+
+  .academic-format-row span {
+    padding: 4px 7px;
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(6, 12, 20, 0.92);
+    color: #eef3f9;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  .academic-card-body {
+    gap: 6px;
+    padding: 13px 13px 14px;
+  }
+
+  .academic-subject-tag {
+    padding: 4px 8px;
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+
+  .academic-title-button {
+    min-height: 42px;
+    padding: 4px 0;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+
+  .academic-author {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .academic-summary {
+    min-height: 0;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .academic-disclosure {
+    margin: 4px 0;
+  }
+
+  .academic-disclosure summary {
+    min-height: 44px;
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+
+  .academic-disclosure summary small {
+    font-size: 11.5px;
+  }
+
+  .academic-meta dd {
+    overflow: visible;
+    font-size: 12.5px;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .academic-meta dt {
+    font-size: 10.5px;
+  }
+
+  .academic-card-actions {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .academic-card-actions .button {
+    min-height: 44px;
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  .academic-loan-card {
+    gap: 11px;
+    padding: 13px;
+  }
+
+  .academic-loan-copy strong {
+    font-size: 15px;
+  }
+
+  .academic-loan-copy small,
+  .academic-loan-copy span,
+  .academic-loan-side small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .academic-status-chip {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  .academic-resource-card {
+    padding: 14px;
+  }
+
+  .academic-resource-card strong,
+  .academic-resource-card h3 {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .academic-resource-card p,
+  .academic-resource-card small {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .academic-form .form-control {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .academic-form label,
+  .academic-form-note,
+  .academic-check {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .academic-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Book details, login and checkout dialogs. */
+  .modal-card {
+    padding: 20px 16px;
+  }
+
+  .modal {
+    width: min(94vw, 680px);
+    max-height: 92dvh;
+  }
+
+  .modal-heading p,
+  .detail-description,
+  .detail-source,
+  .detail-author,
+  .detail-meta strong,
+  .live-book-detail p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .detail-meta small {
+    font-size: 12px;
+  }
+
+  .detail-meta strong {
+    font-size: 13px;
+  }
+
+  .live-book-detail h2 {
+    font-size: 21px;
+    line-height: 1.25;
+  }
+
+  .detail-stats span {
+    font-size: 12px;
+  }
+
+  .detail-stats strong {
+    font-size: 14px;
+  }
+
+  .modal-actions {
+    gap: 9px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+
+  .modal-actions .button {
+    flex: 1 1 140px;
+  }
+
+  .login-intro {
+    padding: 16px;
+  }
+
+  .login-intro > p:last-child,
+  .password-reveal p,
+  .recovery-lock p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .login-mark {
+    margin-bottom: 14px;
+  }
+
+  .checkout-form h2 {
+    font-size: 22px;
+  }
+
+  .checkout-book,
+  .checkout-intro,
+  .checkout-note,
+  .checkout-voucher-label {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .checkout-lines > div {
+    font-size: 13px;
+  }
+
+  .checkout-total {
+    font-size: 16px !important;
+  }
+
+  .checkout-voucher-row {
+    flex-direction: column;
+  }
+
+  .checkout-voucher-row .button {
+    width: 100%;
+  }
+
+  /* Settings and profile summaries. */
+  .settings-card h2 {
+    font-size: 17px;
+  }
+
+  .settings-card > p,
+  .settings-hint,
+  .profile-summary small,
+  .device-chip,
+  .backend-chip,
+  .settings-count,
+  .settings-card li,
+  .settings-card label {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .profile-summary strong {
+    font-size: 16px;
+  }
+
+  .settings-actions .button {
+    flex: 1 1 160px;
+  }
+
+  /* Footer links get comfortable tap areas and readable copy. */
+  .site-footer {
+    gap: 14px;
+    margin: 0 14px;
+    padding: 20px 0 22px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .footer-brand strong {
+    font-size: 15px;
+  }
+
+  .footer-brand span {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .footer-nav {
+    gap: 2px 14px;
+  }
+
+  .footer-nav a {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+
+  .footer-note {
+    font-size: 12.5px;
+    line-height: 1.7;
+  }
+
+  .footer-note a {
+    display: inline-block;
+    padding: 4px 0;
+  }
+
+  /* Contain the decorative CTA orbs inside the viewport on small screens. */
+  .cta-orb-two {
+    right: 0;
+    bottom: -96px;
+    width: 190px;
+    height: 190px;
+  }
+
+  .cta-orb-one {
+    top: -76px;
+    right: 12%;
+    width: 180px;
+    height: 180px;
+  }
+
+  .library-cta {
+    gap: 20px;
+    margin-top: 32px;
+    padding: 26px 20px;
+  }
+
+  .library-cta-copy h2 {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    line-height: 1.18;
+  }
+
+  .library-cta-copy p {
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+
+  .library-cta-actions {
+    gap: 9px;
+  }
+
+  /* Prose and trust pages. */
+  .prose-page p,
+  .prose-page li,
+  .prose-card p,
+  .prose-card li {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .prose-card h2 {
+    font-size: 19px;
+    line-height: 1.3;
+  }
+
+  /* Keep long banners and admin tables from pushing the layout sideways. */
+  .network-banner {
+    padding: 10px 14px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .owner-toolbar,
+  .owner-actions {
+    gap: 9px;
+  }
+
+  .owner-table {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .public-mode .icon-sidebar .sidebar-nav {
+    max-width: none;
+  }
+
+  .live-book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+
+  .live-cover-stage {
+    aspect-ratio: 3 / 3.9;
+  }
+
+  .live-book-copy h3 {
+    font-size: 14.5px;
+  }
+
+  .live-book-copy > div button {
+    min-height: 38px;
+  }
+
+  .premium-grid,
+  .premium-spotlight-grid {
+    gap: 10px;
+  }
+
+  .premium-cover-stage {
+    min-height: 126px;
+  }
+
+  .premium-cover-image,
+  .premium-cover-stage .live-cover-fallback {
+    width: 76px;
+    height: 114px;
+  }
+
+  .premium-card-body {
+    padding: 11px 10px 12px;
+  }
+
+  .hindi-book-card {
+    grid-template-columns: 94px minmax(0, 1fr);
+  }
+
+  .hindi-card-body {
+    padding: 11px 11px 11px;
+  }
+
+  .stat-strip {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .icon-sidebar .sidebar-link::before,
+  .sidebar-link::before {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .icon-sidebar .sidebar-link svg,
+  .sidebar-link svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .storefront-page,
+  .dashboard-page,
+  .content-page {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .top-header {
+    gap: 8px;
+    padding-inline: 11px;
+  }
+
+  .brand-logo {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+
+  .auth-control .button,
+  .auth-control .button-small {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+
+  .hero-actions .button,
+  .premium-hero-actions .button,
+  .academic-hero-actions .button {
+    flex: 1 1 100%;
+  }
+
+  .live-cover-fallback .cover-plate-kicker {
+    display: none;
+  }
+
+  .live-cover-fallback .cover-plate strong {
+    font-size: 11px;
+  }
+
+  .live-cover-fallback .cover-plate em {
+    font-size: 8px;
+  }
+
+  .live-book-copy > span {
+    font-size: 12px;
+  }
+
+  .live-book-copy h3 {
+    font-size: 14px;
+  }
+
+  .live-book-copy > p {
+    font-size: 12px;
+  }
+
+  .premium-grid,
+  .premium-spotlight-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .premium-cover-stage {
+    min-height: 138px;
+  }
+
+  .premium-cover-image,
+  .premium-cover-stage .live-cover-fallback {
+    width: 82px;
+    height: 122px;
+  }
+
+  .hindi-book-card {
+    grid-template-columns: 86px minmax(0, 1fr);
+  }
+
+  .hindi-card-body h2 {
+    font-size: 15px;
+  }
+
+  .academic-explainer {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-subject-row,
+  .hindi-filter-bar {
+    margin-inline: -11px;
+    padding-inline: 11px;
+  }
+
+  .stat-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* v84 mobile audit polish: remaining tiny labels, compact covers and hit areas. */
+
+@media (max-width: 900px) {
+  html.dock-hidden .icon-sidebar {
+    transform: translateY(110%);
+  }
+
+  .icon-sidebar .sidebar-link {
+    padding: 4px 1px 3px;
+  }
+
+  .icon-sidebar .sidebar-link.active::before {
+    color: #ffe29a;
+  }
+
+  :root[data-theme="daylight"] .icon-sidebar .sidebar-link.active::before {
+    color: #151a22;
+  }
+
+  .skip-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .section-heading a,
+  .section-heading button,
+  .store-section-heading a,
+  .store-section-heading button {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+
+  .footer-note a {
+    display: inline-block;
+    padding: 10px 2px;
+  }
+
+  .prose-card a,
+  .prose-page a {
+    display: inline-block;
+    padding: 9px 2px;
+    line-height: 1.5;
+  }
+
+  /* Reading track cards and shelf labels. */
+  .reading-track-card .track-kicker,
+  .reading-track-card .track-level,
+  .reading-track-card .track-footer,
+  .reading-track-card .track-footer > span {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .reading-track-card .track-kicker {
+    letter-spacing: 0.08em;
+  }
+
+  .reading-track-card .track-blurb {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .catalog-shelf-label span {
+    font-size: 12px;
+  }
+
+  .catalog-shelf-label p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* Live catalogue badges and cover fallbacks. The decorative kicker and
+     author line are hidden on small covers; the title stays legible and the
+     author is always shown in the card copy below. */
+  .live-cover-fallback.cover-plate {
+    font-size: 13px;
+  }
+
+  .live-cover-fallback .cover-plate-kicker,
+  .live-cover-fallback .cover-plate-frame em {
+    display: none !important;
+  }
+
+  .live-cover-fallback .cover-plate-frame {
+    width: 90%;
+    gap: 0.35em;
+    padding: 0.85em 0.45em;
+  }
+
+  .live-cover-fallback .cover-plate-frame strong {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .reading-card .live-cover-fallback .cover-plate-frame strong,
+  .special-card .live-cover-fallback .cover-plate-frame strong,
+  .premium-cover-stage .live-cover-fallback .cover-plate-frame strong,
+  .academic-cover-stage .live-cover-fallback .cover-plate-frame strong {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .live-cover-fallback .cover-plate-ornament b {
+    font-size: 11px;
+  }
+
+  .reader-format {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .live-book-copy > span {
+    font-size: 12px;
+  }
+
+  .live-book-copy > p {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .live-book-copy small {
+    font-size: 12px;
+  }
+
+  /* Dashboard reading rows, quotes, milestones, streaks and mini tracks. */
+  .quote-card figcaption,
+  .quote-card figcaption span {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .track-reading-label strong {
+    font-size: 13px;
+  }
+
+  .track-reading-label span {
+    font-size: 12px;
+  }
+
+  .reading-copy .book-name {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .reading-copy .book-author {
+    font-size: 12px;
+  }
+
+  .progress-label,
+  .progress-label span {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .milestone-medal {
+    font-size: 12px;
+  }
+
+  .milestone-card strong {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .milestone-card small {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .milestone-card.locked {
+    opacity: 0.74;
+  }
+
+  .certificate-progress-card p {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .streak-dial span {
+    font-size: 12px;
+  }
+
+  .track-mini {
+    min-height: 48px;
+    padding: 10px 11px;
+  }
+
+  .track-mini strong {
+    font-size: 13px;
+  }
+
+  .track-mini small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .special-copy span,
+  .library-meta {
+    font-size: 12px;
+  }
+
+  /* Settings details and links. */
+  .device-item small,
+  .settings-range output {
+    font-size: 12px;
+  }
+
+  .settings-links {
+    gap: 2px 12px;
+  }
+
+  .settings-links a {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    padding: 6px 3px;
+    font-size: 13px;
+  }
+
+  /* Premium cards and plans. */
+  .plan-card .page-kicker,
+  .premium-card-actions small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .premium-card-actions .button {
+    font-size: 13px;
+  }
+
+  .premium-access-badge {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+
+  /* Hindi shelf. */
+  .hindi-cover-badge,
+  .hindi-kicker {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  /* Academic shelf. */
+  .academic-subject-filter small {
+    font-size: 12px;
+  }
+
+  .academic-explainer-icon {
+    font-size: 12px;
+  }
+
+  .academic-cover-stage {
+    min-height: 128px;
+    padding: 10px;
+  }
+
+  .academic-cover-image,
+  .academic-cover-stage .live-cover-fallback {
+    width: 76px;
+    height: 114px;
+  }
+
+  .academic-availability {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+
+  .academic-format-row span {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+
+  .academic-subject-tag,
+  .academic-disclosure summary small,
+  .academic-meta dt {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  /* Cover labels on academic cards must stay readable on the daylight
+     theme too; the cover is a mini poster, so dark chips are intentional. */
+  :root[data-theme="daylight"] .academic-availability,
+  :root[data-theme="daylight"] .academic-format-row span {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(6, 12, 20, 0.94);
+    color: #eef3f9;
+  }
+
+  :root[data-theme="daylight"] .academic-availability-available {
+    color: #b9f0d5;
+  }
+
+  :root[data-theme="daylight"] .academic-availability-low {
+    color: #ffe29a;
+  }
+
+  :root[data-theme="daylight"] .academic-availability-out,
+  :root[data-theme="daylight"] .academic-availability-reference {
+    color: #ffd0d0;
+  }
+}
+
+@media (max-width: 380px) {
+  .icon-sidebar .sidebar-link::before,
+  .sidebar-link::before {
+    content: attr(data-mobile-label-short);
+    font-size: 12px;
+    letter-spacing: -0.025em;
+  }
+
+  .live-cover-fallback .cover-plate-frame strong {
+    font-size: 12px;
+  }
+
+  .live-book-copy > span {
+    font-size: 12px;
+  }
+
+  .live-book-copy > p {
+    font-size: 12px;
+  }
+}
+
+
+@media (max-width: 900px) {
+  .hindi-mini span,
+  .hindi-mini small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .reading-room-copy p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .library-cta-copy > span {
+    font-size: 12px;
+    letter-spacing: 0.07em;
+    line-height: 1.4;
+  }
+}
+
+
+/* v84 final mobile polish: admin/librarian surfaces, owner vault, keyboard
+   hints and header logout action. Kept at the end so later cascade rules do
+   not shrink these controls back below readable sizes on phones. */
+
+@media (min-width: 651px) and (max-width: 900px) {
+  .logout-button {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 900px) {
+  .prose-card kbd {
+    font-size: 12px;
+  }
+
+  /* Administrator upload and storage panels. */
+  .admin-status {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .storage-estimate,
+  .storage-estimate span,
+  .storage-estimate strong {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .upload-card > p {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .upload-status {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .file-control input {
+    font-size: 12.5px;
+  }
+
+  .admin-book-copy p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .admin-book-copy small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .admin-book-actions .button {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  /* Librarian desk: readable stats, controls and forms. */
+  .academic-desk-page .section-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .academic-desk-page .academic-desk-actions,
+  .academic-desk-page .academic-row-actions,
+  .academic-desk-page .academic-loan-actions {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .academic-desk-stat {
+    padding: 14px;
+  }
+
+  .academic-desk-stat span {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    line-height: 1.35;
+  }
+
+  .academic-desk-stat small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .academic-row-actions .button,
+  .academic-loan-actions .button,
+  .academic-desk-actions .button,
+  .academic-form-actions .button,
+  .academic-desk-page .academic-table .button {
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .academic-row-actions .text-button,
+  .academic-loan-actions .text-button,
+  .academic-detail-link,
+  .academic-membership-actions .text-button {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .academic-form {
+    padding: 16px 14px;
+  }
+
+  .academic-form header h2 {
+    font-size: 1.08rem;
+  }
+
+  .academic-form header p:last-child {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .academic-form label,
+  .academic-request label {
+    font-size: 13px;
+  }
+
+  .academic-form label small,
+  .academic-request label small {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .academic-form-note,
+  .academic-request-policy,
+  .academic-form-errors ul {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .academic-manage-row {
+    gap: 8px 12px;
+    padding: 12px;
+  }
+
+  .academic-manage-row strong {
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  .academic-manage-row small {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .academic-manage-tag {
+    font-size: 12px;
+  }
+
+  .academic-table {
+    font-size: 12.5px;
+  }
+
+  .academic-table th {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .academic-table td strong {
+    font-size: 13px;
+  }
+
+  .academic-table td small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .academic-format-chip {
+    font-size: 12px;
+  }
+
+  /* Academic dialogs, membership cards and reminders. */
+  .academic-membership {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-membership-side {
+    min-width: 0;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .academic-membership-meta,
+  .academic-member-chip,
+  .academic-switch span,
+  .academic-switch small {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .academic-switch {
+    min-height: 44px;
+  }
+
+  .academic-detail-meta dt,
+  .academic-ticket-grid dt {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .academic-detail-meta dd,
+  .academic-ticket-grid dd {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .academic-detail-note,
+  .academic-ticket-note,
+  .academic-ticket-alert,
+  .academic-ticket-head p:last-child,
+  .academic-ticket-book small,
+  .academic-request-availability {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .academic-reminder-row strong {
+    font-size: 13.5px;
+  }
+
+  .academic-reminder-row small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .academic-resource-type {
+    font-size: 12px;
+  }
+
+  /* Owner vault tables and record viewer. */
+  .owner-vault-head p,
+  .owner-callout p,
+  .owner-error,
+  .owner-empty,
+  .owner-toolbar small,
+  .owner-record-head p,
+  .owner-record-stats span,
+  .owner-table td small,
+  .owner-facts dd small,
+  .owner-list small {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .owner-role {
+    font-size: 12px;
+  }
+
+  .owner-facts {
+    font-size: 12.5px;
+  }
+
+  .owner-list strong {
+    font-size: 13px;
+  }
+
+  .owner-record-json pre {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .owner-table th {
+    font-size: 12px;
+  }
+}
+
+
+/* Keep all seven signed-in tabs legible on common phone widths by switching
+   to compact labels before the dock has to ellipsize them. Guests see only
+   five tabs and keep the full labels until the narrowest phones. */
+@media (max-width: 480px) {
+  .authenticated-mode .icon-sidebar .sidebar-link::before,
+  .authenticated-mode .sidebar-link::before {
+    content: attr(data-mobile-label-short);
   }
 }
