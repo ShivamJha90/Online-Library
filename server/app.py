@@ -117,7 +117,7 @@ EMAIL_API_PROXY = (os.environ.get("SCHOLARSCROLL_EMAIL_API_PROXY") or "").strip(
 # stored data. Set SCHOLARSCROLL_OWNER_PASSWORD (and optionally the email/name)
 # before a production launch; the demo defaults make the vault usable locally.
 OWNER_NAME = os.environ.get("SCHOLARSCROLL_OWNER_NAME") or "Library Owner"
-OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscroll.local").strip().lower()
+OWNER_EMAIL = (os.environ.get("SCHOLARSCROLL_OWNER_EMAIL") or "owner@scholarscroll").strip().lower()
 OWNER_PASSWORD = os.environ.get("SCHOLARSCROLL_OWNER_PASSWORD") or ""
 OWNER_PASSWORD_EXPLICIT = bool(OWNER_PASSWORD)
 if not OWNER_PASSWORD:

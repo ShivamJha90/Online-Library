@@ -194,11 +194,11 @@
 | --- | --- | --- |
 | Student | `maya@scholarscroll.local` | `reader2026` |
 | Admin | `elena@scholarscroll.local` | `admin2026` |
-| Owner (administrator) | `owner@scholarscroll.local` | `ScholarOwner@2026` |
+| Owner (administrator) | `owner@scholarscroll` | `ScholarOwner@2026` |
 
-**Owner access:** sign in with `owner@scholarscroll.local` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
+**Owner access:** sign in with `owner@scholarscroll` and `ScholarOwner@2026`. The account opens `#admin` with the **Owner vault** panel at the top. The former demo password `owner2026` is rotated automatically on the next server start.
 
-The password above belongs to the **static/offline demo** only. The live deployment runs its API on a private password that is set in the host environment (never committed): the published demo password is rejected by the public backend, and the bundled student/librarian demo accounts are not seeded there. Use the credentials sent to you separately for <https://onlinelibrary-beta.vercel.app/>.
+The live deployment keeps its owner credentials in the host WSGI config (never committed) and does not seed the bundled student/librarian demo accounts. Use the owner credentials configured there for <https://onlinelibrary-beta.vercel.app/>.
 
 Type an account into the sign-in dialog. Sign-in authenticates by email and password only; the account record decides whether it is a student, librarian or owner, so there is no role picker to get wrong. The owner is recognised by the configured owner email and gets the vault panel on the administration page. Registration offers only the student and librarian roles, so it cannot create an owner; on a public server, creating a librarian account requires the librarian invite code configured by the owner. The owner account is seeded from the `SCHOLARSCROLL_OWNER_*` environment variables. The password eye shows or hides the password and keeps that choice for the session. Never enter a real password.
 
@@ -271,7 +271,7 @@ Backend environment variables:
 | `SCHOLARSCROLL_SMTP_FROM` | From address | `library@scholarscroll.local` |
 | `SCHOLARSCROLL_SMTP_TLS` | `0` disables STARTTLS | enabled |
 | `SCHOLARSCROLL_OWNER_NAME` | Owner display name | `Library Owner` |
-| `SCHOLARSCROLL_OWNER_EMAIL` | Owner sign-in email (lower-cased) | `owner@scholarscroll.local` |
+| `SCHOLARSCROLL_OWNER_EMAIL` | Owner sign-in email (lower-cased) | `owner@scholarscroll` |
 | `SCHOLARSCROLL_OWNER_PASSWORD` | Owner password; setting it on a later run rotates the password | `ScholarOwner@2026` (demo) |
 | `SCHOLARSCROLL_OWNER_SECURITY_QUESTION` | Owner recovery question | `What is your favourite library?` |
 | `SCHOLARSCROLL_OWNER_SECURITY_ANSWER` | Owner recovery answer | `library` (demo) |
@@ -372,7 +372,7 @@ To rebuild the same deployment from scratch:
 3. Create a **Manual configuration** web app with the current Python version, then edit its WSGI file:
    ```python
    import os, sys
-   os.environ["SCHOLARSCROLL_OWNER_EMAIL"] = "owner@scholarscroll.local"
+   os.environ["SCHOLARSCROLL_OWNER_EMAIL"] = "owner@scholarscroll"
    os.environ["SCHOLARSCROLL_OWNER_PASSWORD"] = "replace-with-a-long-unique-secret"
    os.environ["SCHOLARSCROLL_DATA_DIR"] = "/home/YOUR_USERNAME/scholarscroll/data"
    os.environ["SCHOLARSCROLL_SEED_DEMO"] = "0"

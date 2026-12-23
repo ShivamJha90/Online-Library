@@ -4821,7 +4821,7 @@
     {
       id: "owner-scholarscroll",
       name: "Library Owner",
-      email: "owner@scholarscroll.local",
+      email: "owner@scholarscroll",
       role: "admin",
       owner: true,
       initials: "LO",

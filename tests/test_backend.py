@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 _DATA_DIR = Path(tempfile.mkdtemp(prefix="scholarscroll-tests-"))
 os.environ["SCHOLARSCROLL_DATA_DIR"] = str(_DATA_DIR)
-os.environ["SCHOLARSCROLL_OWNER_EMAIL"] = "owner@scholarscroll.local"
+os.environ["SCHOLARSCROLL_OWNER_EMAIL"] = "owner@scholarscroll"
 os.environ["SCHOLARSCROLL_OWNER_PASSWORD"] = "TestOwnerPassword#2026"
 os.environ["SCHOLARSCROLL_SEED_DEMO"] = "0"
 os.environ.pop("SCHOLARSCROLL_OTP_ECHO", None)
@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import app  # noqa: E402
 import wsgi  # noqa: E402
 
-OWNER = ("owner@scholarscroll.local", "TestOwnerPassword#2026")
+OWNER = ("owner@scholarscroll", "TestOwnerPassword#2026")
 
 
 def call(method: str, path: str, body: dict | None = None, token: str | None = None):
