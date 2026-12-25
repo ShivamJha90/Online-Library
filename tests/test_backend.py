@@ -135,11 +135,200 @@ class PublicHostSafeguards(unittest.TestCase):
             status, payload, _ = register(
                 "Invited Librarian", "invited@example.com", role="admin", inviteCode="STAFF-INVITE-2026"
             )
+            self.assertEqual(status, 400)
+            self.assertEqual(payload["code"], "library_type_invalid")
+            status, payload, _ = register(
+                "Invited Librarian", "invited@example.com", role="admin", inviteCode="STAFF-INVITE-2026",
+                libraryType="College library", libraryName="North Campus Library", libraryCode="north-01",
+                libraryContact="desk@example.com", libraryLocation="North Block",
+            )
             self.assertEqual(status, 201)
             self.assertEqual(payload["user"]["role"], "admin")
             self.assertFalse(payload["user"]["owner"])
+            self.assertEqual(payload["user"]["libraryType"], "college")
+            self.assertEqual(payload["user"]["libraryName"], "North Campus Library")
+            self.assertEqual(payload["user"]["libraryCode"], "NORTH-01")
+            self.assertEqual(payload["user"]["libraryContact"], "desk@example.com")
+            self.assertEqual(payload["user"]["libraryLocation"], "North Block")
         finally:
             app.LIBRARIAN_INVITE_CODE = ""
+
+    def test_librarian_library_profile_validation_and_update(self):
+        app.LIBRARIAN_INVITE_CODE = "STAFF-INVITE-2026"
+        try:
+            valid = {
+                "libraryType": "school",
+                "libraryName": "Riverside School Library",
+                "libraryCode": "river-02",
+                "libraryContact": "+91 99999 00000",
+                "libraryLocation": "East Wing",
+            }
+            status, payload, _ = register(
+                "Profile Librarian", "profile-librarian@example.com", role="admin",
+                inviteCode="STAFF-INVITE-2026", **valid,
+            )
+            self.assertEqual(status, 201, payload)
+            self.assertEqual(payload["user"]["libraryType"], "school")
+            self.assertEqual(payload["user"]["libraryCode"], "RIVER-02")
+            token = payload["token"]
+
+            update = {
+                "libraryType": "public",
+                "libraryName": "Central City Library",
+                "libraryCode": "city-03",
+                "libraryContact": "help@citylibrary.example",
+                "libraryLocation": "Central Square",
+            }
+            status, payload, _ = call("POST", "/api/me/library", update, token=token)
+            self.assertEqual(status, 200, payload)
+            self.assertEqual(payload["user"]["libraryType"], "public")
+            self.assertEqual(payload["user"]["libraryName"], "Central City Library")
+            self.assertEqual(payload["user"]["libraryCode"], "CITY-03")
+            self.assertEqual(payload["user"]["libraryContact"], "help@citylibrary.example")
+            self.assertEqual(payload["user"]["libraryLocation"], "Central Square")
+
+            status, payload, _ = call("GET", "/api/me", token=token)
+            self.assertEqual(status, 200, payload)
+            self.assertEqual(payload["user"]["libraryType"], "public")
+            self.assertEqual(payload["user"]["libraryName"], "Central City Library")
+            self.assertEqual(payload["user"]["libraryCode"], "CITY-03")
+
+            invalid_updates = [
+                ("library_type_invalid", {**update, "libraryType": "museum"}),
+                ("library_name_invalid", {**update, "libraryName": ""}),
+                ("library_code_invalid", {**update, "libraryCode": "!"}),
+                ("library_contact_invalid", {**update, "libraryContact": "not-an-email@"}),
+            ]
+            for expected_code, body in invalid_updates:
+                status, payload, _ = call("POST", "/api/me/library", body, token=token)
+                self.assertEqual(status, 400, (expected_code, payload))
+                self.assertEqual(payload["code"], expected_code)
+
+            status, payload, _ = register("Profile Student", "profile-student@example.com")
+            self.assertEqual(status, 201, payload)
+            student_token = payload["token"]
+            status, payload, _ = call("POST", "/api/me/library", update, token=student_token)
+            self.assertEqual(status, 403, payload)
+            self.assertEqual(payload["code"], "admin_required")
+        finally:
+            app.LIBRARIAN_INVITE_CODE = ""
+
+    def test_owner_library_visibility_and_silent_review(self):
+        status, owner_payload, _ = login(*OWNER)
+        self.assertEqual(status, 200, owner_payload)
+        owner_token = owner_payload["token"]
+        owner_id = owner_payload["user"]["id"]
+        self.assertTrue(owner_payload["user"]["libraryType"])
+        self.assertTrue(owner_payload["user"]["libraryName"])
+        self.assertTrue(owner_payload["user"]["libraryCode"])
+
+        app.LIBRARIAN_INVITE_CODE = "STAFF-INVITE-2026"
+        try:
+            status, librarian_payload, _ = register(
+                "Visible Librarian", "visible-librarian@example.com", role="admin",
+                inviteCode="STAFF-INVITE-2026", libraryType="private",
+                libraryName="Archive Room", libraryCode="archive-04",
+                libraryContact="archive@example.com", libraryLocation="Basement",
+            )
+            self.assertEqual(status, 201, librarian_payload)
+            librarian_id = librarian_payload["user"]["id"]
+        finally:
+            app.LIBRARIAN_INVITE_CODE = ""
+
+        status, overview, _ = call("GET", "/api/owner/overview", token=owner_token)
+        self.assertEqual(status, 200, overview)
+        self.assertGreaterEqual(overview["counts"]["librarians"], 2)
+        self.assertGreaterEqual(overview["counts"]["libraryProfiles"], 2)
+        library = next(item for item in overview["libraries"] if item["userId"] == librarian_id)
+        self.assertEqual(library["libraryType"], "private")
+        self.assertEqual(library["libraryName"], "Archive Room")
+        self.assertEqual(library["libraryCode"], "ARCHIVE-04")
+        self.assertEqual(library["libraryContact"], "archive@example.com")
+        self.assertEqual(library["libraryLocation"], "Basement")
+        self.assertTrue(library["profileComplete"])
+
+        status, users_payload, _ = call("GET", "/api/owner/users", token=owner_token)
+        self.assertEqual(status, 200, users_payload)
+        listed = next(item for item in users_payload["users"] if item["id"] == librarian_id)
+        self.assertEqual(listed["libraryType"], "private")
+        self.assertEqual(listed["libraryName"], "Archive Room")
+
+        status, record_payload, _ = call("GET", f"/api/owner/users/{librarian_id}", token=owner_token)
+        self.assertEqual(status, 200, record_payload)
+        self.assertEqual(record_payload["record"]["user"]["libraryCode"], "ARCHIVE-04")
+
+        status, export_payload, _ = call("GET", "/api/owner/export", token=owner_token)
+        self.assertEqual(status, 200, export_payload)
+        self.assertTrue(any(item["userId"] == librarian_id for item in export_payload["libraries"]))
+
+        before = overview["counts"]
+        blocked_writes = [
+            ("/api/premium/purchase", {"planId": "monthly"}),
+            ("/api/vouchers/issue", {"certificateId": "certificate-owner-review"}),
+            ("/api/academic/join", {"libraryCode": "SC-ACAD"}),
+            ("/api/academic/loans", {"bookKey": "owner-review-printable", "format": "digital"}),
+        ]
+        for path, body in blocked_writes:
+            status, payload, _ = call("POST", path, body, token=owner_token)
+            self.assertEqual(status, 403, (path, payload))
+            self.assertEqual(payload["code"], "owner_review_read_only")
+
+        status, payload, _ = call(
+            "POST", "/api/me/data", {"data": {"readingActivity": {"trace": {"pages": [1]}}}},
+            token=owner_token,
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertTrue(payload.get("reviewOnly"))
+        status, stored, _ = call("GET", "/api/me/data", token=owner_token)
+        self.assertEqual(status, 200, stored)
+        self.assertIsNone(stored.get("data"))
+
+        status, published, _ = call(
+            "POST", "/api/academic/books",
+            {
+                "book": {
+                    "key": "owner-review-printable",
+                    "title": "Owner Review Printable",
+                    "author": "Test Author",
+                    "format": "digital",
+                    "digitalUrl": "assets/library/owner-review.pdf",
+                    "libraryCode": "SC-ACAD",
+                }
+            },
+            token=owner_token,
+        )
+        self.assertEqual(status, 201, published)
+        try:
+            status, guest_state, _ = call("GET", "/api/academic/state")
+            self.assertEqual(status, 200, guest_state)
+            guest_book = next(item for item in guest_state["books"] if item["key"] == "owner-review-printable")
+            self.assertEqual(guest_book.get("digitalUrl", ""), "")
+
+            status, owner_state, _ = call("GET", "/api/academic/state", token=owner_token)
+            self.assertEqual(status, 200, owner_state)
+            owner_book = next(item for item in owner_state["books"] if item["key"] == "owner-review-printable")
+            self.assertEqual(owner_book["digitalUrl"], "assets/library/owner-review.pdf")
+
+            status, after, _ = call("GET", "/api/owner/overview", token=owner_token)
+            self.assertEqual(status, 200, after)
+            for key in ("orders", "vouchers", "academicMembers", "academicLoans", "readerSnapshots"):
+                self.assertEqual(after["counts"][key], before[key], key)
+            status, stored_after, _ = call("GET", "/api/me/data", token=owner_token)
+            self.assertIsNone(stored_after.get("data"))
+            connection = app.connect()
+            try:
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) AS total FROM academic_loans WHERE user_id = ?", (owner_id,)).fetchone()["total"],
+                    0,
+                )
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) AS total FROM academic_members WHERE user_id = ?", (owner_id,)).fetchone()["total"],
+                    0,
+                )
+            finally:
+                connection.close()
+        finally:
+            call("DELETE", "/api/academic/books/owner-review-printable", token=owner_token)
 
     def test_recovery_otp_is_not_returned_on_public_host(self):
         status, _, _ = register("Otp Reader", "otp@example.com")

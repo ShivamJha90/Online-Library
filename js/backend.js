@@ -49,6 +49,11 @@
     role: ["admin", "owner"].includes(user?.role) ? "admin" : "student",
     owner: Boolean(user?.owner || user?.role === "owner"),
     initials: String(user?.initials || "").slice(0, 2).toUpperCase() || "SS",
+    libraryType: ["college", "school", "public", "private"].includes(user?.libraryType) ? user.libraryType : "",
+    libraryName: String(user?.libraryName || "").slice(0, 120),
+    libraryCode: String(user?.libraryCode || "").toUpperCase().slice(0, 30),
+    libraryContact: String(user?.libraryContact || "").slice(0, 120),
+    libraryLocation: String(user?.libraryLocation || "").slice(0, 120),
     server: true
   });
 
@@ -218,11 +223,14 @@
       return payload;
     }
 
-    async register({ name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel }) {
+    async register({ name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel, libraryType, libraryName, libraryCode, libraryContact, libraryLocation }) {
       const payload = await this.request("/auth/register", {
         method: "POST",
         auth: false,
-        body: { name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel }
+        body: {
+          name, email, password, role, securityQuestion, securityAnswer, inviteCode, deviceId, deviceLabel,
+          libraryType, libraryName, libraryCode, libraryContact, libraryLocation
+        }
       });
       this.setToken(payload.token);
       this.lastUser = rememberUser(payload.user);
@@ -295,6 +303,15 @@
         this.lastUser = rememberUser(payload.user);
         return { ...payload, user: this.lastUser };
       }
+      return payload;
+    }
+
+    async updateLibraryProfile(profile) {
+      const payload = await this.request("/me/library", {
+        method: "POST",
+        body: profile
+      });
+      if (payload?.user) this.lastUser = rememberUser(payload.user);
       return payload;
     }
 

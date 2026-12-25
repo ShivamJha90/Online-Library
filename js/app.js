@@ -170,6 +170,41 @@
     return `SCHOLAR-${Math.abs(hash).toString(36).toUpperCase().padStart(6, "0").slice(0, 6)}`;
   };
 
+  const LIBRARY_TYPE_OPTIONS = [
+    ["college", "College library"],
+    ["school", "School library"],
+    ["public", "Public library"],
+    ["private", "Private library"]
+  ];
+  const LIBRARY_TYPE_LABELS = Object.fromEntries(LIBRARY_TYPE_OPTIONS);
+  const normalizeLibraryType = (value) => {
+    const text = String(value ?? "").trim().toLowerCase();
+    return LIBRARY_TYPE_OPTIONS.some(([key]) => key === text) ? text : "";
+  };
+  const normalizeUserLibraryFields = (source = {}) => ({
+    libraryType: normalizeLibraryType(source.libraryType ?? source.library_type),
+    libraryName: normalizeText(source.libraryName ?? source.library_name).slice(0, 120),
+    libraryCode: String(source.libraryCode ?? source.library_code ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 30),
+    libraryContact: normalizeText(source.libraryContact ?? source.library_contact).slice(0, 120),
+    libraryLocation: normalizeText(source.libraryLocation ?? source.library_location).slice(0, 120)
+  });
+  const validateUserLibraryFields = (source = {}) => {
+    const values = normalizeUserLibraryFields(source);
+    if (!LIBRARY_TYPE_LABELS[values.libraryType]) {
+      return { ok: false, error: "Choose a library type: college, school, public or private.", values };
+    }
+    if (values.libraryName.length < 2) {
+      return { ok: false, error: "Enter the library or institution name.", values };
+    }
+    if (values.libraryCode.length < 2 || !/^[A-Z0-9-]{2,30}$/.test(values.libraryCode)) {
+      return { ok: false, error: "Enter a connect code of 2-30 letters, digits or dashes.", values };
+    }
+    if (values.libraryContact && values.libraryContact.includes("@") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.libraryContact)) {
+      return { ok: false, error: "Enter a valid library contact email or phone.", values };
+    }
+    return { ok: true, values };
+  };
+
   /**
    * Inline stat-card icons. They live in the markup instead of CSS `content`
    * because a missing or mis-encoded font glyph renders as a bare "?".
@@ -273,6 +308,7 @@
           securityQuestion: String(account.securityQuestion || "What is your favourite book?").slice(0, 160),
           securityAnswerHash: String(account.securityAnswerHash || ""),
           recoveryPassword: String(account.recoveryPassword || ""),
+          ...normalizeUserLibraryFields(account),
           createdAt: account.createdAt || null,
           local: true
         }));
@@ -497,7 +533,14 @@
       const normalized = {};
       this.config.users.forEach((user) => {
         const candidate = value?.[user.id];
-        normalized[user.id] = candidate && typeof candidate === "object" ? clone(candidate) : clone(fallback[user.id] || {});
+        // savedBooks is a per-user list of book keys. Accounts created after
+        // the initial seed have no fallback entry, so default them to [].
+        const source = Array.isArray(candidate)
+          ? candidate
+          : (Array.isArray(fallback[user.id]) ? fallback[user.id] : []);
+        normalized[user.id] = source
+          .filter((key) => typeof key === "string" && key)
+          .map((key) => key);
       });
       return normalized;
     }
@@ -639,7 +682,7 @@
 
     /** A per-reader slice of local state that the server vault mirrors. */
     readerDataSnapshot(userId = this.currentUser?.id) {
-      if (!userId) return null;
+      if (!userId || this.isOwnerId(userId)) return null;
       const state = this.state;
       const achievements = (state.achievements || []).filter((item) => item.userId === userId);
       const certificateIds = new Set(achievements.map((item) => item.certificateId || item.id).filter(Boolean));
@@ -669,7 +712,7 @@
      * after a reinstall, a second device or a cleared profile.
      */
     mergeReaderData(userId, data) {
-      if (!userId || !data || typeof data !== "object") return false;
+      if (!userId || this.isOwnerId(userId) || !data || typeof data !== "object") return false;
       let changed = false;
       this.commit((state) => {
         const activity = data.readingActivity && typeof data.readingActivity === "object" ? data.readingActivity : {};
@@ -783,6 +826,14 @@
       return this.config.users.find((user) => user.id === this.state.session.currentUserId) || null;
     }
 
+    /** True only for the flagged owner account; librarians are not owners. */
+    isOwnerId(userId = this.currentUser?.id) {
+      if (!userId) return false;
+      const user = this.config.users.find((candidate) => candidate.id === userId)
+        || (this.currentUser?.id === userId ? this.currentUser : null);
+      return Boolean(user && (user.owner === true || user.role === "owner"));
+    }
+
     setSession(userId) {
       this.commit((state) => {
         state.session.currentUserId = userId;
@@ -803,6 +854,7 @@
         securityQuestion: String(account.securityQuestion || ""),
         securityAnswerHash: String(account.securityAnswerHash || ""),
         recoveryPassword: String(account.recoveryPassword || ""),
+        ...normalizeUserLibraryFields(account),
         createdAt: account.createdAt || new Date().toISOString(),
         local: true
       };
@@ -813,6 +865,19 @@
         state.localAccounts.push(clean);
       });
       return clean;
+    }
+
+    /** Save an administrator's library profile on both local and server accounts. */
+    saveUserLibrary(userId, fields = {}) {
+      if (!userId) return null;
+      const values = normalizeUserLibraryFields(fields);
+      const user = this.config.users.find((candidate) => candidate.id === userId) || null;
+      if (user) Object.assign(user, values);
+      this.commit((state) => {
+        const account = (state.localAccounts || []).find((item) => item.id === userId);
+        if (account) Object.assign(account, values);
+      });
+      return user;
     }
 
     authRecoveryFor(email) {
@@ -904,6 +969,7 @@
           securityQuestion: user.securityQuestion || "",
           securityAnswerHash: user.securityAnswerHash || "",
           recoveryPassword: user.recoveryPassword || "",
+          ...normalizeUserLibraryFields(user),
           server: true
         };
         this.config.users.push(existing);
@@ -917,6 +983,9 @@
         if (user.securityAnswerHash) existing.securityAnswerHash = user.securityAnswerHash;
         if (user.recoveryPassword) existing.recoveryPassword = user.recoveryPassword;
         if (user.server) existing.server = true;
+        if (["libraryType", "libraryName", "libraryCode", "libraryContact", "libraryLocation", "library_type", "library_name", "library_code", "library_contact", "library_location"].some((key) => key in user)) {
+          Object.assign(existing, normalizeUserLibraryFields(user));
+        }
       }
       this.commit((state) => {
         state.readingActivity[user.id] ||= {};
@@ -1078,7 +1147,7 @@
     }
 
     requestAcademicLoan(book, values, userId = this.currentUser?.id) {
-      if (!book || !userId) return null;
+      if (!book || !userId || this.isOwnerId(userId)) return null;
       const now = new Date();
       const profile = this.academicProfile();
       const member = this.academicMemberFor(userId);
@@ -1232,7 +1301,7 @@
     }
 
     joinAcademicLibrary(values, userId = this.currentUser?.id) {
-      if (!values?.libraryCode) return null;
+      if (!values?.libraryCode || this.isOwnerId(userId)) return null;
       let joined = null;
       const now = new Date().toISOString();
       this.commit((state) => {
@@ -1277,7 +1346,7 @@
 
     /** Update the desk's "last access" column, at most once a minute. */
     touchAcademicMember(userId = this.currentUser?.id) {
-      if (!userId) return null;
+      if (!userId || this.isOwnerId(userId)) return null;
       const member = this.academicMemberFor(userId);
       if (!member) return null;
       const last = member.lastAccessAt ? new Date(member.lastAccessAt).getTime() : 0;
@@ -1440,6 +1509,7 @@
     touchReading(book) {
       const userId = this.currentUser?.id;
       if (!userId) return { newBadges: [] };
+      if (this.isOwnerId(userId)) return { newBadges: [] };
       const now = new Date().toISOString();
       let newBadges = [];
       this.commit((state) => {
@@ -1489,6 +1559,7 @@
 
     saveReaderLocation(book, location) {
       const userId = this.currentUser.id;
+      if (this.isOwnerId(userId)) return { newBadges: [] };
       let newBadges = [];
       this.commit((state) => {
         const record = this.ensureReaderRecord(state, userId, book.key, location.engine);
@@ -1522,6 +1593,7 @@
 
     toggleReaderBookmark(bookKey, page, percent = null) {
       const userId = this.currentUser.id;
+      if (this.isOwnerId(userId)) return false;
       const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
       const percentValue = Number.isFinite(Number(percent)) ? clamp(Number(percent), 0, 100) : null;
       let added = false;
@@ -1544,6 +1616,7 @@
 
     saveReaderNote(bookKey, page, text) {
       const userId = this.currentUser.id;
+      if (this.isOwnerId(userId)) return;
       const pageNumber = Math.max(1, Number.parseInt(page, 10) || 1);
       const note = String(text || "").slice(0, 10000);
       this.commit((state) => {
@@ -1569,6 +1642,7 @@
 
     toggleSaved(book) {
       const userId = this.currentUser.id;
+      if (this.isOwnerId(userId)) return this.isSaved(book.key);
       const wasSaved = this.isSaved(book.key);
       this.commit((state) => {
         if (book.source === "gutendex") state.catalogRecords[book.key] = clone(book);
@@ -1707,7 +1781,7 @@
     }
 
     syncBadges(userId = this.currentUser?.id) {
-      if (!userId) return [];
+      if (!userId || this.isOwnerId(userId)) return [];
       let unlocked = [];
       this.commit((state) => {
         unlocked = this.awardStreakBadges(state, userId);
@@ -1717,6 +1791,7 @@
 
     markComplete(book) {
       const userId = this.currentUser.id;
+      if (this.isOwnerId(userId)) return { isNewAchievement: false, certificate: null, newBadges: [] };
       const now = new Date().toISOString();
       let isNewAchievement = false;
       let certificate = null;
@@ -1821,6 +1896,17 @@
     }
 
     premiumAccessStatus(userId = this.currentUser?.id) {
+      if (this.isOwnerId(userId)) {
+        return {
+          active: true,
+          ownerReview: true,
+          lifetimeAll: false,
+          monthlyActive: false,
+          monthlyUntil: null,
+          bookKeys: [],
+          label: "Owner review access"
+        };
+      }
       const access = this.premiumAccessFor(userId);
       const now = Date.now();
       const monthlyUntilValue = dateValue(access.monthlyUntil);
@@ -1854,7 +1940,7 @@
       if (!userId) return false;
       const book = this.premiumBook(bookKey) || this.getBook(bookKey);
       if (!book) return false;
-      if (!book.premium) return true;
+      if (!book.premium || this.isOwnerId(userId)) return true;
       const access = this.premiumAccessFor(userId);
       if (access.lifetimeAll) return true;
       const monthlyUntilValue = dateValue(access.monthlyUntil);
@@ -2023,6 +2109,13 @@
     /** Build an order quote without mutating state. */
     quotePlan(planId, options = {}, userId = this.currentUser?.id) {
       if (!userId) return { ok: false, error: "Sign in to buy premium access." };
+      if (this.isOwnerId(userId)) {
+        return {
+          ok: false,
+          code: "owner_review_read_only",
+          error: "Owner review access is free and does not create orders or vouchers."
+        };
+      }
       const plan = this.planById(planId);
       if (!plan) return { ok: false, error: "Choose a valid premium plan." };
       const now = Date.now();
@@ -2078,6 +2171,13 @@
     }
 
     purchasePlan(planId, options = {}, userId = this.currentUser?.id) {
+      if (this.isOwnerId(userId)) {
+        return {
+          ok: false,
+          code: "owner_review_read_only",
+          error: "Owner review access is free and does not create orders or vouchers."
+        };
+      }
       const quote = this.quotePlan(planId, options, userId);
       if (!quote.ok) return quote;
       const nowMs = Date.now();
@@ -2290,7 +2390,7 @@
       return this.store.accountLockedUntil(email) > 0;
     }
 
-    async registerLocal({ name, email, password, role = "student", securityQuestion, securityAnswer }) {
+    async registerLocal({ name, email, password, role = "student", securityQuestion, securityAnswer, libraryType, libraryName, libraryCode, libraryContact, libraryLocation }) {
       const cleanName = String(name || "").trim();
       const cleanEmail = String(email || "").trim().toLowerCase();
       if (cleanName.length < 2) throw new Error("Enter your name.");
@@ -2300,17 +2400,25 @@
         throw new Error("Choose a security question and save your answer.");
       }
       if (this.findAccount(cleanEmail)) throw new Error("An account already exists for this email.");
+      const accountRole = role === "admin" ? "admin" : "student";
+      let library = normalizeUserLibraryFields({});
+      if (accountRole === "admin") {
+        const checked = validateUserLibraryFields({ libraryType, libraryName, libraryCode, libraryContact, libraryLocation });
+        if (!checked.ok) throw new Error(checked.error);
+        library = checked.values;
+      }
       const initials = cleanName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "SS";
       const account = {
         id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         name: cleanName,
         email: cleanEmail,
-        role: role === "admin" ? "admin" : "student",
+        role: accountRole,
         initials,
         passwordHash: await this.hash(password),
         securityQuestion: String(securityQuestion),
         securityAnswerHash: await this.hashAnswer(securityAnswer),
         recoveryPassword: String(password),
+        ...library,
         createdAt: new Date().toISOString(),
         local: true
       };
@@ -2901,7 +3009,7 @@
 
     async syncCertificates() {
       const user = this.store.currentUser;
-      if (!user || !this.backend?.available || !this.backend.hasToken()) return;
+      if (!user || this.isOwnerUser(user) || !this.backend?.available || !this.backend.hasToken()) return;
       const certificates = (this.store.state.achievements || [])
         .filter((item) => item.userId === user.id && item.type === "avid-reader")
         .map((item) => item.certificateId || item.id)
@@ -2918,7 +3026,7 @@
     }
 
     async syncCertificate(certificate) {
-      if (!certificate || !this.backend?.available || !this.backend.hasToken()) return;
+      if (!certificate || this.isOwnerUser(this.store.currentUser) || !this.backend?.available || !this.backend.hasToken()) return;
       const certificateId = certificate.certificateId || certificate.id;
       if (!certificateId) return;
       try {
@@ -2938,7 +3046,7 @@
     scheduleReaderDataSync(force = false) {
       if (!this.backend?.available || !this.backend.hasToken()) return;
       const user = this.store.currentUser;
-      if (!user?.server) return;
+      if (!user?.server || this.isOwnerUser(user)) return;
       window.clearTimeout(this.readerDataSyncTimer);
       if (force) {
         this.syncReaderData();
@@ -2949,7 +3057,7 @@
 
     async syncReaderData() {
       const user = this.store.currentUser;
-      if (!user?.server || !this.backend?.available || !this.backend.hasToken()) return null;
+      if (!user?.server || this.isOwnerUser(user) || !this.backend?.available || !this.backend.hasToken()) return null;
       const snapshot = this.store.readerDataSnapshot(user.id);
       if (!snapshot) return null;
       let json = "";
@@ -2976,7 +3084,7 @@
 
     async hydrateReaderDataFromServer() {
       const user = this.store.currentUser;
-      if (!user?.server || !this.backend?.available || !this.backend.hasToken()) return null;
+      if (!user?.server || this.isOwnerUser(user) || !this.backend?.available || !this.backend.hasToken()) return null;
       try {
         const result = await this.backend.readerData();
         if (!result?.data) return result;
@@ -4254,8 +4362,11 @@
     handleChange(event) {
       const registerRole = event.target.closest('form[data-form="register"] select[name="role"]');
       if (registerRole) {
+        const isLibrarian = this.normalizeAccountRole(registerRole.value) === "admin";
         const inviteField = document.querySelector("#register-invite-field");
-        if (inviteField) inviteField.hidden = this.normalizeAccountRole(registerRole.value) !== "admin";
+        if (inviteField) inviteField.hidden = !isLibrarian;
+        const libraryFields = document.querySelector("#register-library-fields");
+        if (libraryFields) libraryFields.hidden = !isLibrarian;
         return;
       }
       const academicAvailable = event.target.closest("[data-academic-available]");
@@ -4503,6 +4614,10 @@
         event.preventDefault();
         await this.submitAcademicResource(form);
       }
+      if (form.dataset.form === "library-profile") {
+        event.preventDefault();
+        await this.submitLibraryProfile(form);
+      }
     }
 
     submitSearchFeedback(form) {
@@ -4596,6 +4711,13 @@
       return ["admin", "owner"].includes(role) ? "admin" : "student";
     }
 
+    libraryTypeOptions(selected = "college") {
+      const current = normalizeLibraryType(selected) || "college";
+      return LIBRARY_TYPE_OPTIONS.map(([value, label]) => (
+        `<option value="${value}" ${value === current ? "selected" : ""}>${escapeHTML(label)}</option>`
+      )).join("");
+    }
+
     applyPasswordVisibility() {
       const visible = Boolean(this.passwordVisible);
       document.querySelectorAll(".auth-form .password-field input").forEach((input) => {
@@ -4677,6 +4799,13 @@
             <label>Password<span class="password-field"><input class="form-control" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><button class="password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${this.passwordToggleIcons()}</button></span></label>
             <label>Sign up as<select class="form-control" name="role">${this.authRoleOptions()}</select></label>
             <label id="register-invite-field" hidden>Librarian invite code<input class="form-control" name="inviteCode" type="text" autocomplete="off" maxlength="120" placeholder="Provided by the library owner"><small class="field-hint">Required to create a librarian account on a public server.</small></label>
+            <div id="register-library-fields" class="auth-library-fields" hidden>
+              <label>Library type<select class="form-control" name="libraryType">${this.libraryTypeOptions()}</select></label>
+              <label>Library or institution name<input class="form-control" name="libraryName" type="text" maxlength="120" placeholder="e.g. City College Library"></label>
+              <label>Library connect code<input class="form-control" name="libraryCode" type="text" maxlength="30" autocomplete="off" placeholder="2-30 letters, digits or dashes"><small class="field-hint">Students use this code to connect to your library. It is separate from your login password.</small></label>
+              <label>Library contact<input class="form-control" name="libraryContact" type="text" maxlength="120" placeholder="Email address or phone number"></label>
+              <label>Library location<input class="form-control" name="libraryLocation" type="text" maxlength="120" placeholder="City, campus or building"></label>
+            </div>
             <label>Security question<select class="form-control" name="securityQuestion">${this.authQuestionOptions()}</select></label>
             <label>Your answer<input class="form-control" name="securityAnswer" type="text" autocomplete="off" maxlength="120" placeholder="Only you should know this" required><small class="field-hint">Answers are not case-sensitive. This is only used for password recovery.</small></label>
             <p class="form-error" id="register-error" role="alert"></p>
@@ -5457,6 +5586,21 @@
         if (error) error.textContent = "Choose a security question and save your answer.";
         return;
       }
+      let library = normalizeUserLibraryFields({});
+      if (role === "admin") {
+        const checkedLibrary = validateUserLibraryFields({
+          libraryType: data.get("libraryType"),
+          libraryName: data.get("libraryName"),
+          libraryCode: data.get("libraryCode"),
+          libraryContact: data.get("libraryContact"),
+          libraryLocation: data.get("libraryLocation")
+        });
+        if (!checkedLibrary.ok) {
+          if (error) error.textContent = checkedLibrary.error;
+          return;
+        }
+        library = checkedLibrary.values;
+      }
       submit.disabled = true;
       submit.textContent = "Creating…";
       try {
@@ -5469,6 +5613,7 @@
             securityQuestion,
             securityAnswer,
             inviteCode,
+            ...library,
             deviceId: this.store.deviceId(),
             deviceLabel: this.store.deviceLabel()
           });
@@ -5488,7 +5633,7 @@
           });
           this.finishSignIn(user, { server: true, evicted: result.evictedDevices });
         } else {
-          const user = await this.auth.registerLocal({ name, email, password, role, securityQuestion, securityAnswer });
+          const user = await this.auth.registerLocal({ name, email, password, role, securityQuestion, securityAnswer, ...library });
           this.store.setSession(user.id);
           this.finishSignIn(user, { server: false });
           this.toast.show("Account created and saved on this device. Your security question is ready for recovery.", "success", 7000);
@@ -5884,7 +6029,7 @@
       const needsPremium = Boolean(book.premium && this.store.currentUser && !this.store.hasPremiumAccess(book.key));
       const readLabel = !this.store.currentUser
         ? "Sign in to read"
-        : needsPremium ? "Get premium access" : "Read now";
+        : this.isOwnerUser() ? "Review now" : needsPremium ? "Get premium access" : "Read now";
       const detailStats = [];
       if (Number(book.pages) > 0) detailStats.push(`<span><strong>${Number(book.pages).toLocaleString()}</strong> ${pluralize(Number(book.pages), "page")}</span>`);
       if (Number(book.downloadCount) > 0) detailStats.push(`<span><strong>${compactNumber(book.downloadCount)}</strong> downloads</span>`);
@@ -5894,7 +6039,7 @@
       this.modal.open(`
         <div class="live-book-detail">
           <div class="detail-cover-wrap">${this.coverMarkup(book, "detail-live-cover")}</div>
-          <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
+          <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser && !this.isOwnerUser() ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
         </div>
       `);
     }
@@ -5903,6 +6048,10 @@
       if (!this.store.currentUser) return this.openLogin();
       const book = this.findBook(bookKey);
       if (!book) return;
+      if (this.isOwnerUser()) {
+        this.toast.show("Owner review is read-only — saved books are not recorded.", "info", 4600);
+        return;
+      }
       const saved = this.store.toggleSaved(book);
       this.modal.close();
       if (this.router.current().startsWith("book/")) this.elements.routeView.innerHTML = this.renderCatalog();
@@ -6621,8 +6770,12 @@
       const actionLabels = { single: "Pick a title", monthly: "Get 1 month", yearly: "Get 1 year" };
       const completeActive = Boolean(user && status?.monthlyActive);
       const lifetimeAll = Boolean(user && status?.lifetimeAll);
+      const ownerReview = Boolean(user && this.isOwnerUser(user));
       const planButton = (plan) => {
         const label = actionLabels[plan.id] || `Get ${plan.name}`;
+        if (ownerReview) {
+          return `<button class="button button-secondary" type="button" disabled>Owner review · included</button>`;
+        }
         if (lifetimeAll) {
           return `<button class="button button-secondary" type="button" disabled>Lifetime access active</button>`;
         }
@@ -6636,7 +6789,7 @@
           ? `<button class="button" type="button" data-action="buy-plan" data-plan="${plan.id}">${escapeHTML(label)} · ₹${plan.price}</button>`
           : `<button class="button" type="button" data-action="open-login">Sign in · ₹${plan.price}</button>`;
       };
-      const voucherLocked = lifetimeAll || completeActive;
+      const voucherLocked = lifetimeAll || completeActive || ownerReview;
       return `
         <section class="content-page premium-page">
           <header class="premium-hero">
@@ -6765,6 +6918,7 @@
 
     premiumBookCard(book, user) {
       const edition = book.collection === "Reader editions" ? "PDF edition" : "Gutenberg text";
+      const ownerReview = Boolean(user && this.isOwnerUser(user));
       const unlocked = Boolean(user && this.store.hasPremiumAccess(book.key));
       const status = user ? this.store.premiumAccessStatus() : null;
       const access = user ? this.store.premiumAccessFor(user.id) : null;
@@ -6773,16 +6927,18 @@
       const legacyBookLifetime = Boolean(status?.lifetimeAll || (bookPassActive && (bookRecord.lifetime || !bookRecord.expiresAt)));
       const needsBackend = this.premiumEditionNeedsBackend(book);
       const accessLabel = unlocked
-        ? (legacyBookLifetime ? "Lifetime access" : status?.monthlyActive ? "Complete Premium" : bookPassActive ? "Book pass" : "Premium")
+        ? (ownerReview ? "Owner review" : legacyBookLifetime ? "Lifetime access" : status?.monthlyActive ? "Complete Premium" : bookPassActive ? "Book pass" : "Premium")
         : "Premium";
       const includedLabel = unlocked
-        ? (legacyBookLifetime
-            ? "Included for life"
-            : bookPassActive
-              ? `Access until ${formatDate(bookRecord.expiresAt)}`
-              : status?.monthlyActive
-                ? `Complete Premium until ${formatDate(status.monthlyUntil)}`
-                : "Included in your access")
+        ? (ownerReview
+            ? "Free owner review · no order needed"
+            : legacyBookLifetime
+              ? "Included for life"
+              : bookPassActive
+                ? `Access until ${formatDate(bookRecord.expiresAt)}`
+                : status?.monthlyActive
+                  ? `Complete Premium until ${formatDate(status.monthlyUntil)}`
+                  : "Included in your access")
         : "Premium access required";
       const singlePlan = this.store.planById("single");
       return `
@@ -6801,7 +6957,7 @@
               ${needsBackend
                 ? `<button class="button button-secondary" type="button" data-action="premium-backend-help">Connect backend</button>`
                 : unlocked
-                  ? `<button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">Read now</button>`
+                  ? `<button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">${ownerReview ? "Review now" : "Read now"}</button>`
                   : user
                     ? `<button class="button" type="button" data-action="buy-single" data-book-key="${escapeHTML(book.key)}">One book · 2 weeks · ₹${singlePlan?.price ?? 50}</button>`
                     : `<button class="button" type="button" data-action="open-login">Sign in for access</button>`}
@@ -6956,6 +7112,7 @@
       const summary = this.store.academicAvailability(book);
       const label = data?.availabilityLabel(book, summary) || "Availability unknown";
       const user = this.store.currentUser;
+      const ownerReview = Boolean(user && this.isOwnerUser(user));
       const myLoan = user
         ? this.store.academicLoansByUser(user.id).find((loan) => loan.bookKey === book.key && ["requested", "active"].includes(loan.status))
         : null;
@@ -6968,7 +7125,9 @@
       if (book.referenceOnly) formats.push("Reference only");
 
       let primaryAction = "";
-      if (myLoan) {
+      if (ownerReview) {
+        primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">Review details</button>`;
+      } else if (myLoan) {
         primaryAction = `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">${myLoan.status === "requested" ? "Request pending" : "Issued · ticket"}</button>`;
       } else if (book.referenceOnly) {
         primaryAction = `<button class="button button-secondary" type="button" disabled>Reference only</button>`;
@@ -6982,9 +7141,9 @@
 
       let digitalAction = "";
       if (digital && isPdf) {
-        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Read PDF</button>`;
+        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">${ownerReview ? "Review PDF" : "Read PDF"}</button>`;
       } else if (digital && digitalLink) {
-        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Open digital edition</button>`;
+        digitalAction = `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">${ownerReview ? "Review digital edition" : "Open digital edition"}</button>`;
       }
 
       return `
@@ -7034,6 +7193,21 @@
 
     academicMembershipPanel(profile, user) {
       const member = user ? this.store.academicMemberFor(user.id) : null;
+      if (this.isOwnerUser(user)) {
+        return `
+          <section class="academic-membership academic-membership-owner" id="academic-membership" aria-labelledby="academic-membership-title">
+            <div class="academic-membership-copy">
+              <p class="page-kicker">Owner review access</p>
+              <h2 id="academic-membership-title">Review every academic title silently</h2>
+              <p>Digital editions and premium books open directly for the owner without creating loans, memberships, orders, vouchers or reading records. Library details are available in the librarian desk and Settings.</p>
+            </div>
+            <div class="academic-membership-side">
+              <span class="academic-join-code">${escapeHTML(profile.code)}</span>
+              <a class="button button-secondary" href="#academic-desk" data-route-link>Open the librarian desk</a>
+              <small>Connect code ${escapeHTML(profile.code)} · read-only owner review</small>
+            </div>
+          </section>`;
+      }
       if (!user) {
         return `
           <section class="academic-membership" id="academic-membership" aria-labelledby="academic-membership-title">
@@ -7406,7 +7580,8 @@
       const digitalLink = safeMediaUrl(digital);
       const isPdf = /\.pdf(?:[?#].*)?$/i.test(digital);
       const subjects = Array.isArray(book.subjects) ? book.subjects : [];
-      const canRequest = !book.referenceOnly && summary.available > 0 && !myLoan;
+      const ownerReview = this.isOwnerUser(user);
+      const canRequest = !ownerReview && !book.referenceOnly && summary.available > 0 && !myLoan;
       this.modal.open(`
         <div class="academic-detail">
           <div class="academic-detail-cover">${this.coverMarkup(book, "academic-cover-image")}<span class="academic-availability academic-availability-${summary.state}">${escapeHTML(availability)}</span></div>
@@ -7425,16 +7600,20 @@
               <div><dt>Format</dt><dd>${escapeHTML(book.referenceOnly ? "Reference only" : book.format === "both" ? "Physical and digital" : book.format === "digital" ? "Digital" : "Physical")}</dd></div>
             </dl>
             <div class="button-row">
-              ${myLoan
-                ? `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">View your ticket</button>`
-                : canRequest
-                  ? `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">${user ? "Request this book" : "Sign in to request"}</button>`
-                  : `<button class="button button-secondary" type="button" disabled>${book.referenceOnly ? "Reference only" : "No copies on shelf"}</button>`}
-              ${digital && isPdf ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Read PDF edition</button>` : ""}
-              ${digital && !isPdf && digitalLink ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">Open digital edition</button>` : ""}
+              ${ownerReview
+                ? `<span class="owner-review-badge">Owner review access · free, no request needed</span>`
+                : myLoan
+                  ? `<button class="button button-secondary" type="button" data-action="view-academic-ticket" data-loan-id="${escapeHTML(myLoan.id)}">View your ticket</button>`
+                  : canRequest
+                    ? `<button class="button" type="button" data-action="request-academic" data-book-key="${escapeHTML(book.key)}">${user ? "Request this book" : "Sign in to request"}</button>`
+                    : `<button class="button button-secondary" type="button" disabled>${book.referenceOnly ? "Reference only" : "No copies on shelf"}</button>`}
+              ${digital && isPdf ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">${ownerReview ? "Review PDF edition" : "Read PDF edition"}</button>` : ""}
+              ${digital && !isPdf && digitalLink ? `<button class="button button-secondary" type="button" data-action="read-academic" data-book-key="${escapeHTML(book.key)}">${ownerReview ? "Review digital edition" : "Open digital edition"}</button>` : ""}
               <button class="button button-secondary" type="button" data-action="close-modal">Close</button>
             </div>
-            <p class="academic-detail-note">Physical copies are collected from ${escapeHTML(book.shelf || "the academic shelf")} after librarian approval. Bundled open-access editions open directly; desk-published digital editions unlock only for an approved digital issue and close when that issue's due date passes.</p>
+            <p class="academic-detail-note">${ownerReview
+              ? "Owner review access opens this edition directly for verification and creates no loan, membership, order, voucher or reading record."
+              : `Physical copies are collected from ${escapeHTML(book.shelf || "the academic shelf")} after librarian approval. Bundled open-access editions open directly; desk-published digital editions unlock only for an approved digital issue and close when that issue's due date passes.`}</p>
           </div>
         </div>
       `, "[data-action='close-modal']");
@@ -7447,6 +7626,10 @@
         this.pendingAcademicKey = bookKey;
         this.openLogin();
         this.toast.show("Sign in before requesting an academic book.", "info", 4600);
+        return;
+      }
+      if (this.isOwnerUser(user)) {
+        this.toast.show("Owner review access is read-only — open the digital edition directly from the shelf.", "info", 5600);
         return;
       }
       const member = this.store.academicMemberFor(user.id);
@@ -7531,6 +7714,11 @@
       const user = this.store.currentUser;
       if (!data || !book || !user) {
         this.toast.show("The academic request could not be prepared. Reload and try again.", "error");
+        return;
+      }
+      if (this.isOwnerUser(user)) {
+        this.modal.close();
+        this.toast.show("Owner review access is read-only and does not create academic requests.", "info", 5200);
         return;
       }
       const member = this.store.academicMemberFor(user.id);
@@ -7647,13 +7835,14 @@
       if (!record) return;
       const data = window.LibraryAcademic;
       const user = this.store.currentUser;
+      const ownerReview = Boolean(user && this.isOwnerUser(user));
       const digitalLoans = user ? this.store.academicLoansByUser(user.id).filter((loan) => loan.bookKey === bookKey && loan.format === "digital") : [];
-      const myDigital = digitalLoans.find((loan) => loan.status === "active" && !loan.returnedAt) || digitalLoans[0] || null;
+      const myDigital = ownerReview ? null : (digitalLoans.find((loan) => loan.status === "active" && !loan.returnedAt) || digitalLoans[0] || null);
       const activeDigital = Boolean(myDigital && myDigital.status === "active" && !myDigital.returnedAt);
       const expired = Boolean(
         activeDigital && myDigital.dueAt && data?.startOfDay(myDigital.dueAt) < data.startOfDay(new Date())
       );
-      if (!record.openAccess) {
+      if (!record.openAccess && !ownerReview) {
         if (!user) {
           this.openLogin();
           this.toast.show("Sign in and connect to your library before opening a licensed digital edition.", "info", 5200);
@@ -7682,7 +7871,7 @@
       if (!digitalBook) return;
       this.indexBooks([digitalBook]);
       this.startReader(digitalBook);
-      if (!record.openAccess && activeDigital && myDigital?.dueAt) {
+      if (!ownerReview && !record.openAccess && activeDigital && myDigital?.dueAt) {
         const dueDay = data.startOfDay(myDigital.dueAt);
         if (dueDay) {
           const expiry = dueDay.getTime() + 86400000;
@@ -7703,12 +7892,16 @@
 
     academicDigitalBook(record) {
       if (!record) return null;
-      const link = safeMediaUrl(record.digitalUrl);
+      const raw = String(record.digitalUrl || "").trim();
+      const link = safeMediaUrl(raw);
       if (!link || !/\.pdf(?:[?#].*)?$/i.test(link)) return null;
+      // Keep repository-relative paths relative so prepareReaderBook() can
+      // route them through a connected backend's origin before reading.
+      const sourceUrl = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw) ? link : raw;
       return {
         ...record,
         source: "academic",
-        reader: { engine: "pdf", sourceUrl: link, mimeType: "application/pdf" }
+        reader: { engine: "pdf", sourceUrl, mimeType: "application/pdf" }
       };
     }
 
@@ -7767,6 +7960,44 @@
       if (errorBox) errorBox.innerHTML = "";
       this.toast.show("Library policy saved.", "success", 4200);
       this.refreshView();
+    }
+
+    async submitLibraryProfile(form) {
+      const user = this.store.currentUser;
+      if (!user || !this.isAdminUser(user)) return;
+      const errorBox = form.querySelector("[data-library-form-errors]");
+      if (errorBox) errorBox.innerHTML = "";
+      const data = Object.fromEntries(new FormData(form).entries());
+      const checked = validateUserLibraryFields(data);
+      if (!checked.ok) {
+        if (errorBox) errorBox.textContent = checked.error;
+        this.toast.show(checked.error, "warning", 5200);
+        return;
+      }
+      const submit = form.querySelector("button[type='submit']");
+      if (submit) {
+        submit.disabled = true;
+        submit.textContent = "Saving…";
+      }
+      try {
+        if (user.server) {
+          const payload = await this.backend.updateLibraryProfile(checked.values);
+          this.store.saveUserLibrary(user.id, payload?.user || checked.values);
+        } else {
+          this.store.saveUserLibrary(user.id, checked.values);
+        }
+        this.toast.show("Library profile saved.", "success", 4200);
+        this.refreshView();
+      } catch (error) {
+        const message = error?.message || "The library profile could not be saved.";
+        if (errorBox) errorBox.textContent = message;
+        this.toast.show(message, "error", 6000);
+      } finally {
+        if (submit) {
+          submit.disabled = false;
+          submit.textContent = "Save library profile";
+        }
+      }
     }
 
     openAcademicJoin(bookKey = null) {
@@ -7829,6 +8060,11 @@
       const data = window.LibraryAcademic;
       const user = this.store.currentUser;
       if (!data || !user) return;
+      if (this.isOwnerUser(user)) {
+        this.modal.close();
+        this.toast.show("Owner review access does not join libraries or create membership records.", "info", 5200);
+        return;
+      }
       const profile = this.store.academicProfile();
       const values = Object.fromEntries(new FormData(form).entries());
       values.remindersEnabled = form.elements.namedItem("remindersEnabled")?.checked ?? true;
@@ -7908,7 +8144,7 @@
      */
     maybeRunAcademicReminders() {
       const user = this.store.currentUser;
-      if (!user) return;
+      if (!user || this.isOwnerUser(user)) return;
       const stamp = dayKey(new Date());
       if (this.academic.reminderCheckKey === stamp) return;
       this.academic.reminderCheckKey = stamp;
@@ -8285,7 +8521,10 @@
       const users = Array.isArray(this.owner.users) ? this.owner.users : [];
       if (!query) return users;
       return users.filter((user) => [
-        user.name, user.email, user.role, user.id
+        user.name, user.email, user.role, user.id,
+        user.owner ? "owner" : "",
+        user.libraryType, LIBRARY_TYPE_LABELS[user.libraryType] || "",
+        user.libraryName, user.libraryCode, user.libraryContact, user.libraryLocation
       ].join(" ").toLowerCase().includes(query));
     }
 
@@ -8299,14 +8538,24 @@
       }
       return `
         <table class="academic-table owner-table">
-          <thead><tr><th>Reader</th><th>Role</th><th>Joined</th><th>Reading</th><th>Snapshot</th><th></th></tr></thead>
+          <thead><tr><th>Reader</th><th>Role</th><th>Library</th><th>Joined</th><th>Reading</th><th>Snapshot</th><th></th></tr></thead>
           <tbody>${users.map((user) => {
             const summary = user.readerDataSummary || {};
             const roleKey = user.owner ? "owner" : (user.role === "admin" ? "admin" : "student");
             const roleLabel = user.owner ? "owner" : user.role;
+            const isLibrarian = user.role === "admin" || user.role === "owner" || user.owner;
+            const typeLabel = LIBRARY_TYPE_LABELS[user.libraryType] || "";
+            const libraryCell = isLibrarian
+              ? `<div class="owner-library-cell">
+                  <span class="owner-library-type">${escapeHTML(typeLabel || "Library not set")}</span>
+                  <strong>${escapeHTML(user.libraryName || "Library name not set")}</strong>
+                  <small>${user.libraryCode ? `Code ${escapeHTML(user.libraryCode)}` : "No connect code"}${user.libraryContact ? ` · ${escapeHTML(user.libraryContact)}` : ""}${user.libraryLocation ? ` · ${escapeHTML(user.libraryLocation)}` : ""}</small>
+                </div>`
+              : `<span class="owner-library-none">—</span>`;
             return `<tr>
               <td><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(user.email)}</small></td>
               <td><span class="owner-role owner-role-${roleKey}">${escapeHTML(roleLabel)}</span></td>
+              <td>${libraryCell}</td>
               <td>${formatDate(user.createdAt)}<small>${user.deviceCount || 0} device${Number(user.deviceCount) === 1 ? "" : "s"} · ${user.orderCount || 0} order${Number(user.orderCount) === 1 ? "" : "s"}</small></td>
               <td>${summary.records || 0} records<small>${summary.savedBooks || 0} saved · ${summary.notes || 0} notes · ${summary.readingDays || 0} days</small></td>
               <td>${user.readerDataUpdatedAt ? formatDate(user.readerDataUpdatedAt) : "Not mirrored"}<small>${user.sessionCount || 0} active session${Number(user.sessionCount) === 1 ? "" : "s"}</small></td>
@@ -8339,8 +8588,25 @@
       }
       const overview = this.owner.overview;
       const counts = overview?.counts || {};
+      const libraries = Array.isArray(overview?.libraries)
+        ? overview.libraries
+        : this.owner.users
+          .filter((item) => item.role === "admin" || item.role === "owner" || item.owner)
+          .map((item) => {
+            const details = normalizeUserLibraryFields(item);
+            return {
+              userId: item.id,
+              librarianName: item.name,
+              email: item.email,
+              role: item.role,
+              owner: item.owner,
+              ...details,
+              profileComplete: Boolean(details.libraryType && details.libraryName && details.libraryCode)
+            };
+          });
       const cards = [
         ["Accounts", counts.users ?? this.owner.users.length, "One row per reader"],
+        ["Librarian libraries", counts.librarians ?? libraries.length, `${counts.libraryProfiles ?? 0} with library profile`],
         ["Reading snapshots", counts.readerSnapshots ?? 0, "Central history and notes"],
         ["Orders", counts.orders ?? 0, "Premium purchases"],
         ["Academic loans", counts.academicLoans ?? 0, "Requests, active and closed"]
@@ -8362,10 +8628,32 @@
           <div class="academic-desk-stats owner-stats">
             ${cards.map(([label, value, hint]) => `<div class="academic-desk-stat"><span>${escapeHTML(label)}</span><strong>${escapeHTML(String(value))}</strong><small>${escapeHTML(hint)}</small></div>`).join("")}
           </div>
+          <section class="academic-desk-section owner-libraries" aria-labelledby="owner-libraries-title">
+            <header class="section-heading">
+              <div><p class="page-kicker">Library verification</p><h2 id="owner-libraries-title">Librarian library details</h2></div>
+              <span>${libraries.length} ${pluralize(libraries.length, "librarian")} · ${counts.libraryProfiles ?? libraries.filter((item) => item.profileComplete).length} complete</span>
+            </header>
+            ${libraries.length ? `<div class="owner-library-grid">${libraries.map((library) => {
+              const roleKey = library.owner ? "owner" : (library.role === "admin" ? "admin" : "student");
+              const roleLabel = library.owner ? "owner" : (library.role === "admin" ? "librarian" : library.role);
+              const typeLabel = LIBRARY_TYPE_LABELS[library.libraryType] || "Library type not set";
+              return `<article class="owner-library-card">
+                <header><div><strong>${escapeHTML(library.librarianName || "Librarian")}</strong><small>${escapeHTML(library.email || "")}</small></div><span class="owner-role owner-role-${roleKey}">${escapeHTML(roleLabel)}</span></header>
+                <dl class="owner-facts">
+                  <dt>Type</dt><dd>${escapeHTML(typeLabel)}</dd>
+                  <dt>Library</dt><dd>${escapeHTML(library.libraryName || "Not set")}</dd>
+                  <dt>Connect code</dt><dd>${library.libraryCode ? `<code>${escapeHTML(library.libraryCode)}</code>` : "Not set"}</dd>
+                  <dt>Contact</dt><dd>${escapeHTML(library.libraryContact || "Not set")}</dd>
+                  <dt>Location</dt><dd>${escapeHTML(library.libraryLocation || "Not set")}</dd>
+                </dl>
+                <footer><span class="owner-library-status ${library.profileComplete ? "is-complete" : ""}">${library.profileComplete ? "Profile complete" : "Profile incomplete"}</span><button class="text-button" type="button" data-action="view-owner-user" data-user-id="${escapeHTML(library.userId)}">Open record</button></footer>
+              </article>`;
+            }).join("")}</div>` : `<p class="owner-empty">No librarian accounts recorded yet.</p>`}
+          </section>
           <section class="academic-desk-section">
             <header class="section-heading"><h2>Accounts</h2><span>${this.owner.users.length} ${pluralize(this.owner.users.length, "reader")} · ${counts.activeSessions || 0} active sessions</span></header>
             <div class="owner-toolbar">
-              <label class="owner-search"><span class="sr-only">Search accounts</span><input class="form-control" type="search" data-owner-filter value="${escapeHTML(this.owner.query)}" placeholder="Search name, email or role" /></label>
+              <label class="owner-search"><span class="sr-only">Search accounts</span><input class="form-control" type="search" data-owner-filter value="${escapeHTML(this.owner.query)}" placeholder="Search name, email, role, library or code" /></label>
               <small>Database: ${escapeHTML(overview?.database || "server SQLite")} · ${overview?.generatedAt ? `refreshed ${formatDate(overview.generatedAt)}` : "not refreshed"}</small>
             </div>
             <div class="academic-table-wrap" data-owner-table>${this.ownerTableMarkup()}</div>
@@ -8427,6 +8715,9 @@
       const readerJson = record.readerData ? JSON.stringify(record.readerData, null, 2) : "";
       const roleKey = user.owner ? "owner" : (user.role === "admin" ? "admin" : "student");
       const roleLabel = user.owner ? "owner" : (user.role || "student");
+      const libraryDetails = normalizeUserLibraryFields(user);
+      const hasLibrary = ["admin", "owner"].includes(user.role) || user.owner || Object.values(libraryDetails).some(Boolean);
+      const libraryTypeLabel = LIBRARY_TYPE_LABELS[libraryDetails.libraryType] || libraryDetails.libraryType || "Not set";
       this.modal.open(`
         <div class="owner-record">
           <header class="owner-record-head">
@@ -8449,6 +8740,13 @@
               <dt>Vouchers</dt><dd>${vouchers.length}</dd>
               <dt>Snapshot</dt><dd>${record.readerDataUpdatedAt ? formatDate(record.readerDataUpdatedAt) : "not mirrored yet"}</dd>
             </dl></article>
+            <article><h3>Library profile</h3>${hasLibrary ? `<dl class="owner-facts">
+              <dt>Type</dt><dd>${escapeHTML(libraryTypeLabel)}</dd>
+              <dt>Library name</dt><dd>${escapeHTML(libraryDetails.libraryName || "Not set")}</dd>
+              <dt>Connect code</dt><dd>${libraryDetails.libraryCode ? `<code>${escapeHTML(libraryDetails.libraryCode)}</code>` : "Not set"}</dd>
+              <dt>Contact</dt><dd>${escapeHTML(libraryDetails.libraryContact || "Not set")}</dd>
+              <dt>Location</dt><dd>${escapeHTML(libraryDetails.libraryLocation || "Not set")}</dd>
+            </dl>` : `<p class="owner-empty">No library details recorded for this reader.</p>`}</article>
             <article><h3>Membership</h3>${record.academicMember ? `<dl class="owner-facts"><dt>Library</dt><dd>${escapeHTML(record.academicMember.libraryCode || "")}</dd><dt>Role</dt><dd>${escapeHTML(record.academicMember.role || "")}</dd><dt>Status</dt><dd>${escapeHTML(record.academicMember.status || "")}</dd><dt>ERP / card</dt><dd>${escapeHTML(record.academicMember.erpId || record.academicMember.cardNumber || "—")}</dd></dl>` : `<p class="owner-empty">Not connected to the academic library.</p>`}</article>
             <article><h3>Devices</h3>${devices.length ? `<ul class="owner-list">${devices.map((device) => `<li><strong>${escapeHTML(device.label)}</strong><small>Last active ${formatDate(device.lastSeenAt)} · ${escapeHTML(device.deviceId)}</small></li>`).join("")}</ul>` : `<p class="owner-empty">No devices recorded.</p>`}</article>
             <article><h3>Academic loans</h3>${loans.length ? `<ul class="owner-list">${loans.slice(0, 8).map((loan) => `<li><strong>${escapeHTML(loan.bookTitle || loan.bookKey)}</strong><small>${escapeHTML(loan.status)} · due ${loan.dueAt ? formatDate(loan.dueAt) : "—"}</small></li>`).join("")}</ul>` : `<p class="owner-empty">No academic loans.</p>`}</article>
@@ -8519,6 +8817,23 @@
               <div class="profile-summary"><span class="profile-avatar">${escapeHTML(user.initials)}</span><div><strong>${this.store.previousBooks().length} reading records</strong><small>${this.store.savedKeys().length} saved books · ${streak.badges.length} badges</small></div></div>
               <div class="settings-stats"><span><strong>${streak.current}</strong>day streak</span><span><strong>${streak.best}</strong>personal best</span><span><strong>${this.store.state.achievements.filter((item) => item.userId === user.id).length}</strong>certificates</span></div>
             </section>
+            ${this.isAdminUser(user) ? `
+              <section class="settings-card settings-library-card">
+                <h2>Library profile</h2>
+                <p>These library details identify your library to readers and the library owner. Connect codes are 2-30 letters, digits or dashes; they are separate from login passwords.</p>
+                <form class="academic-form settings-library-form" data-form="library-profile" novalidate>
+                  <div class="academic-form-grid">
+                    <label>Library type<select class="form-control" name="libraryType">${this.libraryTypeOptions(user.libraryType || "college")}</select></label>
+                    <label>Library or institution name<input class="form-control" name="libraryName" maxlength="120" value="${escapeHTML(user.libraryName || "")}" placeholder="e.g. City College Library" required></label>
+                    <label>Library connect code<input class="form-control" name="libraryCode" maxlength="30" value="${escapeHTML(user.libraryCode || "")}" placeholder="2-30 letters, digits or dashes" autocomplete="off" required><small>Students use this code to connect to your library.</small></label>
+                    <label>Library contact<input class="form-control" name="libraryContact" maxlength="120" value="${escapeHTML(user.libraryContact || "")}" placeholder="Email address or phone number"></label>
+                    <label>Library location<input class="form-control" name="libraryLocation" maxlength="120" value="${escapeHTML(user.libraryLocation || "")}" placeholder="City, campus or building"></label>
+                  </div>
+                  <div class="academic-form-errors" data-library-form-errors></div>
+                  <div class="academic-form-actions"><button class="button" type="submit">Save library profile</button><span class="academic-form-note">${user.owner ? "Owner accounts use this profile for verification too." : "Visible to the library owner for verification."}</span></div>
+                </form>
+              </section>
+            ` : ""}
             <section class="settings-card settings-premium-card">
               <h2>Premium access</h2>
               <p class="settings-status ${access.active ? "is-active" : ""}"><strong>${access.active ? "Active" : "Not active"}</strong> · ${escapeHTML(access.label)}</p>
@@ -8862,6 +9177,10 @@
         this.router.navigate("premium");
         return;
       }
+      if (this.isOwnerUser()) {
+        this.toast.show("Owner review access is free and does not use vouchers or create orders.", "info", 5200);
+        return;
+      }
       const voucher = this.store.voucherForCertificate(achievement);
       const access = this.store.premiumAccessStatus();
       if (access.lifetimeAll) {
@@ -8913,6 +9232,10 @@
       if (!user) {
         this.pendingCheckout = { planId, bookKey, voucherCode };
         this.openLogin();
+        return;
+      }
+      if (this.isOwnerUser(user)) {
+        this.toast.show("Owner review access is free — open any book directly without checkout.", "info", 5200);
         return;
       }
       const book = plan.scope === "book" ? this.store.premiumBook(bookKey) : null;
@@ -8992,6 +9315,12 @@
     }
 
     async submitCheckout(form) {
+      if (this.isOwnerUser()) {
+        this.modal.close();
+        this.pendingCheckout = null;
+        this.toast.show("Owner review access is free and does not create orders or vouchers.", "info", 5200);
+        return;
+      }
       const error = form.querySelector("#checkout-error");
       const submit = form.querySelector("[data-checkout-submit]");
       if (error) error.textContent = "";

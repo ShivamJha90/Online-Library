@@ -3891,6 +3891,34 @@ body.reader-mode {
   cursor: pointer;
 }
 
+.auth-library-fields {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-raised);
+}
+
+.auth-library-fields[hidden] {
+  display: none;
+}
+
+.settings-library-form {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--panel-raised);
+  box-shadow: none;
+}
+
+.settings-library-form .academic-form-grid {
+  gap: 11px;
+}
+
+.settings-library-form .academic-form-actions {
+  margin-top: 2px;
+}
+
 .form-error {
   min-height: 18px;
   margin: 0;
@@ -12732,8 +12760,105 @@ body.reader-mode .app-frame {
   word-break: break-word;
 }
 
+.owner-library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.owner-library-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-raised);
+}
+
+.owner-library-card header,
+.owner-library-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.owner-library-card header strong {
+  display: block;
+  font-size: 0.64rem;
+}
+
+.owner-library-card header small {
+  color: var(--muted);
+  font-size: 0.5rem;
+}
+
+.owner-library-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.46rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.owner-library-status.is-complete {
+  border-color: rgba(126, 211, 160, 0.45);
+  color: #9fe0ba;
+}
+
+.owner-library-cell {
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+}
+
+.owner-library-cell strong {
+  font-size: 0.56rem;
+}
+
+.owner-library-cell small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.49rem;
+  line-height: 1.45;
+}
+
+.owner-library-type {
+  width: fit-content;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.45rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.owner-library-none {
+  color: var(--muted);
+}
+
+.owner-review-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid rgba(240, 198, 116, 0.45);
+  border-radius: 999px;
+  background: rgba(240, 198, 116, 0.1);
+  color: #f0c674;
+  font-size: 0.52rem;
+  font-weight: 700;
+}
+
 @media (max-width: 780px) {
-  .owner-record-grid {
+  .owner-record-grid,
+  .owner-library-grid {
     grid-template-columns: 1fr;
   }
 
@@ -15030,8 +15155,25 @@ body.reader-mode .app-frame {
     line-height: 1.5;
   }
 
-  .owner-role {
+  .owner-role,
+  .owner-library-type,
+  .owner-library-status,
+  .owner-review-badge {
     font-size: 12px;
+  }
+
+  .owner-library-cell strong {
+    font-size: 13px;
+  }
+
+  .owner-library-cell small,
+  .owner-library-card header small {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .owner-library-card header strong {
+    font-size: 15px;
   }
 
   .owner-facts {

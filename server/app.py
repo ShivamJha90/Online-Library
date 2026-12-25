@@ -708,6 +708,11 @@ CREATE TABLE IF NOT EXISTS users (
     security_question   TEXT NOT NULL DEFAULT '',
     security_answer_hash TEXT NOT NULL DEFAULT '',
     recovery_password   TEXT NOT NULL DEFAULT '',
+    library_type        TEXT NOT NULL DEFAULT '',
+    library_name        TEXT NOT NULL DEFAULT '',
+    library_code        TEXT NOT NULL DEFAULT '',
+    library_contact     TEXT NOT NULL DEFAULT '',
+    library_location    TEXT NOT NULL DEFAULT '',
     created_at          TEXT NOT NULL
 );
 
@@ -927,6 +932,106 @@ DEFAULT_ACADEMIC_PROFILE = {
     "max_loans": 4,
 }
 
+LIBRARY_TYPES = ("college", "school", "public", "private")
+OWNER_REVIEW_MESSAGE = "Owner review sessions are read-only and do not create reader records."
+
+
+def canonical_library_type(value: object) -> str:
+    """Map a library type label onto the canonical owner-view values."""
+    text = clean_text(value, 60).lower()
+    if not text:
+        return ""
+    for candidate in LIBRARY_TYPES:
+        if re.search(rf"(?<![a-z]){candidate}(?![a-z])", text):
+            return candidate
+    return ""
+
+
+def normalize_library_code(value: object) -> str:
+    return re.sub(r"[^A-Z0-9-]", "", clean_text(value, 60).upper())[:30]
+
+
+def library_fields_from_row(row: sqlite3.Row) -> dict:
+    keys = row.keys() if hasattr(row, "keys") else []
+    value = lambda name: str(row[name] or "") if name in keys else ""
+    return {
+        "libraryType": value("library_type"),
+        "libraryName": value("library_name"),
+        "libraryCode": value("library_code"),
+        "libraryContact": value("library_contact"),
+        "libraryLocation": value("library_location"),
+    }
+
+
+def validate_library_profile(payload: object) -> dict:
+    """Validate the librarian's library details for registration and profile updates."""
+    data = payload if isinstance(payload, dict) else {}
+
+    def pick(*names: str) -> object:
+        for name in names:
+            if name in data and data[name] is not None:
+                return data[name]
+        return ""
+
+    raw_type = clean_text(pick("libraryType", "library_type", "type"), 60)
+    library_type = canonical_library_type(raw_type)
+    if not raw_type or not library_type:
+        raise ApiError(
+            "Choose a library type: college, school, public or private.",
+            400,
+            "library_type_invalid",
+        )
+    library_name = clean_text(pick("libraryName", "library_name", "name"), 120)
+    if len(library_name) < 2:
+        raise ApiError("Enter the library or institution name.", 400, "library_name_invalid")
+    raw_code = clean_text(pick("libraryCode", "library_code", "code"), 60)
+    library_code = normalize_library_code(raw_code)
+    if len(raw_code) < 2 or len(library_code) < 2 or not re.match(r"^[A-Z0-9-]{2,30}$", library_code):
+        raise ApiError(
+            "Enter a connect code of 2-30 letters, digits or dashes.",
+            400,
+            "library_code_invalid",
+        )
+    library_contact = clean_text(pick("libraryContact", "library_contact", "contact"), 120)
+    if library_contact and "@" in library_contact and not re.match(
+        r"^[^@\s]+@[^@\s]+\.[^@\s]+$", library_contact
+    ):
+        raise ApiError("Enter a valid library contact email or phone.", 400, "library_contact_invalid")
+    library_location = clean_text(pick("libraryLocation", "library_location", "location"), 120)
+    return {
+        "libraryType": library_type,
+        "libraryName": library_name,
+        "libraryCode": library_code,
+        "libraryContact": library_contact,
+        "libraryLocation": library_location,
+    }
+
+
+def backfill_librarian_library_fields(conn: sqlite3.Connection, profile: dict) -> None:
+    """Give older admin/librarian rows useful library details from the shared profile."""
+    kind = clean_text(profile.get("kind"), 60).lower()
+    profile_type = canonical_library_type(kind)
+    if not profile_type:
+        profile_type = "school" if "school" in kind else "public" if "public" in kind else "college"
+    defaults = {
+        "library_type": profile_type,
+        "library_name": clean_text(profile.get("name"), 120),
+        "library_code": normalize_library_code(profile.get("code")),
+        "library_contact": clean_text(profile.get("contact_email"), 120),
+    }
+    rows = conn.execute("SELECT * FROM users WHERE role IN ('admin', 'owner')").fetchall()
+    for row in rows:
+        updates = {}
+        for column, fallback in defaults.items():
+            if fallback and not clean_text(row[column] if column in row.keys() else "", 200):
+                updates[column] = fallback
+        if updates:
+            assignments = ", ".join(f"{column} = ?" for column in updates)
+            conn.execute(
+                f"UPDATE users SET {assignments} WHERE id = ?",
+                (*updates.values(), row["id"]),
+            )
+
 
 def ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
     columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -1005,6 +1110,11 @@ def init_db() -> None:
         ensure_column(conn, "users", "security_question", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "users", "security_answer_hash", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "users", "recovery_password", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "library_type", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "library_name", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "library_code", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "library_contact", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, "users", "library_location", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "academic_profile", "reminder_days_before", "INTEGER NOT NULL DEFAULT 2")
         ensure_column(conn, "academic_loans", "library_code", "TEXT NOT NULL DEFAULT ''")
         ensure_column(conn, "book_entitlements", "expires_at", "TEXT")
@@ -1089,6 +1199,7 @@ def init_db() -> None:
                  p["default_loan_days"], p["fine_per_day"], p["contact_email"],
                  p["max_loans"], 2, now),
             )
+        backfill_librarian_library_fields(conn, academic_profile(conn))
         conn.commit()
     finally:
         conn.close()
@@ -1103,6 +1214,7 @@ def user_public(row: sqlite3.Row) -> dict:
         "owner": bool(row["is_owner"]) if "is_owner" in row.keys() else False,
         "initials": initials_for(row["name"]),
         "securityQuestion": row["security_question"] if "security_question" in row.keys() else "",
+        **library_fields_from_row(row),
     }
 
 
@@ -1751,6 +1863,11 @@ def require_owner(conn: sqlite3.Connection, handler: "ApiHandler") -> tuple[sqli
     return user, session
 
 
+def reject_owner_review_write(user: sqlite3.Row) -> None:
+    if user["is_owner"]:
+        raise ApiError(OWNER_REVIEW_MESSAGE, 403, "owner_review_read_only")
+
+
 def reader_data_for(conn: sqlite3.Connection, user_id: str) -> dict:
     row = conn.execute("SELECT payload, updated_at FROM user_data WHERE user_id = ?", (user_id,)).fetchone()
     if not row:
@@ -1858,6 +1975,28 @@ def owner_users(conn: sqlite3.Connection) -> list[dict]:
     return result
 
 
+def owner_libraries(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM users WHERE role IN ('admin', 'owner') OR is_owner = 1 ORDER BY created_at"
+    ).fetchall()
+    result = []
+    for row in rows:
+        library = library_fields_from_row(row)
+        result.append({
+            "userId": row["id"],
+            "librarianName": row["name"],
+            "email": row["email"],
+            "role": row["role"],
+            "owner": bool(row["is_owner"]),
+            "createdAt": row["created_at"],
+            **library,
+            "profileComplete": bool(
+                library["libraryType"] and library["libraryName"] and library["libraryCode"]
+            ),
+        })
+    return result
+
+
 def owner_overview(conn: sqlite3.Connection) -> dict:
     count = lambda table: conn.execute(f"SELECT COUNT(*) AS total FROM {table}").fetchone()["total"]
     role_counts = {
@@ -1867,6 +2006,7 @@ def owner_overview(conn: sqlite3.Connection) -> dict:
     active_sessions = conn.execute(
         "SELECT COUNT(*) AS total FROM sessions WHERE expires_at > ?", (iso(),)
     ).fetchone()["total"]
+    libraries = owner_libraries(conn)
     return {
         "ok": True,
         "generatedAt": iso(),
@@ -1884,12 +2024,18 @@ def owner_overview(conn: sqlite3.Connection) -> dict:
             "academicBooks": count("academic_books"),
             "academicResources": count("academic_resources"),
             "readerSnapshots": count("user_data"),
+            "librarians": len(libraries),
+            "libraryProfiles": sum(
+                1 for item in libraries
+                if item["libraryType"] or item["libraryName"] or item["libraryCode"]
+            ),
         },
         "roles": {
             "student": role_counts.get("student", 0),
             "admin": role_counts.get("admin", 0) + role_counts.get("owner", 0),
             "owner": conn.execute("SELECT COUNT(*) AS total FROM users WHERE is_owner = 1").fetchone()["total"],
         },
+        "libraries": libraries,
     }
 
 
@@ -1912,6 +2058,7 @@ def owner_export(conn: sqlite3.Connection) -> dict:
         "academicBooks": academic_books_for(conn),
         "academicResources": academic_resources_for(conn, profile["code"]),
         "academicReminders": academic_reminders_for(conn),
+        "libraries": owner_libraries(conn),
         "recoveryState": [
             {key: row[key] for key in row.keys() if key != "otp_code"}
             for row in conn.execute("SELECT * FROM recovery_state")
@@ -2078,6 +2225,9 @@ def quote_plan(
 
 
 def apply_purchase(conn: sqlite3.Connection, user_id: str, quote: dict) -> dict:
+    purchaser = conn.execute("SELECT is_owner FROM users WHERE id = ?", (user_id,)).fetchone()
+    if purchaser and purchaser["is_owner"]:
+        raise ApiError(OWNER_REVIEW_MESSAGE, 403, "owner_review_read_only")
     now_dt = utc_now()
     now = iso(now_dt)
     plan = quote["plan"]
@@ -2160,6 +2310,7 @@ def apply_purchase(conn: sqlite3.Connection, user_id: str, quote: dict) -> dict:
 
 
 def issue_voucher(conn: sqlite3.Connection, user: sqlite3.Row, certificate_id: str) -> dict:
+    reject_owner_review_write(user)
     certificate_id = clean_text(certificate_id, 160)
     if not certificate_id or not certificate_id.startswith("certificate-"):
         raise ApiError("A valid certificate ID is required.", 400, "certificate_invalid")
@@ -2489,6 +2640,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             role = clean_text(payload.get("role"), 24).lower()
             if role not in ("student", "admin"):
                 role = "student"
+            library = {}
             if role == "admin":
                 if LIBRARIAN_INVITE_CODE:
                     supplied = str(payload.get("inviteCode") or "").strip().encode("utf-8")
@@ -2501,6 +2653,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         403,
                         "librarian_signup_disabled",
                     )
+                library = validate_library_profile(payload)
             security_question = clean_text(payload.get("securityQuestion"), 160)
             security_answer = str(payload.get("securityAnswer") or "")
             if not security_question or not normalize_answer(security_answer):
@@ -2513,11 +2666,15 @@ class ApiHandler(BaseHTTPRequestHandler):
             conn.execute(
                 """INSERT INTO users
                    (id, name, email, password_hash, role, security_question,
-                    security_answer_hash, recovery_password, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    security_answer_hash, recovery_password, library_type, library_name,
+                    library_code, library_contact, library_location, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     user_id, name, email, hash_password(password), role, security_question,
-                    hash_answer(security_answer), password, now,
+                    hash_answer(security_answer), password,
+                    library.get("libraryType", ""), library.get("libraryName", ""),
+                    library.get("libraryCode", ""), library.get("libraryContact", ""),
+                    library.get("libraryLocation", ""), now,
                 ),
             )
             conn.execute(
@@ -2724,6 +2881,30 @@ class ApiHandler(BaseHTTPRequestHandler):
             self.send_json(200, payload)
             return
 
+        if path == "/api/me/library" and method == "POST":
+            user, _ = require_auth(conn, self)
+            if not is_admin_role(user["role"]):
+                raise ApiError(
+                    "Only an administrator or librarian account can update library details.",
+                    403,
+                    "admin_required",
+                )
+            library = validate_library_profile(self.read_json())
+            conn.execute(
+                """UPDATE users
+                   SET library_type = ?, library_name = ?, library_code = ?,
+                       library_contact = ?, library_location = ?
+                   WHERE id = ?""",
+                (
+                    library["libraryType"], library["libraryName"], library["libraryCode"],
+                    library["libraryContact"], library["libraryLocation"], user["id"],
+                ),
+            )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+            self.send_json(200, {"ok": True, "user": user_public(updated)})
+            return
+
         # ---- reader data mirror ----------------------------------------
         if path == "/api/me/data" and method == "GET":
             user, _ = require_auth(conn, self)
@@ -2733,6 +2914,18 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/me/data" and method == "POST":
             user, _ = require_auth(conn, self)
+            if user["is_owner"]:
+                stored = reader_data_for(conn, user["id"])
+                self.send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "updatedAt": stored["updatedAt"],
+                        "summary": reader_data_summary(stored["data"]),
+                        "reviewOnly": True,
+                    },
+                )
+                return
             payload = self.read_json()
             data = payload.get("data")
             if not isinstance(data, dict):
@@ -2982,6 +3175,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         # ---- academic membership, roster and code-gated resources ------
         if path == "/api/academic/join" and method == "POST":
             user, _ = require_auth(conn, self)
+            reject_owner_review_write(user)
             payload = self.read_json()
             profile = academic_profile(conn)
             kind = str(profile.get("kind") or "").lower()
@@ -3187,6 +3381,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/academic/loans" and method == "POST":
             user, _ = require_auth(conn, self)
+            reject_owner_review_write(user)
             payload = self.read_json()
             profile = academic_profile(conn)
             member = academic_member_for(conn, user["id"])
@@ -3383,6 +3578,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/premium/purchase" and method == "POST":
             user, _ = require_auth(conn, self)
+            reject_owner_review_write(user)
             payload = self.read_json()
             voucher_code_value = voucher_code_from_payload(payload)
             quote = quote_plan(
@@ -3411,6 +3607,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
         if path == "/api/vouchers/issue" and method == "POST":
             user, _ = require_auth(conn, self)
+            reject_owner_review_write(user)
             payload = self.read_json()
             voucher = issue_voucher(conn, user, payload.get("certificateId"))
             self.send_json(201, {"ok": True, "voucher": voucher, "vouchers": vouchers_for(conn, user["id"])})
