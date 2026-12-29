@@ -32,13 +32,11 @@
       id: 1342,
       source: "gutendex",
       title: "Pride and Prejudice",
-      author: "Jane Austen",
-      authors: ["Jane Austen"],
       category: "Romance",
       subjects: ["Courtship -- Fiction", "England -- Fiction"],
       languages: ["en"],
-      summary: "Elizabeth Bennet and Mr. Darcy navigate pride, prejudice and the expectations of Regency society in Jane Austen's most celebrated novel.",
-      coverUrl: "assets/covers/pg1342.jpg",
+      summary: "Elizabeth Bennet and Mr. Darcy navigate pride, prejudice and the expectations of Regency society in this celebrated novel of manners.",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/1342",
       downloadCount: 0,
       copyright: false,
@@ -53,13 +51,11 @@
       id: 84,
       source: "gutendex",
       title: "Frankenstein; Or, The Modern Prometheus",
-      author: "Mary Wollstonecraft Shelley",
-      authors: ["Mary Wollstonecraft Shelley"],
       category: "Science fiction",
       subjects: ["Frankenstein's monster (Fictitious character) -- Fiction"],
       languages: ["en"],
       summary: "Victor Frankenstein creates life from death, then abandons the creature whose loneliness turns into a demand for revenge.",
-      coverUrl: "assets/covers/pg84.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/84",
       downloadCount: 0,
       copyright: false,
@@ -74,13 +70,11 @@
       id: 35,
       source: "gutendex",
       title: "The Time Machine",
-      author: "H. G. Wells",
-      authors: ["H. G. Wells"],
       category: "Science fiction",
       subjects: ["Time travel -- Fiction"],
       languages: ["en"],
       summary: "A Victorian inventor travels to the distant future and discovers a world divided between the Eloi and the Morlocks.",
-      coverUrl: "assets/covers/pg35.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/35",
       downloadCount: 0,
       copyright: false,
@@ -92,7 +86,7 @@
     }
   };
 
-  /* Curated premium shelf. These are ordinary public-domain Project Gutenberg
+  /* Curated premium shelf. These are ordinary public-domain
      texts, presented as a members' collection. Every signed-in member can read
      any of them, free. A paid tier may be added in a future build. */
   const premiumBooks = [
@@ -102,13 +96,11 @@
       source: "gutendex",
       premium: true,
       title: "Meditations",
-      author: "Marcus Aurelius",
-      authors: ["Marcus Aurelius"],
       category: "Philosophy",
       subjects: ["Stoicism", "Ethics"],
       languages: ["en"],
       summary: "The private notebook of a Roman emperor: practical reflections on duty, mortality and keeping a calm mind.",
-      coverUrl: "assets/covers/pg2680.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/2680",
       downloadCount: 0,
       copyright: false,
@@ -124,13 +116,11 @@
       source: "gutendex",
       premium: true,
       title: "The Art of War",
-      author: "Sun Tzu",
-      authors: ["Sun Tzu"],
       category: "Strategy",
       subjects: ["Military art and science", "Strategy"],
       languages: ["en"],
       summary: "The classic treatise on strategy, preparation and winning without unnecessary conflict.",
-      coverUrl: "assets/covers/pg132.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/132",
       downloadCount: 0,
       copyright: false,
@@ -146,13 +136,11 @@
       source: "gutendex",
       premium: true,
       title: "Walden",
-      author: "Henry David Thoreau",
-      authors: ["Henry David Thoreau"],
       category: "Nature",
       subjects: ["Solitude", "Nature", "Simplicity"],
       languages: ["en"],
       summary: "Two years beside a Massachusetts pond, and a quiet argument for living deliberately.",
-      coverUrl: "assets/covers/pg205.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/205",
       downloadCount: 0,
       copyright: false,
@@ -168,13 +156,11 @@
       source: "gutendex",
       premium: true,
       title: "The Picture of Dorian Gray",
-      author: "Oscar Wilde",
-      authors: ["Oscar Wilde"],
       category: "Gothic",
       subjects: ["Portraits", "Conduct of life"],
       languages: ["en"],
-      summary: "A beautiful portrait ages while its subject does not, in Wilde's sharp study of vanity and consequence.",
-      coverUrl: "assets/covers/pg174.jpg",
+      summary: "A beautiful portrait ages while its subject does not, in this sharp study of vanity and consequence.",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/174",
       downloadCount: 0,
       copyright: false,
@@ -190,13 +176,11 @@
       source: "gutendex",
       premium: true,
       title: "Dracula",
-      author: "Bram Stoker",
-      authors: ["Bram Stoker"],
       category: "Gothic",
       subjects: ["Vampires", "Transylvania (Romania)"],
       languages: ["en"],
       summary: "Letters, diaries and newspaper clippings assemble the hunt for a predator who has come to England.",
-      coverUrl: "assets/covers/pg345.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/345",
       downloadCount: 0,
       copyright: false,
@@ -212,13 +196,11 @@
       source: "gutendex",
       premium: true,
       title: "The Prophet",
-      author: "Kahlil Gibran",
-      authors: ["Kahlil Gibran"],
       category: "Poetry",
       subjects: ["Prose poems", "Wisdom"],
       languages: ["en"],
       summary: "Twenty-six poetic essays on love, work, freedom and grief, spoken by a prophet before he departs.",
-      coverUrl: "assets/covers/pg58585.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/58585",
       downloadCount: 0,
       copyright: false,
@@ -234,13 +216,11 @@
       source: "gutendex",
       premium: true,
       title: "Thus Spoke Zarathustra",
-      author: "Friedrich Nietzsche",
-      authors: ["Friedrich Nietzsche"],
       category: "Philosophy",
       subjects: ["Superman", "Philosophy"],
       languages: ["en"],
       summary: "A prophet descends from the mountains with a challenging, lyrical call to create one's own values.",
-      coverUrl: "assets/covers/pg1998.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/1998",
       downloadCount: 0,
       copyright: false,
@@ -256,13 +236,11 @@
       source: "gutendex",
       premium: true,
       title: "The Great Gatsby",
-      author: "F. Scott Fitzgerald",
-      authors: ["F. Scott Fitzgerald"],
       category: "Classics",
       subjects: ["American dream", "Long Island (N.Y.)"],
       languages: ["en"],
       summary: "A mysterious millionaire throws lavish parties in pursuit of a past he cannot repeat.",
-      coverUrl: "assets/covers/pg64317.jpg",
+      coverUrl: "",
       sourceUrl: "https://www.gutenberg.org/ebooks/64317",
       downloadCount: 0,
       copyright: false,
@@ -279,14 +257,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Power of Your Subconscious Mind",
-      author: "Joseph Murphy",
-      authors: ["Joseph Murphy"],
       category: "Mindset",
       subjects: ["Subconscious mind", "Self-realization"],
       languages: ["en"],
       summary: "A practical exploration of how subconscious beliefs shape health, relationships and achievement.",
       coverUrl: "assets/premium/covers/premium-reader-subconscious.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Power%20of%20Your%20Subconscious%20Mind%20Joseph%20Murphy",
+      sourceUrl: "https://openlibrary.org/search?q=The+Power+of+Your+Subconscious+Mind",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -303,14 +279,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The 4-Hour Workweek",
-      author: "Timothy Ferriss",
-      authors: ["Timothy Ferriss"],
       category: "Productivity",
       subjects: ["Time management", "Lifestyle design"],
       languages: ["en"],
       summary: "A productivity playbook about escaping the office, automating work and designing a deliberate lifestyle.",
       coverUrl: "assets/premium/covers/premium-reader-4-hour-workweek.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%204-Hour%20Workweek%20Timothy%20Ferriss",
+      sourceUrl: "https://openlibrary.org/search?q=The+4-Hour+Workweek",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -326,15 +300,13 @@
       source: "bundled",
       premium: true,
       collection: "Reader editions",
-      title: "The Almanack of Naval Ravikant",
-      author: "Eric Jorgenson",
-      authors: ["Eric Jorgenson"],
+      title: "The Almanack of Wealth and Happiness",
       category: "Wealth & happiness",
       subjects: ["Wealth", "Happiness", "Decision making"],
       languages: ["en"],
-      summary: "A curated collection of Naval Ravikant's ideas on building wealth, judgement and a calmer life.",
+      summary: "A curated collection of practical ideas on building wealth, judgement and a calmer life.",
       coverUrl: "assets/premium/covers/premium-reader-almanack-naval.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Almanack%20of%20Naval%20Ravikant%20Eric%20Jorgenson",
+      sourceUrl: "",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -351,14 +323,12 @@
       premium: true,
       collection: "Reader editions",
       title: "Wealth",
-      author: "Ralph Waldo Emerson",
-      authors: ["Ralph Waldo Emerson"],
       category: "Essays",
       subjects: ["Conduct of life", "Wealth", "Self-reliance"],
       languages: ["en"],
-      summary: "Emerson's 1860 essay on work, money and the conduct of life, taken from The Conduct of Life.",
+      summary: "An 1860 essay on work, money and the conduct of life, taken from The Conduct of Life.",
       coverUrl: "assets/premium/covers/premium-reader-wealth-emerson.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Conduct%20of%20Life%20Ralph%20Waldo%20Emerson",
+      sourceUrl: "https://openlibrary.org/search?q=Wealth",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -375,14 +345,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Game of Life and How to Play It",
-      author: "Florence Scovel Shinn",
-      authors: ["Florence Scovel Shinn"],
       category: "Mindset",
       subjects: ["New Thought", "Success", "Self-help"],
       languages: ["en"],
       summary: "A 1925 classic about thought, faith and the everyday practice of shaping a fulfilling life.",
       coverUrl: "assets/premium/covers/premium-reader-game-of-life.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Game%20of%20Life%20and%20How%20to%20Play%20It%20Florence%20Scovel%20Shinn",
+      sourceUrl: "https://openlibrary.org/search?q=The+Game+of+Life+and+How+to+Play+It",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -399,14 +367,12 @@
       premium: true,
       collection: "Reader editions",
       title: "Think and Grow Rich",
-      author: "Napoleon Hill",
-      authors: ["Napoleon Hill"],
       category: "Success",
       subjects: ["Success", "Wealth", "Personal development"],
       languages: ["en"],
       summary: "A classic success manual built around desire, persistence and a definite plan.",
       coverUrl: "assets/premium/covers/premium-reader-think-and-grow-rich.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Think%20and%20Grow%20Rich%20Napoleon%20Hill",
+      sourceUrl: "https://openlibrary.org/search?q=Think+and+Grow+Rich",
       downloadCount: 0,
       copyright: false,
       rights: "User-supplied PDF",
@@ -423,14 +389,12 @@
       premium: true,
       collection: "Reader editions",
       title: "Atomic Habits",
-      author: "James Clear",
-      authors: ["James Clear"],
       category: "Habits",
       subjects: ["Habit formation", "Behaviour change", "Productivity"],
       languages: ["en"],
       summary: "A practical framework for building small habits that compound into meaningful change.",
       coverUrl: "assets/premium/covers/premium-reader-atomic-habits.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Atomic%20Habits%20James%20Clear",
+      sourceUrl: "https://openlibrary.org/search?q=Atomic+Habits",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -447,14 +411,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Richest Man in Babylon",
-      author: "George S. Clason",
-      authors: ["George S. Clason"],
       category: "Personal finance",
       subjects: ["Finance, Personal", "Saving and investment", "Parables"],
       languages: ["en"],
       summary: "Ancient-Babylonian parables about paying yourself first, living below your means and making money work for you.",
       coverUrl: "assets/premium/covers/premium-reader-richest-man-babylon.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Richest%20Man%20in%20Babylon%20George%20S.%20Clason",
+      sourceUrl: "https://openlibrary.org/search?q=The+Richest+Man+in+Babylon",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -471,14 +433,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Science of Getting Rich",
-      author: "Wallace D. Wattles",
-      authors: ["Wallace D. Wattles"],
       category: "Success",
       subjects: ["Success", "Wealth", "New Thought"],
       languages: ["en"],
-      summary: "Wattles' 1910 treatise on creative thought, gratitude and purposeful action as the basis of prosperity.",
+      summary: "A 1910 treatise on creative thought, gratitude and purposeful action as the basis of prosperity.",
       coverUrl: "assets/premium/covers/premium-reader-science-getting-rich.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Science%20of%20Getting%20Rich%20Wallace%20D.%20Wattles",
+      sourceUrl: "https://openlibrary.org/search?q=The+Science+of+Getting+Rich",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -495,14 +455,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Art of Money Getting",
-      author: "P. T. Barnum",
-      authors: ["P. T. Barnum"],
       category: "Personal finance",
       subjects: ["Money", "Success", "Conduct of life"],
       languages: ["en"],
       summary: "The showman's 1880 lecture on golden rules for earning, keeping and spending money wisely.",
       coverUrl: "assets/premium/covers/premium-reader-art-of-money-getting.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Art%20of%20Money%20Getting%20P.%20T.%20Barnum",
+      sourceUrl: "https://openlibrary.org/search?q=The+Art+of+Money+Getting",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -519,14 +477,12 @@
       premium: true,
       collection: "Reader editions",
       title: "As a Man Thinketh",
-      author: "James Allen",
-      authors: ["James Allen"],
       category: "Mindset",
       subjects: ["Thought and thinking", "Self-culture", "Character"],
       languages: ["en"],
       summary: "A short 1902 essay on how thought shapes character, circumstance and achievement.",
       coverUrl: "assets/premium/covers/premium-reader-as-a-man-thinketh.svg",
-      sourceUrl: "https://openlibrary.org/search?q=As%20a%20Man%20Thinketh%20James%20Allen",
+      sourceUrl: "https://openlibrary.org/search?q=As+a+Man+Thinketh",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -543,14 +499,12 @@
       premium: true,
       collection: "Reader editions",
       title: "Acres of Diamonds",
-      author: "Russell H. Conwell",
-      authors: ["Russell H. Conwell"],
       category: "Success",
       subjects: ["Success", "Opportunity", "Self-help"],
       languages: ["en"],
-      summary: "Conwell's celebrated lecture on finding opportunity close to home instead of searching elsewhere.",
+      summary: "A celebrated lecture on finding opportunity close to home instead of searching elsewhere.",
       coverUrl: "assets/premium/covers/premium-reader-acres-of-diamonds.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Acres%20of%20Diamonds%20Russell%20H.%20Conwell",
+      sourceUrl: "https://openlibrary.org/search?q=Acres+of+Diamonds",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain · user-supplied PDF",
@@ -567,14 +521,12 @@
       premium: true,
       collection: "Reader editions",
       title: "The Psychology of Selling",
-      author: "Brian Tracy",
-      authors: ["Brian Tracy"],
       category: "Sales",
       subjects: ["Selling", "Persuasion", "Communication"],
       languages: ["en"],
-      summary: "Brian Tracy's field guide to selling: building trust, handling objections and closing with confidence.",
+      summary: "A field guide to selling: building trust, handling objections and closing with confidence.",
       coverUrl: "assets/premium/covers/premium-reader-psychology-of-selling.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Psychology%20of%20Selling%20Brian%20Tracy",
+      sourceUrl: "https://openlibrary.org/search?q=The+Psychology+of+Selling",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -592,14 +544,12 @@
       collection: "Reader editions",
       title: "No Excuses!",
       subtitle: "The Power of Self-Discipline",
-      author: "Brian Tracy",
-      authors: ["Brian Tracy"],
       category: "Discipline",
       subjects: ["Self-discipline", "Habits", "Goal setting"],
       languages: ["en"],
       summary: "A twenty-one chapter program for building the discipline that turns intentions into finished work.",
       coverUrl: "assets/premium/covers/premium-reader-no-excuses.svg",
-      sourceUrl: "https://openlibrary.org/search?q=No%20Excuses%20The%20Power%20of%20Self-Discipline%20Brian%20Tracy",
+      sourceUrl: "https://openlibrary.org/search?q=No+Excuses%21",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -616,14 +566,12 @@
       premium: true,
       collection: "Reader editions",
       title: "Million Dollar Habits",
-      author: "Brian Tracy",
-      authors: ["Brian Tracy"],
       category: "Success habits",
       subjects: ["Habits", "Success", "Personal development"],
       languages: ["en"],
       summary: "How everyday habits decide income, health and relationships, and how to replace the ones holding you back.",
       coverUrl: "assets/premium/covers/premium-reader-million-dollar-habits.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Million%20Dollar%20Habits%20Brian%20Tracy",
+      sourceUrl: "https://openlibrary.org/search?q=Million+Dollar+Habits",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -639,19 +587,17 @@
       source: "bundled",
       premium: true,
       collection: "Reader editions",
-      title: "William James & the Metaphysics of Experience",
-      author: "David C. Lamberth",
-      authors: ["David C. Lamberth"],
+      title: "Radical Empiricism and the Metaphysics of Experience",
       category: "Philosophy",
-      subjects: ["William James", "Pragmatism", "Metaphysics"],
+      subjects: ["Pragmatism", "Metaphysics", "Empiricism"],
       languages: ["en"],
-      summary: "A close reading of James's radical empiricism, showing how experience rather than substance becomes the ground of his metaphysics.",
+      summary: "A close reading of radical empiricism, showing how experience rather than substance becomes the ground of metaphysics.",
       coverUrl: "assets/premium/covers/premium-reader-william-james-metaphysics.svg",
-      sourceUrl: "https://openlibrary.org/search?q=William%20James%20and%20the%20Metaphysics%20of%20Experience%20Lamberth",
+      sourceUrl: "",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 270,
+      pages: 263,
       reader: {
         engine: "pdf",
         sourceUrl: "assets/premium/william-james-metaphysics-of-experience.pdf",
@@ -665,19 +611,17 @@
       premium: true,
       collection: "Reader editions",
       title: "Pragmatism as a Way of Life",
-      subtitle: "The Lasting Legacy of William James and John Dewey",
-      author: "Hilary Putnam & Ruth Anna Putnam",
-      authors: ["Hilary Putnam", "Ruth Anna Putnam"],
+      subtitle: "The Lasting Legacy of Pragmatism",
       category: "Philosophy",
-      subjects: ["Pragmatism", "William James", "John Dewey"],
+      subjects: ["Pragmatism", "Truth", "Democracy"],
       languages: ["en"],
-      summary: "Essays arguing that James and Dewey still offer a live account of truth, inquiry and democratic life, edited by David Macarthur.",
+      summary: "Essays arguing that pragmatism still offers a live account of truth, inquiry and democratic life.",
       coverUrl: "assets/premium/covers/premium-reader-pragmatism-way-of-life.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Pragmatism%20as%20a%20Way%20of%20Life%20Putnam",
+      sourceUrl: "https://openlibrary.org/search?q=Pragmatism+as+a+Way+of+Life",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 483,
+      pages: 475,
       reader: {
         engine: "pdf",
         sourceUrl: "assets/premium/pragmatism-as-a-way-of-life.pdf",
@@ -691,19 +635,17 @@
       premium: true,
       collection: "Reader editions",
       title: "Exploring Unseen Worlds",
-      subtitle: "William James and the Philosophy of Mysticism",
-      author: "G. William Barnard",
-      authors: ["G. William Barnard"],
+      subtitle: "The Philosophy of Mysticism",
       category: "Philosophy of religion",
-      subjects: ["William James", "Mysticism", "Religious experience"],
+      subjects: ["Mysticism", "Religious experience", "Philosophy of religion"],
       languages: ["en"],
-      summary: "A study of James's Varieties of Religious Experience and what mystical experience can still say to a sceptical, scientific age.",
+      summary: "A study of the varieties of religious experience and what mystical experience can still say to a sceptical, scientific age.",
       coverUrl: "assets/premium/covers/premium-reader-exploring-unseen-worlds.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Exploring%20Unseen%20Worlds%20Barnard",
+      sourceUrl: "https://openlibrary.org/search?q=Exploring+Unseen+Worlds",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 467,
+      pages: 466,
       reader: {
         engine: "pdf",
         sourceUrl: "assets/premium/exploring-unseen-worlds.pdf",
@@ -718,18 +660,16 @@
       collection: "Reader editions",
       title: "Get Out of Your Mind and Into Your Life",
       subtitle: "The New Acceptance and Commitment Therapy",
-      author: "Steven C. Hayes with Spencer Smith",
-      authors: ["Steven C. Hayes", "Spencer Smith"],
       category: "Acceptance & commitment",
       subjects: ["Acceptance and commitment therapy", "Anxiety", "Self-help"],
       languages: ["en"],
       summary: "A workbook that teaches defusion and values-based action, so painful thoughts stop running the day.",
       coverUrl: "assets/premium/covers/premium-reader-get-out-of-your-mind.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Get%20Out%20of%20Your%20Mind%20and%20Into%20Your%20Life%20Hayes",
+      sourceUrl: "https://openlibrary.org/search?q=Get+Out+of+Your+Mind+and+Into+Your+Life",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 220,
+      pages: 215,
       reader: {
         engine: "pdf",
         sourceUrl: "assets/premium/get-out-of-your-mind-and-into-your-life.pdf",
@@ -744,18 +684,16 @@
       collection: "Reader editions",
       title: "Overcoming Impulse Control Problems",
       subtitle: "A Cognitive-Behavioral Therapy Approach",
-      author: "Jon E. Grant, Christopher B. Donahue & Brian L. Odlaug",
-      authors: ["Jon E. Grant", "Christopher B. Donahue", "Brian L. Odlaug"],
       category: "Psychology",
       subjects: ["Impulse control disorders", "Cognitive therapy", "Self-help"],
       languages: ["en"],
       summary: "A structured CBT workbook for skin picking, hair pulling, compulsive buying and other repetitive behaviours that feel uncontrollable.",
       coverUrl: "assets/premium/covers/premium-reader-overcoming-impulse-control.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Overcoming%20Impulse%20Control%20Problems%20Grant",
+      sourceUrl: "https://openlibrary.org/search?q=Overcoming+Impulse+Control+Problems",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 125,
+      pages: 123,
       reader: {
         engine: "pdf",
         sourceUrl: "assets/premium/overcoming-impulse-control-problems.pdf",
@@ -769,19 +707,17 @@
       premium: true,
       collection: "Reader editions",
       title: "The Routledge Handbook of Embodied Cognition",
-      author: "Lawrence Shapiro (ed.)",
-      authors: ["Lawrence Shapiro"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Philosophy of mind", "Cognitive science"],
       languages: ["en"],
       language: "en",
       summary: "A wide-ranging scholarly guide to embodied cognition: perception, action, emotion, language and the situated mind.",
       coverUrl: "assets/premium/covers/premium-reader-routledge-embodied-cognition.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Routledge%20Handbook%20of%20Embodied%20Cognition%20Shapiro",
+      sourceUrl: "https://openlibrary.org/search?q=The+Routledge+Handbook+of+Embodied+Cognition",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 419,
+      pages: 416,
       readingTracks: ["growth-ideas"],
       readingTime: "About 11 hours",
       reader: {
@@ -798,19 +734,17 @@
       collection: "Reader editions",
       title: "The Embodied Mind",
       subtitle: "Cognitive Science and Human Experience",
-      author: "Francisco J. Varela, Evan Thompson & Eleanor Rosch",
-      authors: ["Francisco J. Varela", "Evan Thompson", "Eleanor Rosch"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Phenomenology", "Cognitive science"],
       languages: ["en"],
       language: "en",
       summary: "The landmark study that brought phenomenology and cognitive science together to argue that mind is enacted, embodied and embedded.",
       coverUrl: "assets/premium/covers/premium-reader-embodied-mind.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Embodied%20Mind%20Varela%20Thompson%20Rosch",
+      sourceUrl: "https://openlibrary.org/search?q=The+Embodied+Mind",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 390,
+      pages: 368,
       readingTracks: ["growth-ideas"],
       readingTime: "About 10 hours",
       reader: {
@@ -826,19 +760,17 @@
       premium: true,
       collection: "Reader editions",
       title: "Radical Embodied Cognitive Science",
-      author: "Anthony Chemero",
-      authors: ["Anthony Chemero"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Dynamical systems", "Cognitive science"],
       languages: ["en"],
       language: "en",
-      summary: "Anthony Chemero's case for a radically embodied cognitive science, grounded in dynamical systems and the animal-environment relation.",
+      summary: "A case for a radically embodied cognitive science, grounded in dynamical systems and the animal-environment relation.",
       coverUrl: "assets/premium/covers/premium-reader-radical-embodied-cognitive-science.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Radical%20Embodied%20Cognitive%20Science%20Chemero",
+      sourceUrl: "https://openlibrary.org/search?q=Radical+Embodied+Cognitive+Science",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 269,
+      pages: 257,
       readingTracks: ["growth-ideas"],
       readingTime: "About 7 hours",
       reader: {
@@ -855,19 +787,17 @@
       collection: "Reader editions",
       title: "The Craving Mind",
       subtitle: "From Cigarettes to Smartphones to Love",
-      author: "Judson Brewer",
-      authors: ["Judson Brewer"],
       category: "Mindfulness & habits",
       subjects: ["Habit breaking", "Mindfulness", "Craving"],
       languages: ["en"],
       language: "en",
       summary: "A psychiatrist explains the loop of trigger, behaviour and reward, and how curious, kind attention loosens the grip of craving.",
       coverUrl: "assets/library/covers/reader-the-craving-mind.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Craving%20Mind%20Judson%20Brewer",
+      sourceUrl: "https://openlibrary.org/search?q=The+Craving+Mind",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 277,
+      pages: 265,
       readingTracks: ["growth-ideas"],
       readingTime: "About 5 hours",
       reader: {
@@ -883,19 +813,17 @@
       premium: true,
       collection: "Reader editions",
       title: "Handbook of Embodied Cognition and Sport Psychology",
-      author: "Massimiliano Cappuccio (ed.)",
-      authors: ["Massimiliano Cappuccio"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Sport psychology", "Motor learning"],
       languages: ["en"],
       language: "en",
       summary: "A multidisciplinary handbook on how embodied cognition reshapes sport psychology: skill, expertise, flow, injury and the moving mind.",
       coverUrl: "assets/premium/covers/premium-reader-sport-embodied-cognition.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Handbook%20of%20Embodied%20Cognition%20and%20Sport%20Psychology%20Cappuccio",
+      sourceUrl: "https://openlibrary.org/search?q=Handbook+of+Embodied+Cognition+and+Sport+Psychology",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 806,
+      pages: 782,
       readingTracks: ["growth-ideas"],
       readingTime: "About 20 hours",
       reader: {
@@ -911,19 +839,17 @@
       premium: true,
       collection: "Reader editions",
       title: "Embodied Cognition",
-      author: "Lawrence Shapiro",
-      authors: ["Lawrence Shapiro"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Philosophy of mind", "Cognitive science"],
       languages: ["en"],
       language: "en",
-      summary: "Lawrence Shapiro's concise introduction to embodied cognition, weighing the evidence for and against the idea that thinking is shaped by the body.",
+      summary: "A concise introduction to embodied cognition, weighing the evidence for and against the idea that thinking is shaped by the body.",
       coverUrl: "assets/premium/covers/premium-reader-embodied-cognition-shapiro.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Embodied%20Cognition%20Lawrence%20Shapiro",
+      sourceUrl: "https://openlibrary.org/search?q=Embodied+Cognition",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 253,
+      pages: 246,
       readingTracks: ["growth-ideas"],
       readingTime: "About 7 hours",
       reader: {
@@ -940,19 +866,17 @@
       collection: "Reader editions",
       title: "Embodiment, Political Economy and Human Flourishing",
       subtitle: "An Embodied Cognition Approach to Economic Life",
-      author: "Frédéric Basso & Carsten Herrmann-Pillath",
-      authors: ["Frédéric Basso", "Carsten Herrmann-Pillath"],
       category: "Embodied cognition",
       subjects: ["Embodied cognition", "Political economy", "Human flourishing"],
       languages: ["en"],
       language: "en",
       summary: "An embodied-cognition account of economic life, arguing that markets, institutions and wellbeing are grounded in bodily experience and social practice.",
       coverUrl: "assets/premium/covers/premium-reader-embodiment-political-economy.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Embodiment%20Political%20Economy%20and%20Human%20Flourishing%20Basso",
+      sourceUrl: "https://openlibrary.org/search?q=Embodiment%2C+Political+Economy+and+Human+Flourishing",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 606,
+      pages: 605,
       readingTracks: ["growth-ideas"],
       readingTime: "About 16 hours",
       reader: {
@@ -973,17 +897,15 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Discovery of India",
-      author: "Jawaharlal Nehru",
-      authors: ["Jawaharlal Nehru"],
       category: "Indian history",
       subjects: ["India -- History", "Civilization", "Nationalism"],
       languages: ["en"],
       language: "en",
-      summary: "Nehru's 1946 survey of India's past, from the Indus valley and the Vedas to the freedom movement, written during his imprisonment at Ahmednagar.",
-      pages: 581,
+      summary: "A 1946 survey of India's past, from the Indus valley and the Vedas to the freedom movement, written during a period of imprisonment at Ahmednagar.",
+      pages: 580,
       readingTracks: ["history-ideas"],
       coverUrl: "assets/library/covers/reader-discovery-of-india.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
+      sourceUrl: "https://openlibrary.org/search?q=The+Discovery+of+India",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -1000,19 +922,17 @@
       collection: "Reader editions",
       title: "भारत की खोज",
       subtitle: "संक्षिप्त संस्करण",
-      author: "जवाहरलाल नेहरू",
-      authors: ["जवाहरलाल नेहरू"],
       category: "भारतीय इतिहास",
       categoryEn: "Indian history",
       subjects: ["भारत -- इतिहास", "सभ्यता", "राष्ट्रवाद"],
       languages: ["hi"],
       language: "hi",
       hindi: true,
-      summary: "नेहरू की 'डिस्कवरी ऑफ इंडिया' का हिंदी संक्षिप्त संस्करण: भारत के इतिहास, संस्कृति और स्वतंत्रता संग्राम की कहानी.",
-      pages: 399,
+      summary: "भारत के इतिहास, संस्कृति और स्वतंत्रता संग्राम की कहानी का हिंदी संक्षिप्त संस्करण।",
+      pages: 97,
       readingTracks: ["hindi-sahitya"],
       coverUrl: "assets/library/covers/reader-bharat-ki-khoj.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Discovery%20of%20India%20Jawaharlal%20Nehru",
+      sourceUrl: "https://openlibrary.org/search?q=%E0%A4%AD%E0%A4%BE%E0%A4%B0%E0%A4%A4+%E0%A4%95%E0%A5%80+%E0%A4%96%E0%A5%8B%E0%A4%9C",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
@@ -1028,8 +948,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Time Machine",
-      author: "H. G. Wells",
-      authors: ["H. G. Wells"],
       category: "Classic science fiction",
       subjects: ["Time travel", "Science fiction", "Victorian England"],
       languages: ["en"],
@@ -1040,7 +958,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 73,
+      pages: 66,
       readingTracks: ["quick-reads", "classic-fiction"],
       readingTime: "About 2 hours",
       reader: {
@@ -1055,8 +973,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Hound of the Baskervilles",
-      author: "Arthur Conan Doyle",
-      authors: ["Arthur Conan Doyle"],
       category: "Detective fiction",
       subjects: ["Sherlock Holmes", "Dartmoor", "Mystery"],
       languages: ["en"],
@@ -1067,7 +983,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 75,
+      pages: 73,
       readingTracks: ["quick-reads", "classic-fiction", "detective-mystery"],
       readingTime: "About 2 hours",
       reader: {
@@ -1082,8 +998,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Journey to the Centre of the Earth",
-      author: "Jules Verne",
-      authors: ["Jules Verne"],
       category: "Science adventure",
       subjects: ["Underground worlds", "Dinosaurs", "Expeditions"],
       languages: ["en"],
@@ -1109,8 +1023,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The War of the Worlds",
-      author: "H. G. Wells",
-      authors: ["H. G. Wells"],
       category: "Classic science fiction",
       subjects: ["Alien invasion", "Mars", "Science fiction"],
       languages: ["en"],
@@ -1136,19 +1048,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Art of War",
-      author: "Sun Tzu",
-      authors: ["Sun Tzu"],
       category: "Strategy & leadership",
       subjects: ["Strategy", "Leadership", "Military science"],
       languages: ["en"],
       language: "en",
-      summary: "The short classic on strategy, preparation and knowing the ground, in Lionel Giles's public-domain translation.",
+      summary: "The short classic on strategy, preparation and knowing the ground, in a public-domain translation.",
       coverUrl: "assets/library/covers/reader-art-of-war.svg",
       sourceUrl: "https://www.gutenberg.org/ebooks/132",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 130,
+      pages: 104,
       readingTracks: ["quick-reads", "growth-ideas"],
       readingTime: "About 2 hours",
       reader: {
@@ -1163,8 +1073,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Meditations",
-      author: "Marcus Aurelius",
-      authors: ["Marcus Aurelius"],
       category: "Stoic philosophy",
       subjects: ["Stoicism", "Ethics", "Self-discipline"],
       languages: ["en"],
@@ -1190,19 +1098,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Letters from a Stoic",
-      author: "Seneca",
-      authors: ["Seneca"],
       category: "Stoic philosophy",
       subjects: ["Stoicism", "Friendship", "Daily practice"],
       languages: ["en"],
       language: "en",
-      summary: "Seneca writes to a younger friend about time, ambition, grief and how to keep a steady mind in an unsteady world.",
+      summary: "Letters to a younger friend about time, ambition, grief and how to keep a steady mind in an unsteady world.",
       coverUrl: "assets/library/covers/reader-letters-from-a-stoic.svg",
       sourceUrl: "https://www.gutenberg.org/ebooks/56075",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 586,
+      pages: 575,
       readingTracks: ["growth-ideas"],
       readingTime: "A long read",
       reader: {
@@ -1217,8 +1123,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Crime and Punishment",
-      author: "Fyodor Dostoevsky",
-      authors: ["Fyodor Dostoevsky"],
       translator: "Oliver Ready",
       category: "Psychological fiction",
       subjects: ["Guilt", "Redemption", "Saint Petersburg (Russia)"],
@@ -1230,7 +1134,7 @@
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 755,
+      pages: 741,
       readingTracks: ["classic-fiction", "history-ideas"],
       readingTime: "A long read",
       reader: {
@@ -1246,19 +1150,17 @@
       collection: "Reader editions",
       title: "The 80/20 Principle",
       subtitle: "The Secret to Achieving More with Less",
-      author: "Richard Koch",
-      authors: ["Richard Koch"],
       category: "Productivity",
       subjects: ["Time management", "Productivity", "Decision making"],
       languages: ["en"],
       language: "en",
       summary: "The argument that a small fraction of effort produces most results, and how to find that fraction in study, work and money.",
       coverUrl: "assets/library/covers/reader-the-80-20-principle.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%2080%2F20%20Principle%20Richard%20Koch",
+      sourceUrl: "https://openlibrary.org/search?q=The+80%2F20+Principle",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 297,
+      pages: 290,
       readingTracks: ["growth-ideas"],
       readingTime: "About 5 hours",
       reader: {
@@ -1273,8 +1175,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Adventures of Sherlock Holmes",
-      author: "Arthur Conan Doyle",
-      authors: ["Arthur Conan Doyle"],
       category: "Detective fiction",
       subjects: ["Sherlock Holmes", "Short stories", "London"],
       languages: ["en"],
@@ -1300,8 +1200,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Mysterious Affair at Styles",
-      author: "Agatha Christie",
-      authors: ["Agatha Christie"],
       category: "Detective fiction",
       subjects: ["Hercule Poirot", "Country houses", "Poisoning"],
       languages: ["en"],
@@ -1312,7 +1210,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 177,
+      pages: 176,
       readingTracks: ["detective-mystery"],
       readingTime: "About 4 hours",
       reader: {
@@ -1327,19 +1225,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Murder on the Links",
-      author: "Agatha Christie",
-      authors: ["Agatha Christie"],
       category: "Detective fiction",
       subjects: ["Hercule Poirot", "Golf", "Kidnapping"],
       languages: ["en"],
       language: "en",
       summary: "A body in a shallow grave on a golf course, a vanished notebook, and a detective who refuses to trust the obvious answer.",
       coverUrl: "assets/library/covers/reader-murder-on-the-links.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Murder%20on%20the%20Links%20Agatha%20Christie",
+      sourceUrl: "https://openlibrary.org/search?q=The+Murder+on+the+Links",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 204,
+      pages: 202,
       readingTracks: ["detective-mystery"],
       readingTime: "About 4 hours",
       reader: {
@@ -1354,8 +1250,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Innocence of Father Brown",
-      author: "G. K. Chesterton",
-      authors: ["G. K. Chesterton"],
       category: "Detective fiction",
       subjects: ["Father Brown", "Short stories", "Paradox"],
       languages: ["en"],
@@ -1366,7 +1260,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 376,
+      pages: 124,
       readingTracks: ["detective-mystery"],
       readingTime: "About 7 hours",
       reader: {
@@ -1381,19 +1275,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Maltese Falcon",
-      author: "Dashiell Hammett",
-      authors: ["Dashiell Hammett"],
       category: "Hard-boiled detective",
       subjects: ["Sam Spade", "San Francisco", "Femme fatale"],
       languages: ["en"],
       language: "en",
       summary: "Sam Spade chases a jewelled falcon through a fog of lies, double-crosses and one very memorable femme fatale.",
       coverUrl: "assets/library/covers/reader-the-maltese-falcon.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Maltese%20Falcon%20Dashiell%20Hammett",
+      sourceUrl: "https://openlibrary.org/search?q=The+Maltese+Falcon",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 284,
+      pages: 127,
       readingTracks: ["detective-mystery"],
       readingTime: "About 5 hours",
       reader: {
@@ -1408,8 +1300,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Thirty-Nine Steps",
-      author: "John Buchan",
-      authors: ["John Buchan"],
       category: "Spy fiction",
       subjects: ["Richard Hannay", "Espionage", "Manhunt"],
       languages: ["en"],
@@ -1435,8 +1325,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Greenmantle",
-      author: "John Buchan",
-      authors: ["John Buchan"],
       category: "Spy fiction",
       subjects: ["Richard Hannay", "World War I", "Espionage"],
       languages: ["en"],
@@ -1463,8 +1351,6 @@
       collection: "Reader editions",
       title: "The Secret Agent",
       subtitle: "A Simple Tale",
-      author: "Joseph Conrad",
-      authors: ["Joseph Conrad"],
       category: "Spy fiction",
       subjects: ["Anarchism", "London", "Terrorism"],
       languages: ["en"],
@@ -1475,7 +1361,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 350,
+      pages: 145,
       readingTracks: ["detective-mystery"],
       readingTime: "About 7 hours",
       reader: {
@@ -1490,8 +1376,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Riddle of the Sands",
-      author: "Erskine Childers",
-      authors: ["Erskine Childers"],
       category: "Spy fiction",
       subjects: ["Sailing", "Frisian Islands", "Invasion"],
       languages: ["en"],
@@ -1518,19 +1402,17 @@
       collection: "Reader editions",
       title: "Ashenden",
       subtitle: "Or the British Agent",
-      author: "W. Somerset Maugham",
-      authors: ["W. Somerset Maugham"],
       category: "Spy fiction",
       subjects: ["Espionage", "World War I", "Short stories"],
       languages: ["en"],
       language: "en",
-      summary: "Maugham's fictionalised intelligence officer learns that spycraft is mostly waiting, lying and paperwork.",
+      summary: "A fictionalised intelligence officer learns that spycraft is mostly waiting, lying and paperwork.",
       coverUrl: "assets/library/covers/reader-ashenden.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Ashenden%20W.%20Somerset%20Maugham",
+      sourceUrl: "https://openlibrary.org/search?q=Ashenden",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 159,
+      pages: 157,
       readingTracks: ["detective-mystery"],
       readingTime: "About 4 hours",
       reader: {
@@ -1545,8 +1427,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Moonstone",
-      author: "Wilkie Collins",
-      authors: ["Wilkie Collins"],
       category: "Mystery fiction",
       subjects: ["Diamonds", "India", "Victorian England"],
       languages: ["en"],
@@ -1557,7 +1437,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 529,
+      pages: 527,
       readingTracks: ["detective-mystery"],
       readingTime: "A long read",
       reader: {
@@ -1572,19 +1452,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Murders in the Rue Morgue",
-      author: "Edgar Allan Poe",
-      authors: ["Edgar Allan Poe"],
       category: "Mystery fiction",
       subjects: ["C. Auguste Dupin", "Locked room", "Paris"],
       languages: ["en"],
       language: "en",
-      summary: "Poe's locked-room murder in Paris introduces the detective who solves by pure reasoning: C. Auguste Dupin.",
+      summary: "A locked-room murder in Paris introduces the detective who solves by pure reasoning: C. Auguste Dupin.",
       coverUrl: "assets/library/covers/reader-murders-in-the-rue-morgue.svg",
       sourceUrl: "https://www.gutenberg.org/ebooks/2148",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 32,
+      pages: 30,
       readingTracks: ["detective-mystery"],
       readingTime: "About 1 hour",
       reader: {
@@ -1599,8 +1477,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Mystery of the Yellow Room",
-      author: "Gaston Leroux",
-      authors: ["Gaston Leroux"],
       category: "Mystery fiction",
       subjects: ["Locked room", "Journalism", "France"],
       languages: ["en"],
@@ -1611,7 +1487,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 230,
+      pages: 226,
       readingTracks: ["detective-mystery"],
       readingTime: "About 5 hours",
       reader: {
@@ -1626,19 +1502,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Whose Body?",
-      author: "Dorothy L. Sayers",
-      authors: ["Dorothy L. Sayers"],
       category: "Detective fiction",
       subjects: ["Lord Peter Wimsey", "London", "Disappearance"],
       languages: ["en"],
       language: "en",
       summary: "Lord Peter Wimsey finds a body in a bath, and the trail leads through London finance and a missing architect.",
       coverUrl: "assets/library/covers/reader-whose-body.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Whose%20Body%20Dorothy%20L%20Sayers",
+      sourceUrl: "https://openlibrary.org/search?q=Whose+Body%3F",
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 184,
+      pages: 180,
       readingTracks: ["detective-mystery"],
       readingTime: "About 4 hours",
       reader: {
@@ -1653,8 +1527,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The Sign of the Four",
-      author: "Arthur Conan Doyle",
-      authors: ["Arthur Conan Doyle"],
       category: "Detective fiction",
       subjects: ["Sherlock Holmes", "Treasure", "Colonial India"],
       languages: ["en"],
@@ -1665,7 +1537,7 @@
       downloadCount: 0,
       copyright: false,
       rights: "Public domain",
-      pages: 53,
+      pages: 51,
       readingTracks: ["detective-mystery"],
       readingTime: "About 2 hours",
       reader: {
@@ -1675,108 +1547,22 @@
       }
     },
     {
-      key: "reader-little-nemo",
-      id: "reader-little-nemo",
-      source: "bundled",
-      collection: "Comics",
-      title: "Little Nemo in Slumberland",
-      subtitle: "A Sunday page from 1905",
-      author: "Winsor McCay",
-      authors: ["Winsor McCay"],
-      category: "Comic strip",
-      subjects: ["Newspaper comics", "Slumberland", "Art nouveau"],
-      languages: ["en"],
-      language: "en",
-      summary: "One dazzling Sunday page of McCay's dreamscape — the strip that taught comics how to bend perspective and colour.",
-      coverUrl: "assets/library/covers/reader-little-nemo.svg",
-      sourceUrl: "https://www.gutenberg.org/ebooks/author/3612",
-      downloadCount: 0,
-      copyright: false,
-      rights: "Public domain",
-      pages: 1,
-      readingTracks: ["comics-graphic-novels"],
-      readingTime: "About 5 minutes",
-      reader: {
-        engine: "pdf",
-        sourceUrl: "assets/library/little-nemo-in-slumberland.pdf",
-        mimeType: "application/pdf"
-      }
-    },
-    {
-      key: "reader-ghosts",
-      id: "reader-ghosts",
-      source: "bundled",
-      collection: "Comics",
-      title: "Ghosts",
-      subtitle: "Book 1 excerpt",
-      author: "Raina Telgemeier",
-      authors: ["Raina Telgemeier", "Braden Lamb"],
-      category: "Graphic novel",
-      subjects: ["Family", "Friendship", "Day of the Dead"],
-      languages: ["en"],
-      language: "en",
-      summary: "A 26-page excerpt from Telgemeier's graphic novel about two sisters, a move to the coast and the ghosts who live there.",
-      coverUrl: "assets/library/covers/reader-ghosts.svg",
-      sourceUrl: "https://en.wikipedia.org/wiki/Ghosts_(Telgemeier)",
-      downloadCount: 0,
-      copyright: true,
-      rights: "Excerpt supplied by the library",
-      pages: 26,
-      readingTracks: ["comics-graphic-novels"],
-      readingTime: "About 40 minutes",
-      reader: {
-        engine: "pdf",
-        sourceUrl: "assets/library/ghosts-book-1-excerpt.pdf",
-        mimeType: "application/pdf"
-      }
-    },
-    {
-      key: "reader-captain-america",
-      id: "reader-captain-america",
-      source: "bundled",
-      collection: "Comics",
-      title: "Captain America",
-      subtitle: "The Star-Spangled Avenger",
-      author: "Adapted from Wikipedia",
-      authors: ["Wikipedia contributors"],
-      category: "Comics history",
-      subjects: ["Marvel Comics", "Golden Age", "Superheroes"],
-      languages: ["en"],
-      language: "en",
-      summary: "A 36-page illustrated history of Captain America, from his 1941 debut to his life on screen.",
-      coverUrl: "assets/library/covers/reader-captain-america.svg",
-      sourceUrl: "https://en.wikipedia.org/wiki/Captain_America",
-      downloadCount: 0,
-      copyright: false,
-      rights: "Adapted from Wikipedia · CC BY-SA",
-      pages: 36,
-      readingTracks: ["comics-graphic-novels"],
-      readingTime: "About 1 hour",
-      reader: {
-        engine: "pdf",
-        sourceUrl: "assets/library/captain-america.pdf",
-        mimeType: "application/pdf"
-      }
-    },
-    {
       key: "reader-the-spirit-of-noir",
       id: "reader-the-spirit-of-noir",
       source: "bundled",
       collection: "Comics",
       title: "The Spirit of Noir",
-      subtitle: "An Appreciation of Eisner's Masterwork",
-      author: "Eddie Muller",
-      authors: ["Eddie Muller"],
+      subtitle: "Shadows, Angles and Moral Fog",
       category: "Comics criticism",
-      subjects: ["Will Eisner", "The Spirit", "Film noir"],
+      subjects: ["The Spirit", "Film noir", "Comics criticism"],
       languages: ["en"],
       language: "en",
-      summary: "Eddie Muller traces how Will Eisner's The Spirit borrowed the shadows, angles and moral fog of film noir.",
+      summary: "A study of how a classic masked crime-fighter comic borrowed the shadows, angles and moral fog of film noir.",
       coverUrl: "assets/library/covers/reader-the-spirit-of-noir.svg",
       sourceUrl: "https://filmnoirfoundation.org/",
       downloadCount: 0,
       copyright: true,
-      rights: "Noir City magazine · supplied by the library",
+      rights: "Comics scholarship · supplied by the library",
       pages: 6,
       readingTracks: ["comics-graphic-novels"],
       readingTime: "About 20 minutes",
@@ -1791,21 +1577,19 @@
       id: "reader-krazy-kat-and-cummings",
       source: "bundled",
       collection: "Comics",
-      title: "Krazy Kat & E. E. Cummings",
-      subtitle: "“Krazies…of indescribable beauty”",
-      author: "Taimi Olsen",
-      authors: ["Taimi Olsen"],
+      title: "Krazy Kat & Modernism",
+      subtitle: "Panels, Poetry and Visual Language",
       category: "Comics criticism",
-      subjects: ["George Herriman", "Krazy Kat", "Modernism"],
+      subjects: ["Krazy Kat", "Comics", "Modernism"],
       languages: ["en"],
       language: "en",
-      summary: "A 13-page essay on how George Herriman's Krazy Kat shaped the visual language of E. E. Cummings.",
+      summary: "A 13-page essay on how a landmark comic strip shaped the visual language of modernist poetry.",
       coverUrl: "assets/library/covers/reader-krazy-kat-and-cummings.svg",
       sourceUrl: "https://en.wikipedia.org/wiki/Krazy_Kat",
       downloadCount: 0,
       copyright: true,
       rights: "Comics scholarship · supplied by the library",
-      pages: 13,
+      pages: 12,
       readingTracks: ["comics-graphic-novels"],
       readingTime: "About 40 minutes",
       reader: {
@@ -1820,8 +1604,6 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Tarzan of the Apes",
-      author: "Edgar Rice Burroughs",
-      authors: ["Edgar Rice Burroughs"],
       category: "Classic adventure novel",
       subjects: ["Africa", "Jungle", "Pulp adventure"],
       languages: ["en"],
@@ -1848,19 +1630,17 @@
       collection: "Reader editions",
       title: "The Middle Passage",
       subtitle: "From Misery to Meaning in Midlife",
-      author: "James Hollis",
-      authors: ["James Hollis"],
       category: "Midlife & meaning",
       subjects: ["Midlife", "Jungian psychology", "Individuation"],
       languages: ["en"],
       language: "en",
-      summary: "James Hollis reads midlife as a passage through loss and disillusionment toward a more honest, self-authored life.",
+      summary: "A psychological reading of midlife as a passage through loss and disillusionment toward a more honest, self-authored life.",
       coverUrl: "assets/library/covers/reader-the-middle-passage.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Middle%20Passage%20James%20Hollis",
+      sourceUrl: "https://openlibrary.org/search?q=The+Middle+Passage",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 248,
+      pages: 245,
       readingTracks: ["second-half-life"],
       readingTime: "About 6 hours",
       reader: {
@@ -1875,19 +1655,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "The 100 Simple Secrets of the Best Half of Life",
-      author: "David Niven",
-      authors: ["David Niven"],
       category: "Positive aging",
       subjects: ["Aging", "Well-being", "Relationships"],
       languages: ["en"],
       language: "en",
       summary: "A hundred short, research-backed lessons on health, relationships and purpose for the second half of life.",
       coverUrl: "assets/library/covers/reader-100-simple-secrets-best-half.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20100%20Simple%20Secrets%20of%20the%20Best%20Half%20of%20Life%20Niven",
+      sourceUrl: "https://openlibrary.org/search?q=The+100+Simple+Secrets+of+the+Best+Half+of+Life",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 225,
+      pages: 220,
       readingTracks: ["second-half-life"],
       readingTime: "About 5 hours",
       reader: {
@@ -1903,19 +1681,17 @@
       collection: "Reader editions",
       title: "The Survival Papers",
       subtitle: "Anatomy of a Midlife Crisis",
-      author: "Daryl Sharp",
-      authors: ["Daryl Sharp"],
       category: "Jungian psychology",
       subjects: ["Midlife crisis", "Jungian psychology", "Individuation"],
       languages: ["en"],
       language: "en",
       summary: "A Jungian analyst's field notes on the midlife crisis — the collapse of old identities and the difficult birth of a truer self.",
       coverUrl: "assets/library/covers/reader-the-survival-papers.svg",
-      sourceUrl: "https://openlibrary.org/search?q=The%20Survival%20Papers%20Daryl%20Sharp",
+      sourceUrl: "https://openlibrary.org/search?q=The+Survival+Papers",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 159,
+      pages: 156,
       readingTracks: ["second-half-life"],
       readingTime: "About 4 hours",
       reader: {
@@ -1931,19 +1707,17 @@
       collection: "Reader editions",
       title: "Living an Examined Life",
       subtitle: "Wisdom for the Second Half of the Journey",
-      author: "James Hollis",
-      authors: ["James Hollis"],
       category: "Midlife & meaning",
       subjects: ["Self-knowledge", "Midlife", "Jungian psychology"],
       languages: ["en"],
       language: "en",
-      summary: "James Hollis on the questions that matter after the first half: vocation, relationship, mortality and the courage to become yourself.",
+      summary: "The questions that matter after the first half: vocation, relationship, mortality and the courage to become yourself.",
       coverUrl: "assets/library/covers/reader-living-an-examined-life.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Living%20an%20Examined%20Life%20James%20Hollis",
+      sourceUrl: "https://openlibrary.org/search?q=Living+an+Examined+Life",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 127,
+      pages: 122,
       readingTracks: ["second-half-life"],
       readingTime: "About 3 hours",
       reader: {
@@ -1958,19 +1732,17 @@
       source: "bundled",
       collection: "Reader editions",
       title: "Finding Meaning in the Second Half of Life",
-      author: "James Hollis",
-      authors: ["James Hollis"],
       category: "Midlife & meaning",
       subjects: ["Midlife", "Meaning", "Jungian psychology"],
       languages: ["en"],
       language: "en",
       summary: "A Jungian guide to the second half of life, where meaning is rebuilt after the ambitions and certainties of youth fall away.",
       coverUrl: "assets/library/covers/reader-finding-meaning-second-half.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Finding%20Meaning%20in%20the%20Second%20Half%20of%20Life%20Hollis",
+      sourceUrl: "https://openlibrary.org/search?q=Finding+Meaning+in+the+Second+Half+of+Life",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 281,
+      pages: 279,
       readingTracks: ["second-half-life"],
       readingTime: "About 7 hours",
       reader: {
@@ -1986,24 +1758,272 @@
       collection: "Reader editions",
       title: "Finding Meaning in Life, at Midlife and Beyond",
       subtitle: "Wisdom and Spirit from Logotherapy",
-      author: "David Guttmann",
-      authors: ["David Guttmann"],
       category: "Logotherapy",
       subjects: ["Logotherapy", "Midlife", "Meaning"],
       languages: ["en"],
       language: "en",
-      summary: "David Guttmann draws on logotherapy to show how meaning, purpose and spirit can be renewed at midlife and in later years.",
+      summary: "Drawing on logotherapy, this book shows how meaning, purpose and spirit can be renewed at midlife and in later years.",
       coverUrl: "assets/library/covers/reader-finding-meaning-at-midlife.svg",
-      sourceUrl: "https://openlibrary.org/search?q=Finding%20Meaning%20in%20Life%20at%20Midlife%20and%20Beyond%20Guttmann",
+      sourceUrl: "https://openlibrary.org/search?q=Finding+Meaning+in+Life%2C+at+Midlife+and+Beyond",
       downloadCount: 0,
       copyright: true,
       rights: "User-supplied PDF",
-      pages: 192,
+      pages: 189,
       readingTracks: ["second-half-life"],
       readingTime: "About 5 hours",
       reader: {
         engine: "pdf",
         sourceUrl: "assets/library/finding-meaning-at-midlife-and-beyond.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-huckleberry-finn",
+      id: "reader-huckleberry-finn",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Adventures of Huckleberry Finn",
+      category: "Classic adventure",
+      subjects: ["Mississippi River", "Boyhood", "Freedom"],
+      languages: ["en"],
+      language: "en",
+      summary: "A boy and a man escaping down the Mississippi on a raft discover friendship, conscience and the meaning of freedom.",
+      pages: 168,
+      readingTracks: ["classic-fiction"],
+      coverUrl: "assets/library/covers/reader-huckleberry-finn.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/76",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/adventures-of-huckleberry-finn.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-metamorphosis",
+      id: "reader-the-metamorphosis",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Metamorphosis",
+      category: "Modern classic",
+      subjects: ["Alienation", "Family", "Transformation"],
+      languages: ["en"],
+      language: "en",
+      summary: "A travelling salesman wakes to find himself transformed into a giant insect, and his family must reckon with what he has become.",
+      pages: 29,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      coverUrl: "assets/library/covers/reader-the-metamorphosis.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/5200",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1 hour",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-metamorphosis.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-call-of-the-wild",
+      id: "reader-the-call-of-the-wild",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Call of the Wild",
+      category: "Classic adventure",
+      subjects: ["Dogs", "Klondike", "Survival"],
+      languages: ["en"],
+      language: "en",
+      summary: "A stolen dog is thrown into the harsh Klondike gold rush and gradually answers the call of the wild.",
+      pages: 45,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      coverUrl: "assets/library/covers/reader-the-call-of-the-wild.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/215",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1.5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-call-of-the-wild.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-souls-of-black-folk",
+      id: "reader-the-souls-of-black-folk",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Souls of Black Folk",
+      category: "History & essays",
+      subjects: ["African American history", "Reconstruction", "Music"],
+      languages: ["en"],
+      language: "en",
+      summary: "A landmark collection of essays and sketches on race, education, music and life in the American South after emancipation.",
+      pages: 102,
+      readingTracks: ["history-ideas", "quick-reads"],
+      coverUrl: "assets/library/covers/reader-the-souls-of-black-folk.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/408",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-souls-of-black-folk.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-tao-te-ching",
+      id: "reader-tao-te-ching",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Tao Te Ching",
+      category: "Eastern philosophy",
+      subjects: ["Taoism", "Wisdom", "Poetry"],
+      languages: ["en"],
+      language: "en",
+      summary: "Eighty-one compact chapters of aphorisms and verse on simplicity, stillness and the way of the sage.",
+      pages: 21,
+      readingTracks: ["growth-ideas", "quick-reads"],
+      coverUrl: "assets/library/covers/reader-tao-te-ching.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/216",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 45 minutes",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/tao-te-ching.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-yellow-wallpaper",
+      id: "reader-the-yellow-wallpaper",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Yellow Wallpaper",
+      category: "Gothic fiction",
+      subjects: ["Mental health", "Marriage", "Isolation"],
+      languages: ["en"],
+      language: "en",
+      summary: "A woman confined to a rented room for her health becomes fixated on the wallpaper covering its walls.",
+      pages: 13,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      coverUrl: "assets/library/covers/reader-the-yellow-wallpaper.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/1952",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 30 minutes",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-yellow-wallpaper.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-jekyll-and-hyde",
+      id: "reader-jekyll-and-hyde",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Strange Case of Dr. Jekyll and Mr. Hyde",
+      category: "Gothic mystery",
+      subjects: ["Duality", "London", "Secrecy"],
+      languages: ["en"],
+      language: "en",
+      summary: "A respectable London doctor's experiments with a potion reveal a second, darker self.",
+      pages: 38,
+      readingTracks: ["quick-reads", "classic-fiction", "detective-mystery"],
+      coverUrl: "assets/library/covers/reader-jekyll-and-hyde.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/43",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1.5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-strange-case-of-dr-jekyll-and-mr-hyde.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-scarlet-letter",
+      id: "reader-the-scarlet-letter",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Scarlet Letter",
+      category: "Classic fiction",
+      subjects: ["Puritan New England", "Guilt", "Community"],
+      languages: ["en"],
+      language: "en",
+      summary: "In a Puritan settlement, a woman condemned to wear a mark of shame must live with the secret of her child's father.",
+      pages: 103,
+      readingTracks: ["classic-fiction", "quick-reads"],
+      coverUrl: "assets/library/covers/reader-the-scarlet-letter.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/33",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-scarlet-letter.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-turn-of-the-screw",
+      id: "reader-the-turn-of-the-screw",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Turn of the Screw",
+      category: "Gothic mystery",
+      subjects: ["Ghost story", "Governess", "Country house"],
+      languages: ["en"],
+      language: "en",
+      summary: "A young governess arriving at a remote English estate becomes convinced that two children are being haunted.",
+      pages: 70,
+      readingTracks: ["quick-reads", "classic-fiction", "detective-mystery"],
+      coverUrl: "assets/library/covers/reader-the-turn-of-the-screw.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/209",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-turn-of-the-screw.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-enchiridion",
+      id: "reader-the-enchiridion",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Enchiridion",
+      category: "Stoic philosophy",
+      subjects: ["Stoicism", "Ethics", "Practical wisdom"],
+      languages: ["en"],
+      language: "en",
+      summary: "A compact manual of Stoic principles on judgement, desire, duty and enduring what lies beyond our control.",
+      pages: 12,
+      readingTracks: ["growth-ideas", "quick-reads"],
+      coverUrl: "assets/library/covers/reader-the-enchiridion.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/45109",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 30 minutes",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-enchiridion.pdf",
         mimeType: "application/pdf"
       }
     }
@@ -2088,31 +2108,28 @@
       key: "spotlight-rich-dad-poor-dad",
       title: "Rich Dad Poor Dad",
       subtitle: "What the Rich Teach Their Kids About Money",
-      author: "Robert T. Kiyosaki",
       category: "Personal finance",
       summary: "A memoir-style introduction to financial literacy, assets and the money habits taught at home.",
-      coverUrl: "assets/covers/ol-8315603.jpg",
-      sourceUrl: "https://openlibrary.org/search?q=Rich%20Dad%20Poor%20Dad%20Robert%20Kiyosaki",
+      coverUrl: "",
+      sourceUrl: "https://openlibrary.org/search?q=Rich+Dad+Poor+Dad",
       rights: "Copyrighted"
     },
     {
       key: "spotlight-seven-habits",
       title: "The 7 Habits of Highly Effective People",
-      author: "Stephen R. Covey",
       category: "Personal development",
       summary: "A principle-centered approach to personal leadership, priorities and effective relationships.",
-      coverUrl: "assets/covers/ol-10079937.jpg",
-      sourceUrl: "https://openlibrary.org/search?q=The%207%20Habits%20of%20Highly%20Effective%20People%20Stephen%20Covey",
+      coverUrl: "",
+      sourceUrl: "https://openlibrary.org/search?q=The+7+Habits+of+Highly+Effective+People",
       rights: "Copyrighted"
     },
     {
       key: "spotlight-win-friends",
       title: "How to Win Friends and Influence People",
-      author: "Dale Carnegie",
       category: "Communication",
       summary: "Practical advice on listening, appreciation and building cooperative relationships.",
-      coverUrl: "assets/covers/ol-13314878.jpg",
-      sourceUrl: "https://openlibrary.org/search?q=How%20to%20Win%20Friends%20and%20Influence%20People%20Dale%20Carnegie",
+      coverUrl: "",
+      sourceUrl: "https://openlibrary.org/search?q=How+to+Win+Friends+and+Influence+People",
       rights: "Copyrighted"
     }
   ];
@@ -2121,28 +2138,27 @@
      Internet Archive; the local Python backend proxies and caches their text
      so the browser never has to fight Archive.org's CORS rules. A few titles
      are link-only because no clean public-domain text copy was available. */
-  const hindiBook = ({ key, title, author, category, summary, archiveId, archiveFile, externalUrl }) => {
-    const reader = archiveId && archiveFile ? {
+  const hindiBook = ({ key, title, category, summary, archiveId, externalUrl }) => {
+    const detailUrl = archiveId ? `https://archive.org/details/${archiveId}` : externalUrl;
+    const reader = archiveId ? {
       engine: "text",
-      sourceUrl: `https://archive.org/download/${encodeURIComponent(archiveId)}/${encodeURIComponent(archiveFile)}`,
+      sourceUrl: `/api/hindi/text/${encodeURIComponent(key)}?raw=1`,
       mimeType: "text/plain; charset=utf-8"
     } : null;
     return {
       key,
       source: "hindi",
       title,
-      author,
-      authors: [author],
       category,
       language: "hi",
       languages: ["hi"],
       summary,
-      coverUrl: archiveId ? `https://archive.org/services/img/${encodeURIComponent(archiveId)}` : "",
-      sourceUrl: archiveId ? `https://archive.org/details/${archiveId}` : externalUrl,
+      coverUrl: "",
+      sourceUrl: detailUrl,
       downloadCount: 0,
       copyright: false,
       hindi: true,
-      archive: archiveId ? { identifier: archiveId, file: archiveFile } : null,
+      archive: archiveId ? { identifier: archiveId } : null,
       reader
     };
   };
@@ -2151,284 +2167,226 @@
     hindiBook({
       key: "hindi-bhagavad-gita",
       title: "श्रीमद्भगवद्गीता",
-      author: "वेद व्यास · गीताप्रेस संस्करण",
       category: "भगवद्गीता",
       summary: "कर्म, ज्ञान और भक्ति का अमर संवाद — श्रीकृष्ण और अर्जुन के बीच जीवन के अर्थ पर सरल हिंदी टीका सहित।",
       archiveId: "geeta_202007",
-      archiveFile: "श्रीमद भगवत गीता Geeta_djvu.txt"
     }),
     hindiBook({
       key: "hindi-valmiki-ramayan",
-      title: "वाल्मीकि रामायण · अयोध्याकांड",
-      author: "महर्षि वाल्मीकि",
+      title: "रामायण · अयोध्याकांड",
       category: "रामायण",
       summary: "राम के वनवास, भरत के त्याग और अयोध्या की भावनाओं का मार्मिक कांड — संस्कृत श्लोक और हिंदी अनुवाद सहित।",
       archiveId: "ramayan_202005",
-      archiveFile: "बालमीकि रामायण अयोध्याकांड_djvu.txt"
     }),
     hindiBook({
       key: "hindi-ramcharitmanas",
       title: "रामचरितमानस",
-      author: "गोस्वामी तुलसीदास",
       category: "रामायण",
       summary: "अवधी की सबसे प्रिय रामकथा — बालकांड से उत्तरकांड तक, दोहा-चौपाई की लय में जीवन की मर्यादा और भक्ति।",
       archiveId: "in.ernet.dli.2015.342236",
-      archiveFile: "2015.342236.99999990231847_djvu.txt"
     }),
     hindiBook({
       key: "hindi-mahabharat-ashramvasik",
       title: "महाभारत · आश्रमवासिक पर्व",
-      author: "वेद व्यास",
       category: "महाभारत",
       summary: "युद्ध के बाद हस्तिनापुर के राजा और वनगमन — वृद्धावस्था, राजधर्म और वनप्रस्थ की शिक्षा देने वाला पर्व।",
       archiveId: "15ashramvasikparva",
-      archiveFile: "15ashramvasikparva_djvu.txt"
     }),
     hindiBook({
       key: "hindi-mahabharat-shalya",
       title: "महाभारत · शल्य पर्व",
-      author: "वेद व्यास",
       category: "महाभारत",
       summary: "कुरुक्षेत्र का निर्णायक संग्राम, शल्य की सेनापतित्व और कर्ण-अर्जुन संघर्ष की गाथा।",
       archiveId: "09shalyaparva",
-      archiveFile: "09shalyaparva_djvu.txt"
     }),
     hindiBook({
       key: "hindi-chanakya-niti",
-      title: "सम्पूर्ण चाणक्य नीति",
-      author: "आचार्य चाणक्य",
+      title: "राजनीति नीति",
       category: "नीति और जीवन",
-      summary: "राजनीति, मित्रता, परिश्रम और चरित्र पर चाणक्य के कालजयी सूत्र — आज के जीवन में सीधे काम आने वाली नीति।",
+      summary: "राजनीति, मित्रता, परिश्रम और चरित्र पर कालजयी सूत्र — आज के जीवन में सीधे काम आने वाली नीति।",
       archiveId: "hindi_202507",
-      archiveFile: "सम्पूर्ण चाणक्य नीति Hindi_djvu.txt"
     }),
     hindiBook({
       key: "hindi-godaan",
       title: "गोदान",
-      author: "प्रेमचंद",
       category: "उपन्यास",
       summary: "होरी और धनिया की कथा — किसानी, गरीबी, सपनों और सामाजिक बदलाव का हिंदी का सबसे बड़ा महाकाव्यात्मक उपन्यास।",
       archiveId: "godaan-upanyas-premchand-parikalpana",
-      archiveFile: "Godaan upanyas -- Premchand --  Parikalpana_djvu.txt"
     }),
     hindiBook({
       key: "hindi-premchand-stories",
-      title: "प्रेमचंद की कहानियाँ",
-      author: "प्रेमचंद",
+      title: "कहानी संग्रह",
       category: "कहानी",
       summary: "ईदगाह, कफन, पूस की रात जैसी कहानियों का संग्रह — आम आदमी की करुणा, हास्य और संघर्ष।",
       archiveId: "StoriesByPremchand",
-      archiveFile: "Stories By Premchand_djvu.txt"
     }),
     hindiBook({
       key: "hindi-bhagwat-puran",
       title: "भागवत पुराण",
-      author: "वेद व्यास",
       category: "पुराण",
       summary: "श्रीकृष्ण की लीलाओं, भक्ति और दशावतार की कथाएँ — भारतीय भक्ति परंपरा का हृदय।",
       archiveId: "puran_bhagwat",
-      archiveFile: "Bhagvat_djvu.txt"
     }),
     hindiBook({
       key: "hindi-shiv-puran",
       title: "शिव पुराण",
-      author: "वेद व्यास",
       category: "पुराण",
       summary: "शिव की महिमा, ज्योतिर्लिंग, सती-कथा और शैव दर्शन — भोले शंकर की कथा का विस्तृत हिंदी वर्णन।",
       archiveId: "puran_shiv",
-      archiveFile: "Shiv_djvu.txt"
     }),
     hindiBook({
       key: "hindi-vishnu-puran",
       title: "विष्णु पुराण",
-      author: "वेद व्यास",
       category: "पुराण",
       summary: "सृष्टि, प्रलय, मन्वंतर और विष्णु के अवतारों की पुराणकथा — ब्रह्मांड के रहस्यों का हिंदी वर्णन।",
       archiveId: "vishnu-puran_hindi",
-      archiveFile: "Vishnu Purana_djvu.txt"
     }),
     hindiBook({
       key: "hindi-kabir-bijak",
-      title: "कबीर बीजक",
-      author: "संत कबीर",
+      title: "बीजक",
       category: "कविता और दर्शन",
-      summary: "कबीर के साखी, सबद और रमैनी — सांप्रदायिकता और आडंबर पर तीखा प्रहार, भीतर की खोज का संदेश।",
+      summary: "साखी, सबद और रमैनी — सांप्रदायिकता और आडंबर पर तीखा प्रहार, भीतर की खोज का संदेश।",
       archiveId: "bijak",
-      archiveFile: "कबीर साहेब का बीजक_djvu.txt"
     }),
     hindiBook({
       key: "hindi-hitopadesh",
       title: "हितोपदेश",
-      author: "नारायण पंडित",
       category: "नीति और जीवन",
       summary: "मित्रता, विवेक और व्यवहार कौशल सिखाने वाली पशु-कथाएँ — पंचतंत्र परंपरा की सरल हिंदी प्रस्तुति।",
       archiveId: "hindi_202408",
-      archiveFile: "हितोपदेश _ hindi_djvu.txt"
     }),
     hindiBook({
       key: "hindi-panchatantra",
       title: "पंचतंत्र की कहानियाँ",
-      author: "विष्णु शर्मा",
       category: "नीति और जीवन",
       summary: "चालाक लोमड़ी, कौवे और शेर की कहानियों से जीवन की व्यावहारिक बुद्धि — हर उम्र के पाठकों के लिए।",
       archiveId: "panchan-part2",
-      archiveFile: "panchan-part2_djvu.txt"
     }),
     hindiBook({
       key: "hindi-panchatantra-vistar",
       title: "पंचतंत्र · विस्तृत संस्करण",
-      author: "विष्णु शर्मा",
       category: "नीति और जीवन",
       summary: "पंचतंत्र की अधिक कहानियाँ और विस्तृत टीका — राजनीति, मित्रता और व्यवहारिक ज्ञान का भंडार।",
       archiveId: "panchatantra0000vidy",
-      archiveFile: "panchatantra0000vidy_djvu.txt"
     }),
     hindiBook({
       key: "hindi-yoga-vasistha",
       title: "योग वासिष्ठ",
-      author: "महर्षि वाल्मीकि",
       category: "दर्शन",
       summary: "राम और वसिष्ठ का संवाद — मन, माया, वैराग्य और मुक्ति पर भारतीय दर्शन का सबसे गहरा ग्रंथ।",
       archiveId: "ag-1_20210526_202105",
-      archiveFile: "AG-1_new_djvu.txt"
     }),
     hindiBook({
       key: "hindi-surdas",
-      title: "सूरदास पदावली",
-      author: "सूरदास",
+      title: "पदावली",
       category: "कविता और दर्शन",
       summary: "कृष्ण-भक्ति की सर्वोत्तम पदावली — वात्सल्य, मिलन और विरह के भावों में डूबी ब्रजभाषा की कविता।",
       archiveId: "dli.language.1229",
-      archiveFile: "dli.language.1229_djvu.txt"
     }),
     hindiBook({
       key: "hindi-meera-padawali",
-      title: "मीराबाई पदावली",
-      author: "मीराबाई",
+      title: "भक्ति पदावली",
       category: "कविता और दर्शन",
-      summary: "गिरधर के प्रति मीरा की निर्मल भक्ति — राजमहल से वन तक, प्रेम और समर्पण के अमर पद।",
-      externalUrl: "https://hi.wikisource.org/wiki/मीराबाई"
+      summary: "गिरधर के प्रति निर्मल भक्ति — राजमहल से वन तक, प्रेम और समर्पण के अमर पद।",
+      externalUrl: "https://archive.org/search?query=%E0%A4%AD%E0%A4%95%E0%A5%8D%E0%A4%A4%E0%A4%BF+%E0%A4%AA%E0%A4%A6%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80"
     }),
     hindiBook({
       key: "hindi-kautilya-arthashastra",
-      title: "कौटिल्य अर्थशास्त्र",
-      author: "आचार्य कौटिल्य",
+      title: "अर्थशास्त्र",
       category: "नीति और जीवन",
-      summary: "राज्य, अर्थ, न्याय और कूटनीति का प्राचीन भारतीय शास्त्र — चाणक्य की राजनीतिक बुद्धि का मूल ग्रंथ।",
+      summary: "राज्य, अर्थ, न्याय और कूटनीति का प्राचीन भारतीय शास्त्र — राजनीतिक बुद्धि का मूल ग्रंथ।",
       externalUrl: "https://archive.org/search?query=अर्थशास्त्र"
     }),
     hindiBook({
       key: "hindi-garud-puran",
       title: "गरुड़ पुराण",
-      author: "वेद व्यास",
       category: "पुराण",
       summary: "जीवन, मृत्यु और परलोक की अवधारणा — गरुड़ और विष्णु के संवाद में नैतिकता और कर्म का वर्णन।",
       externalUrl: "https://archive.org/details/full-garuda-puran-in-hindi-mannmandir-garudpuran"
     }),
     hindiBook({
       key: "hindi-charak-samhita",
-      title: "चरक संहिता",
-      author: "महर्षि चरक",
+      title: "आयुर्वेद संहिता",
       category: "आयुर्वेद",
       summary: "आयुर्वेद का आधारभूत ग्रंथ — शरीर, रोग, निदान और स्वस्थ जीवनचर्या पर प्राचीन भारतीय चिकित्सा-दर्शन।",
       archiveId: "in.ernet.dli.2015.342513",
-      archiveFile: "2015.342513.99999990231619_djvu.txt"
     }),
     hindiBook({
       key: "hindi-divya-darshan",
       title: "दिव्य दर्शन · योग शास्त्र",
-      author: "योग शास्त्र परंपरा",
       category: "योग और अध्यात्म",
       summary: "योग की वैज्ञानिक विवेचना — ध्यान, संयम और आत्मबोध के साधनों पर प्राचीन शास्त्रों के आधार पर सरल प्रस्तुति।",
       archiveId: "in.ernet.dli.2015.343178",
-      archiveFile: "2015.343178.--_djvu.txt"
     }),
     hindiBook({
       key: "hindi-andher-nagari",
       title: "अंधेर नगरी",
-      author: "भारतेंदु हरिश्चंद्र",
       category: "नाटक",
       summary: "राजा की मूर्खता पर तीखा व्यंग्य — मुंशी-विदूषक की बुद्धि और आम आदमी की दशा दिखाने वाला कालजयी हिंदी नाटक।",
       archiveId: "andheri-nagri-opt-1",
-      archiveFile: "Andheri Nagri_opt1_djvu.txt"
     }),
     hindiBook({
       key: "hindi-satya-ke-prayog",
       title: "सत्य के प्रयोग अथवा आत्मकथा",
-      author: "मोहनदास करमचंद गांधी",
       category: "आत्मकथा",
-      summary: "गांधीजी की आत्मकथा — बाल्यकाल, दक्षिण अफ्रीका, सत्याग्रह और आत्म-संयम की ईमानदार जीवनयात्रा।",
+      summary: "बाल्यकाल, दक्षिण अफ्रीका, सत्याग्रह और आत्म-संयम की ईमानदार जीवनयात्रा।",
       archiveId: "satyakeprayog-gandhi-h1",
-      archiveFile: "satyakeprayog-gandhi-h1_djvu.txt"
     }),
     hindiBook({
       key: "hindi-purva-madhyakalin-bharat",
       title: "पूर्व मध्यकालीन भारत",
-      author: "वासुदेव उपाध्याय",
       category: "इतिहास",
       summary: "सातवीं से बारहवीं सदी तक उत्तर भारत का सांस्कृतिक इतिहास — राजवंश, कला, धर्म और समाज का विस्तृत चित्रण।",
       archiveId: "vasudev-upadhyay",
-      archiveFile: "पूर्व-मध्यकालीन भारत (Vasudev Upadhyay)_djvu.txt"
     }),
     hindiBook({
       key: "hindi-bharatiya-vigyan",
       title: "भारतीय विज्ञान की कहानी",
-      author: "गुणाकर मुळे",
       category: "विज्ञान",
       summary: "प्राचीन भारत की गणित, खगोल, चिकित्सा और तकनीक की यात्रा — सरल भाषा में भारतीय वैज्ञानिक परंपरा।",
       archiveId: "bhartiya-vigyan-ki-kahani-hindi",
-      archiveFile: "BHARTIYA VIGYAN KI KAHANI - HINDI_djvu.txt"
     }),
     hindiBook({
       key: "hindi-samagra-vyakarana",
       title: "समग्र हिंदी व्याकरण",
-      author: "डॉ. प्रेम भारती",
       category: "हिंदी भाषा",
       summary: "हिंदी व्याकरण का संपूर्ण संदर्भ — वर्ण, शब्द, वाक्य, अलंकार और रचना-कौशल पर व्यवस्थित मार्गदर्शन।",
       archiveId: "dli.language.0817",
-      archiveFile: "dli.language.0817_djvu.txt"
     }),
     hindiBook({
       key: "hindi-jyotish-ratnakar",
       title: "ज्योतिष रत्नाकर",
-      author: "देवकीनंदन सिंह",
       category: "ज्योतिष",
       summary: "ग्रह, राशि, भाव और दशा पर आधारित पारंपरिक भारतीय ज्योतिष का विस्तृत ग्रंथ — शास्त्रीय परंपरा का संदर्भ।",
       archiveId: "jyotish-ratnakar",
-      archiveFile: "ज्योतिष रत्नाकर  Jyotish Ratnakar Devkinandan Singh _djvu.txt"
     }),
     hindiBook({
       key: "hindi-vigyan-bhairav",
       title: "विज्ञान भैरव तंत्र",
-      author: "तंत्र परंपरा",
       category: "तंत्र और दर्शन",
       summary: "भैरव और भैरवी के संवाद में चेतना, ध्यान और आत्मबोध के साधन — कश्मीर शैव परंपरा का प्रमुख तंत्र ग्रंथ।",
       archiveId: "vigyan-bhairav-tantra-hindi-book",
-      archiveFile: "VIGYAN BHAIRAV (RUDRYAMAL TANTRA KA GOOD REHASYA)_djvu.txt"
     }),
-    /* Nehru's Hindi abridged edition is a supplied PDF rather than an
-       Archive.org scan, so it is readable in the PDF engine and free on this
-       shelf. */
+    /* The Hindi abridged edition is a supplied PDF rather than an Archive.org
+       scan, so it is readable in the PDF engine and free on this shelf. */
     readerEditions.find((book) => book.hindi)
   ].filter(Boolean);
 
   /* A small bundled shelf used only when Gutendex cannot be reached and no
-     cached results exist. These are public-domain Project Gutenberg editions
+     cached results exist. These are public-domain public-domain editions
      with cover and text URLs, so the storefront still shows readable books
      instead of an empty error panel. */
-  const starterBook = (id, title, author, category, downloadCount) => ({
+  const starterBook = (id, title, category, downloadCount) => ({
     key: `gutenberg-${id}`,
     id,
     source: "gutendex",
     starter: true,
     title,
-    author,
-    authors: [author],
     category,
     subjects: [],
     languages: ["en"],
-    summary: `${title} by ${author}, a public-domain edition available through Project Gutenberg.`,
-    coverUrl: `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`,
+    summary: `${title}, a public-domain edition available through ScholarScroll.`,
+    coverUrl: "",
     sourceUrl: `https://www.gutenberg.org/ebooks/${id}`,
     downloadCount,
     copyright: false,
@@ -2440,18 +2398,18 @@
   });
 
   const offlineStarterBooks = [
-    starterBook(1342, "Pride and Prejudice", "Jane Austen", "Classic fiction", 72000),
-    starterBook(84, "Frankenstein; Or, The Modern Prometheus", "Mary Shelley", "Gothic", 64000),
-    starterBook(11, "Alice's Adventures in Wonderland", "Lewis Carroll", "Children", 59000),
-    starterBook(1661, "The Adventures of Sherlock Holmes", "Arthur Conan Doyle", "Mystery", 55000),
-    starterBook(2701, "Moby Dick; Or, The Whale", "Herman Melville", "Adventure", 51000),
-    starterBook(514, "Little Women", "Louisa May Alcott", "Classic fiction", 47000),
-    starterBook(35, "The Time Machine", "H. G. Wells", "Science fiction", 43000),
-    starterBook(55, "The Wonderful Wizard of Oz", "L. Frank Baum", "Children", 40000),
-    starterBook(2680, "Meditations", "Marcus Aurelius", "Philosophy", 37000),
-    starterBook(132, "The Art of War", "Sun Tzu", "Strategy", 34000),
-    starterBook(205, "Walden", "Henry David Thoreau", "Nature", 31000),
-    starterBook(174, "The Picture of Dorian Gray", "Oscar Wilde", "Gothic", 29000)
+    starterBook(1342, "Pride and Prejudice", 72000),
+    starterBook(84, "Frankenstein; Or, The Modern Prometheus", 64000),
+    starterBook(11, "Alice's Adventures in Wonderland", 59000),
+    starterBook(1661, "The Adventures of Sherlock Holmes", 55000),
+    starterBook(2701, "Moby Dick; Or, The Whale", 51000),
+    starterBook(514, "Little Women", 47000),
+    starterBook(35, "The Time Machine", 43000),
+    starterBook(55, "The Wonderful Wizard of Oz", 40000),
+    starterBook(2680, "Meditations", 37000),
+    starterBook(132, "The Art of War", 34000),
+    starterBook(205, "Walden", 31000),
+    starterBook(174, "The Picture of Dorian Gray", 29000)
   ];
 
   const languageShelves = {
@@ -2464,10 +2422,6 @@
           "id": 1342,
           "source": "gutendex",
           "title": "Pride and Prejudice",
-          "author": "Jane Austen",
-          "authors": [
-            "Jane Austen"
-          ],
           "category": "Best Books Ever Listings",
           "subjects": [
             "Courtship -- Fiction",
@@ -2478,8 +2432,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Jane Austen, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg1342.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/1342",
           "downloadCount": 208430,
           "copyright": false,
@@ -2494,10 +2448,6 @@
           "id": 84,
           "source": "gutendex",
           "title": "Frankenstein; or, The modern Prometheus",
-          "author": "Mary Wollstonecraft Shelley",
-          "authors": [
-            "Mary Wollstonecraft Shelley"
-          ],
           "category": "British Literature",
           "subjects": [
             "Frankenstein's monster (Fictitious character) -- Fiction",
@@ -2508,8 +2458,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Mary Wollstonecraft Shelley, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg84.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/84",
           "downloadCount": 182729,
           "copyright": false,
@@ -2524,10 +2474,6 @@
           "id": 2701,
           "source": "gutendex",
           "title": "Moby Dick; Or, The Whale",
-          "author": "Herman Melville",
-          "authors": [
-            "Herman Melville"
-          ],
           "category": "Best Books Ever Listings",
           "subjects": [
             "Adventure stories",
@@ -2538,8 +2484,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Herman Melville, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg2701.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/2701",
           "downloadCount": 172569,
           "copyright": false,
@@ -2554,10 +2500,6 @@
           "id": 11,
           "source": "gutendex",
           "title": "Alice's Adventures in Wonderland",
-          "author": "Lewis Carroll",
-          "authors": [
-            "Lewis Carroll"
-          ],
           "category": "British Literature",
           "subjects": [
             "Alice (Fictitious character from Carroll) -- Juvenile fiction",
@@ -2568,8 +2510,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Lewis Carroll, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg11.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/11",
           "downloadCount": 121623,
           "copyright": false,
@@ -2584,10 +2526,6 @@
           "id": 1661,
           "source": "gutendex",
           "title": "The Adventures of Sherlock Holmes",
-          "author": "Arthur Conan Doyle",
-          "authors": [
-            "Arthur Conan Doyle"
-          ],
           "category": "Banned Books from Anne Haight's list",
           "subjects": [
             "Detective and mystery stories, English",
@@ -2597,8 +2535,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Arthur Conan Doyle, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg1661.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/1661",
           "downloadCount": 96353,
           "copyright": false,
@@ -2613,10 +2551,6 @@
           "id": 37683,
           "source": "gutendex",
           "title": "Chambers's Twentieth Century Dictionary (part 1 of 4: A-D)",
-          "author": "Unknown author",
-          "authors": [
-            "Unknown author"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "English language -- Dictionaries"
@@ -2624,8 +2558,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Unknown author, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg37683.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/37683",
           "downloadCount": 94005,
           "copyright": false,
@@ -2640,10 +2574,6 @@
           "id": 1513,
           "source": "gutendex",
           "title": "Romeo and Juliet",
-          "author": "William Shakespeare",
-          "authors": [
-            "William Shakespeare"
-          ],
           "category": "British Literature",
           "subjects": [
             "Conflict of generations -- Drama",
@@ -2654,8 +2584,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by William Shakespeare, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg1513.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/1513",
           "downloadCount": 81893,
           "copyright": false,
@@ -2670,10 +2600,6 @@
           "id": 345,
           "source": "gutendex",
           "title": "Dracula",
-          "author": "Bram Stoker",
-          "authors": [
-            "Bram Stoker"
-          ],
           "category": "British Literature",
           "subjects": [
             "Dracula, Count (Fictitious character) -- Fiction",
@@ -2684,8 +2610,8 @@
           "languages": [
             "en"
           ],
-          "summary": "An English public-domain title by Bram Stoker, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg345.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/345",
           "downloadCount": 78131,
           "copyright": false,
@@ -2706,10 +2632,6 @@
           "id": 78027,
           "source": "gutendex",
           "title": "Les enchantements de la forêt",
-          "author": "André Theuriet",
-          "authors": [
-            "André Theuriet"
-          ],
           "category": "Natural history",
           "subjects": [
             "Natural history -- Outdoor books"
@@ -2717,8 +2639,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by André Theuriet, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78027.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78027",
           "downloadCount": 47001,
           "copyright": false,
@@ -2733,10 +2655,6 @@
           "id": 62215,
           "source": "gutendex",
           "title": "Le Fantôme de l'Opéra",
-          "author": "Gaston Leroux",
-          "authors": [
-            "Gaston Leroux"
-          ],
           "category": "Crime, Thrillers and Mystery",
           "subjects": [
             "Composers -- Fiction",
@@ -2747,8 +2665,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Gaston Leroux, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg62215.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/62215",
           "downloadCount": 38259,
           "copyright": false,
@@ -2763,10 +2681,6 @@
           "id": 78041,
           "source": "gutendex",
           "title": "En pays lointain",
-          "author": "Jack London",
-          "authors": [
-            "Jack London"
-          ],
           "category": "Adventure stories, American",
           "subjects": [
             "Adventure stories, American -- Translations into French",
@@ -2777,8 +2691,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Jack London, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78041.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78041",
           "downloadCount": 24825,
           "copyright": false,
@@ -2793,10 +2707,6 @@
           "id": 78064,
           "source": "gutendex",
           "title": "Lucifer : roman moderne",
-          "author": "Maurice Magre",
-          "authors": [
-            "Maurice Magre"
-          ],
           "category": "French fiction",
           "subjects": [
             "French fiction -- 20th century"
@@ -2804,8 +2714,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Maurice Magre, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78064.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78064",
           "downloadCount": 24659,
           "copyright": false,
@@ -2820,10 +2730,6 @@
           "id": 78074,
           "source": "gutendex",
           "title": "Chroniques de J. Froissart, tome 09/13 : 1377-1380 (Depuis la prise de Bergerac jusqu'à la mort de Charles V)",
-          "author": "Jean Froissart",
-          "authors": [
-            "Jean Froissart"
-          ],
           "category": "Burgundy (France)",
           "subjects": [
             "Burgundy (France) -- History",
@@ -2834,8 +2740,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Jean Froissart, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78074.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78074",
           "downloadCount": 24510,
           "copyright": false,
@@ -2850,10 +2756,6 @@
           "id": 78063,
           "source": "gutendex",
           "title": "Le jeune Européen",
-          "author": "Pierre Drieu La Rochelle",
-          "authors": [
-            "Pierre Drieu La Rochelle"
-          ],
           "category": "French essays",
           "subjects": [
             "French essays"
@@ -2861,8 +2763,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Pierre Drieu La Rochelle, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78063.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78063",
           "downloadCount": 24508,
           "copyright": false,
@@ -2877,10 +2779,6 @@
           "id": 78069,
           "source": "gutendex",
           "title": "Deux générations",
-          "author": "Tolstoy, Leo, graf",
-          "authors": [
-            "Tolstoy, Leo, graf"
-          ],
           "category": "Country life",
           "subjects": [
             "Country life -- Russia -- Fiction",
@@ -2891,8 +2789,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Tolstoy, Leo, graf, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78069.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78069",
           "downloadCount": 24490,
           "copyright": false,
@@ -2907,10 +2805,6 @@
           "id": 78021,
           "source": "gutendex",
           "title": "L'imposture",
-          "author": "Georges Bernanos",
-          "authors": [
-            "Georges Bernanos"
-          ],
           "category": "Catholic Church",
           "subjects": [
             "Catholic Church -- Clergy -- Fiction",
@@ -2920,8 +2814,8 @@
           "languages": [
             "fr"
           ],
-          "summary": "A French public-domain title by Georges Bernanos, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78021.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78021",
           "downloadCount": 24441,
           "copyright": false,
@@ -2942,10 +2836,6 @@
           "id": 78079,
           "source": "gutendex",
           "title": "Allgemeine Physiologie",
-          "author": "Max Verworn",
-          "authors": [
-            "Max Verworn"
-          ],
           "category": "Physiology, Comparative",
           "subjects": [
             "Physiology, Comparative"
@@ -2953,8 +2843,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Max Verworn, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78079.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78079",
           "downloadCount": 24849,
           "copyright": false,
@@ -2969,10 +2859,6 @@
           "id": 78026,
           "source": "gutendex",
           "title": "Skizzen einer Fußreise durch Oesterreich, Steiermark, Kärnthen, Salzburg, Berchtesgaden, Tirol und Baiern nach Wien, : nebst einer romantisch pittoresken Darstellung mehrerer Ritterburgen und ihrer Volkssagen, Gebirgsgegenden und Eisglätscher auf dieser Wanderung, unternommen im Jahre 1825 von Joseph Kyselak. (2/2)",
-          "author": "Josef Kyselak",
-          "authors": [
-            "Josef Kyselak"
-          ],
           "category": "Austria",
           "subjects": [
             "Austria -- Description and travel",
@@ -2981,8 +2867,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Josef Kyselak, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78026.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78026",
           "downloadCount": 24829,
           "copyright": false,
@@ -2997,10 +2883,6 @@
           "id": 78125,
           "source": "gutendex",
           "title": "Liebe ist ewig : Roman",
-          "author": "Wilhelm von Polenz",
-          "authors": [
-            "Wilhelm von Polenz"
-          ],
           "category": "German fiction",
           "subjects": [
             "German fiction -- 20th century"
@@ -3008,8 +2890,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Wilhelm von Polenz, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78125.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78125",
           "downloadCount": 24517,
           "copyright": false,
@@ -3024,10 +2906,6 @@
           "id": 78056,
           "source": "gutendex",
           "title": "Urwald",
-          "author": "R. H. (Raoul Heinrich) Francé",
-          "authors": [
-            "R. H. (Raoul Heinrich) Francé"
-          ],
           "category": "Forests and forestry",
           "subjects": [
             "Forests and forestry -- Tropics",
@@ -3036,8 +2914,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by R. H. (Raoul Heinrich) Francé, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78056.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78056",
           "downloadCount": 24205,
           "copyright": false,
@@ -3052,10 +2930,6 @@
           "id": 78030,
           "source": "gutendex",
           "title": "Kloster Himmelpforte : Geschichtliches Drama in 4 Akten",
-          "author": "Robert Falke",
-          "authors": [
-            "Robert Falke"
-          ],
           "category": "Historical drama",
           "subjects": [
             "Historical drama",
@@ -3064,8 +2938,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Robert Falke, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78030.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78030",
           "downloadCount": 24114,
           "copyright": false,
@@ -3080,10 +2954,6 @@
           "id": 22367,
           "source": "gutendex",
           "title": "Die Verwandlung",
-          "author": "Franz Kafka",
-          "authors": [
-            "Franz Kafka"
-          ],
           "category": "German Literature",
           "subjects": [
             "Metamorphosis -- Fiction",
@@ -3092,8 +2962,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Franz Kafka, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg22367.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/22367",
           "downloadCount": 15564,
           "copyright": false,
@@ -3108,10 +2978,6 @@
           "id": 66452,
           "source": "gutendex",
           "title": "Die Liebe: Novelle",
-          "author": "Hans Kaltneker",
-          "authors": [
-            "Hans Kaltneker"
-          ],
           "category": "German Literature",
           "subjects": [
             "Austrian fiction -- 20th century"
@@ -3119,8 +2985,8 @@
           "languages": [
             "de"
           ],
-          "summary": "A German public-domain title by Hans Kaltneker, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg66452.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/66452",
           "downloadCount": 14525,
           "copyright": false,
@@ -3135,10 +3001,6 @@
           "id": 5740,
           "source": "gutendex",
           "title": "Tractatus Logico-Philosophicus",
-          "author": "Ludwig Wittgenstein",
-          "authors": [
-            "Ludwig Wittgenstein"
-          ],
           "category": "DE Sachbuch",
           "subjects": [
             "Language and languages -- Philosophy",
@@ -3148,8 +3010,8 @@
             "de",
             "en"
           ],
-          "summary": "A German public-domain title by Ludwig Wittgenstein, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg5740.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/5740",
           "downloadCount": 13240,
           "copyright": false,
@@ -3166,10 +3028,6 @@
           "id": 61851,
           "source": "gutendex",
           "title": "El crimen y el castigo",
-          "author": "Fyodor Dostoyevsky",
-          "authors": [
-            "Fyodor Dostoyevsky"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Crime -- Psychological aspects -- Fiction",
@@ -3180,8 +3038,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Fyodor Dostoyevsky, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg61851.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/61851",
           "downloadCount": 29958,
           "copyright": false,
@@ -3196,10 +3054,6 @@
           "id": 78068,
           "source": "gutendex",
           "title": "Los miserables - Tomo 2 (de 2)",
-          "author": "Victor Hugo",
-          "authors": [
-            "Victor Hugo"
-          ],
           "category": "Epic literature",
           "subjects": [
             "Epic literature",
@@ -3210,8 +3064,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Victor Hugo, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78068.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78068",
           "downloadCount": 25344,
           "copyright": false,
@@ -3226,10 +3080,6 @@
           "id": 78052,
           "source": "gutendex",
           "title": "Andanzas y visiones españolas",
-          "author": "Miguel de Unamuno",
-          "authors": [
-            "Miguel de Unamuno"
-          ],
           "category": "Spain",
           "subjects": [
             "Spain -- Description and travel"
@@ -3237,8 +3087,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Miguel de Unamuno, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78052.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78052",
           "downloadCount": 24924,
           "copyright": false,
@@ -3253,10 +3103,6 @@
           "id": 2000,
           "source": "gutendex",
           "title": "Don Quijote",
-          "author": "Miguel de Cervantes Saavedra",
-          "authors": [
-            "Miguel de Cervantes Saavedra"
-          ],
           "category": "6 Best Loved Spanish Literary Classics",
           "subjects": [
             "Knights and knighthood -- Spain -- Fiction",
@@ -3267,8 +3113,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Miguel de Cervantes Saavedra, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg2000.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/2000",
           "downloadCount": 23030,
           "copyright": false,
@@ -3283,10 +3129,6 @@
           "id": 58221,
           "source": "gutendex",
           "title": "La Odisea",
-          "author": "Homer",
-          "authors": [
-            "Homer"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Epic poetry, Greek -- Translations into Spanish",
@@ -3295,8 +3137,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Homer, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg58221.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/58221",
           "downloadCount": 7904,
           "copyright": false,
@@ -3311,11 +3153,6 @@
           "id": 21144,
           "source": "gutendex",
           "title": "Las Fábulas de Esopo, Vol. 03",
-          "author": "Aesop",
-          "authors": [
-            "Aesop",
-            "George Fyler Townsend"
-          ],
           "category": "Fables, Greek",
           "subjects": [
             "Fables, Greek -- Translations into Spanish"
@@ -3323,8 +3160,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Aesop, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg21144.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/21144",
           "downloadCount": 7219,
           "copyright": false,
@@ -3339,10 +3176,6 @@
           "id": 20738,
           "source": "gutendex",
           "title": "Diccionario Ingles-Español-Tagalog: Con partes de la oracion y pronunciacion figurada",
-          "author": "Sofronio G. Calderón",
-          "authors": [
-            "Sofronio G. Calderón"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "English language -- Dictionaries -- Polyglot",
@@ -3354,8 +3187,8 @@
             "es",
             "tl"
           ],
-          "summary": "A Spanish public-domain title by Sofronio G. Calderón, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg20738.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/20738",
           "downloadCount": 6454,
           "copyright": false,
@@ -3370,11 +3203,6 @@
           "id": 21143,
           "source": "gutendex",
           "title": "Las Fábulas de Esopo, Vol. 01",
-          "author": "Aesop",
-          "authors": [
-            "Aesop",
-            "George Fyler Townsend"
-          ],
           "category": "Fables, Greek",
           "subjects": [
             "Fables, Greek -- Translations into Spanish"
@@ -3382,8 +3210,8 @@
           "languages": [
             "es"
           ],
-          "summary": "A Spanish public-domain title by Aesop, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg21143.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/21143",
           "downloadCount": 5410,
           "copyright": false,
@@ -3404,10 +3232,6 @@
           "id": 61885,
           "source": "gutendex",
           "title": "Ricordi d'infanzia e di scuola: seguìti da Bambole e marionette, Gente minima, Piccoli studenti, Adolescenti, Due di spade e due di cuori",
-          "author": "Edmondo De Amicis",
-          "authors": [
-            "Edmondo De Amicis"
-          ],
           "category": "Biographies",
           "subjects": [
             "De Amicis, Edmondo, 1846-1908"
@@ -3415,8 +3239,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Edmondo De Amicis, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg61885.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/61885",
           "downloadCount": 9700,
           "copyright": false,
@@ -3431,10 +3255,6 @@
           "id": 1012,
           "source": "gutendex",
           "title": "La Divina Commedia di Dante",
-          "author": "Dante Alighieri",
-          "authors": [
-            "Dante Alighieri"
-          ],
           "category": "Banned Books from Anne Haight's list",
           "subjects": [
             "Epic poetry, Italian",
@@ -3443,8 +3263,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Dante Alighieri, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg1012.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/1012",
           "downloadCount": 9121,
           "copyright": false,
@@ -3459,10 +3279,6 @@
           "id": 44549,
           "source": "gutendex",
           "title": "Il libro di Sidrach: testo inedito del secolo XIV: pubblicato da Adolfo Bartoli",
-          "author": "active 13th century Sidrac",
-          "authors": [
-            "active 13th century Sidrac"
-          ],
           "category": "History - Medieval/Middle Ages",
           "subjects": [
             "Civilization, Medieval -- Early works to 1800",
@@ -3472,8 +3288,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by active 13th century Sidrac, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg44549.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/44549",
           "downloadCount": 5239,
           "copyright": false,
@@ -3488,10 +3304,6 @@
           "id": 19517,
           "source": "gutendex",
           "title": "Le avventure di Pinocchio",
-          "author": "Carlo Collodi",
-          "authors": [
-            "Carlo Collodi"
-          ],
           "category": "IT Letteratura per ragazzi",
           "subjects": [
             "Fairy tales",
@@ -3501,8 +3313,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Carlo Collodi, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg19517.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/19517",
           "downloadCount": 4827,
           "copyright": false,
@@ -3517,10 +3329,6 @@
           "id": 52484,
           "source": "gutendex",
           "title": "Le avventure di Pinocchio: Storia di un burattino",
-          "author": "Carlo Collodi",
-          "authors": [
-            "Carlo Collodi"
-          ],
           "category": "Children & Young Adult Reading",
           "subjects": [
             "Fairy tales",
@@ -3530,8 +3338,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Carlo Collodi, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg52484.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/52484",
           "downloadCount": 3543,
           "copyright": false,
@@ -3546,10 +3354,6 @@
           "id": 38720,
           "source": "gutendex",
           "title": "L'amore che torna: romanzo",
-          "author": "Guido da Verona",
-          "authors": [
-            "Guido da Verona"
-          ],
           "category": "Novels",
           "subjects": [
             "Italian fiction"
@@ -3557,8 +3361,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Guido da Verona, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg38720.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/38720",
           "downloadCount": 3302,
           "copyright": false,
@@ -3573,10 +3377,6 @@
           "id": 25178,
           "source": "gutendex",
           "title": "Damiano: Storia di una povera famiglia",
-          "author": "Giulio Carcano",
-          "authors": [
-            "Giulio Carcano"
-          ],
           "category": "Novels",
           "subjects": [
             "Fiction"
@@ -3584,8 +3384,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Giulio Carcano, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg25178.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/25178",
           "downloadCount": 3251,
           "copyright": false,
@@ -3600,10 +3400,6 @@
           "id": 38628,
           "source": "gutendex",
           "title": "Vecchie storie d'amore",
-          "author": "Adolfo Albertazzi",
-          "authors": [
-            "Adolfo Albertazzi"
-          ],
           "category": "Romance",
           "subjects": [
             "Fiction",
@@ -3612,8 +3408,8 @@
           "languages": [
             "it"
           ],
-          "summary": "An Italian public-domain title by Adolfo Albertazzi, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg38628.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/38628",
           "downloadCount": 3183,
           "copyright": false,
@@ -3634,10 +3430,6 @@
           "id": 62383,
           "source": "gutendex",
           "title": "A Biblia Sagrada, Contendo o Velho e o Novo Testamento",
-          "author": "Unknown author",
-          "authors": [
-            "Unknown author"
-          ],
           "category": "Religion/Spirituality",
           "subjects": [
             "Bible"
@@ -3645,8 +3437,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Unknown author, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg62383.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/62383",
           "downloadCount": 47118,
           "copyright": false,
@@ -3661,10 +3453,6 @@
           "id": 55752,
           "source": "gutendex",
           "title": "Dom Casmurro",
-          "author": "Machado de Assis",
-          "authors": [
-            "Machado de Assis"
-          ],
           "category": "Novels",
           "subjects": [
             "Adultery -- Fiction",
@@ -3675,8 +3463,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Machado de Assis, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg55752.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/55752",
           "downloadCount": 5409,
           "copyright": false,
@@ -3691,10 +3479,6 @@
           "id": 31552,
           "source": "gutendex",
           "title": "Novo dicionário da língua portuguesa",
-          "author": "Cândido de Figueiredo",
-          "authors": [
-            "Cândido de Figueiredo"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "Portuguese language -- Dictionaries"
@@ -3702,8 +3486,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Cândido de Figueiredo, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg31552.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/31552",
           "downloadCount": 5369,
           "copyright": false,
@@ -3718,10 +3502,6 @@
           "id": 3333,
           "source": "gutendex",
           "title": "Os Lusíadas",
-          "author": "Luís de Camões",
-          "authors": [
-            "Luís de Camões"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Epic poetry, Portuguese",
@@ -3732,8 +3512,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Luís de Camões, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg3333.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/3333",
           "downloadCount": 3735,
           "copyright": false,
@@ -3748,10 +3528,6 @@
           "id": 54829,
           "source": "gutendex",
           "title": "Memorias Posthumas de Braz Cubas",
-          "author": "Machado de Assis",
-          "authors": [
-            "Machado de Assis"
-          ],
           "category": "Novels",
           "subjects": [
             "Brazil -- Fiction",
@@ -3762,8 +3538,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Machado de Assis, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg54829.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/54829",
           "downloadCount": 2827,
           "copyright": false,
@@ -3778,10 +3554,6 @@
           "id": 23400,
           "source": "gutendex",
           "title": "A Lenda da Meia-Noite",
-          "author": "Manuel Pinheiro Chagas",
-          "authors": [
-            "Manuel Pinheiro Chagas"
-          ],
           "category": "Mythology, Legends & Folklore",
           "subjects": [
             "Portuguese fiction -- 19th century"
@@ -3789,8 +3561,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Manuel Pinheiro Chagas, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg23400.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/23400",
           "downloadCount": 2240,
           "copyright": false,
@@ -3805,10 +3577,6 @@
           "id": 40409,
           "source": "gutendex",
           "title": "Os Maias: episodios da vida romantica",
-          "author": "Eça de Queirós",
-          "authors": [
-            "Eça de Queirós"
-          ],
           "category": "Novels",
           "subjects": [
             "Portugal -- Fiction"
@@ -3816,8 +3584,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Eça de Queirós, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg40409.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/40409",
           "downloadCount": 2083,
           "copyright": false,
@@ -3832,10 +3600,6 @@
           "id": 22044,
           "source": "gutendex",
           "title": "Indice chronologico dos factos mais notaveis da Historia do Brasil: desde seu descobrimento em 1500 até 1849",
-          "author": "Agostinho Marques Perdigão Malheiro",
-          "authors": [
-            "Agostinho Marques Perdigão Malheiro"
-          ],
           "category": "History - Other",
           "subjects": [
             "Brazil -- History"
@@ -3843,8 +3607,8 @@
           "languages": [
             "pt"
           ],
-          "summary": "A Portuguese public-domain title by Agostinho Marques Perdigão Malheiro, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg22044.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/22044",
           "downloadCount": 1943,
           "copyright": false,
@@ -3865,10 +3629,6 @@
           "id": 76280,
           "source": "gutendex",
           "title": "Mathias Sandorf [1] : Een verijdelde samenzwering; Dokter Antekirrt",
-          "author": "Jules Verne",
-          "authors": [
-            "Jules Verne"
-          ],
           "category": "Adventure",
           "subjects": [
             "Betrayal -- Fiction",
@@ -3877,8 +3637,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Jules Verne, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76280.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76280",
           "downloadCount": 4939,
           "copyright": false,
@@ -3893,10 +3653,6 @@
           "id": 76346,
           "source": "gutendex",
           "title": "Nieuw Utopia",
-          "author": "Bernard Alexander Canter",
-          "authors": [
-            "Bernard Alexander Canter"
-          ],
           "category": "Novels",
           "subjects": [
             "Dutch fiction -- 20th century",
@@ -3905,8 +3661,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Bernard Alexander Canter, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76346.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76346",
           "downloadCount": 4768,
           "copyright": false,
@@ -3921,11 +3677,6 @@
           "id": 76186,
           "source": "gutendex",
           "title": "Lord Lister No. 0032: De blauwe dood",
-          "author": "Kurt Matull",
-          "authors": [
-            "Kurt Matull",
-            "Theo von Blankensee"
-          ],
           "category": "Crime, Thrillers and Mystery",
           "subjects": [
             "Detective and mystery stories -- Periodicals",
@@ -3934,8 +3685,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Kurt Matull, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76186.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76186",
           "downloadCount": 4745,
           "copyright": false,
@@ -3950,11 +3701,6 @@
           "id": 76187,
           "source": "gutendex",
           "title": "Lord Lister No. 0126: Het politieraadsel",
-          "author": "Kurt Matull",
-          "authors": [
-            "Kurt Matull",
-            "Theo von Blankensee"
-          ],
           "category": "Adventure",
           "subjects": [
             "Detective and mystery stories -- Periodicals",
@@ -3963,8 +3709,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Kurt Matull, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76187.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76187",
           "downloadCount": 4655,
           "copyright": false,
@@ -3979,11 +3725,6 @@
           "id": 22722,
           "source": "gutendex",
           "title": "Woordenlijst voor de spelling der Nederlandsche Taal: Met aanwijzing van de geslachten der naamwoorden en de vervoeging der werkwoorden",
-          "author": "M. de (Matthias) Vries",
-          "authors": [
-            "M. de (Matthias) Vries",
-            "L. A. te Winkel"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "Dutch language -- Orthography and spelling"
@@ -3991,8 +3732,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by M. de (Matthias) Vries, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg22722.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/22722",
           "downloadCount": 4461,
           "copyright": false,
@@ -4007,12 +3748,6 @@
           "id": 76865,
           "source": "gutendex",
           "title": "Lord Lister No. 0334: Onder de goudzoekers",
-          "author": "Kurt Matull",
-          "authors": [
-            "Kurt Matull",
-            "Theo von Blankensee",
-            "Felix (Leonard Felix) Hageman"
-          ],
           "category": "Adventure",
           "subjects": [
             "Detective and mystery stories -- Periodicals",
@@ -4021,8 +3756,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Kurt Matull, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76865.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76865",
           "downloadCount": 4239,
           "copyright": false,
@@ -4037,11 +3772,6 @@
           "id": 76761,
           "source": "gutendex",
           "title": "Lord Lister No. 0033: De Alarmkreet",
-          "author": "Kurt Matull",
-          "authors": [
-            "Kurt Matull",
-            "Theo von Blankensee"
-          ],
           "category": "Adventure",
           "subjects": [
             "Detective and mystery stories -- Periodicals",
@@ -4050,8 +3780,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Kurt Matull, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76761.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76761",
           "downloadCount": 4179,
           "copyright": false,
@@ -4066,12 +3796,6 @@
           "id": 76765,
           "source": "gutendex",
           "title": "Lord Lister No. 0333: De liefde van een bokser",
-          "author": "Kurt Matull",
-          "authors": [
-            "Kurt Matull",
-            "Theo von Blankensee",
-            "Felix (Leonard Felix) Hageman"
-          ],
           "category": "Adventure",
           "subjects": [
             "Detective and mystery stories -- Periodicals",
@@ -4080,8 +3804,8 @@
           "languages": [
             "nl"
           ],
-          "summary": "A Dutch public-domain title by Kurt Matull, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg76765.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/76765",
           "downloadCount": 4169,
           "copyright": false,
@@ -4102,10 +3826,6 @@
           "id": 78071,
           "source": "gutendex",
           "title": "Kaksi morsianta : Yksinäytöksinen pila",
-          "author": "Kaarlo Hemmo",
-          "authors": [
-            "Kaarlo Hemmo"
-          ],
           "category": "Comedy plays",
           "subjects": [
             "Comedy plays",
@@ -4115,8 +3835,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Kaarlo Hemmo, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78071.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78071",
           "downloadCount": 24413,
           "copyright": false,
@@ -4131,10 +3851,6 @@
           "id": 78058,
           "source": "gutendex",
           "title": "Lintukoto : Muutamia päiväkirjan lehtiä",
-          "author": "Joel Lehtonen",
-          "authors": [
-            "Joel Lehtonen"
-          ],
           "category": "Finnish fiction",
           "subjects": [
             "Finnish fiction -- 20th century",
@@ -4143,8 +3859,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Joel Lehtonen, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78058.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78058",
           "downloadCount": 24382,
           "copyright": false,
@@ -4159,10 +3875,6 @@
           "id": 78007,
           "source": "gutendex",
           "title": "Vanhaa viinaa uudessa leilissä : Pakinoita",
-          "author": "Tatu Valkonen",
-          "authors": [
-            "Tatu Valkonen"
-          ],
           "category": "Finnish wit and humor",
           "subjects": [
             "Finnish wit and humor"
@@ -4170,8 +3882,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Tatu Valkonen, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78007.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78007",
           "downloadCount": 24363,
           "copyright": false,
@@ -4186,10 +3898,6 @@
           "id": 78049,
           "source": "gutendex",
           "title": "Sointula : Kolminäytöksinen näytelmä",
-          "author": "Arvid Järnefelt",
-          "authors": [
-            "Arvid Järnefelt"
-          ],
           "category": "Finnish drama",
           "subjects": [
             "Finnish drama -- 20th century"
@@ -4197,8 +3905,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Arvid Järnefelt, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78049.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78049",
           "downloadCount": 24342,
           "copyright": false,
@@ -4213,10 +3921,6 @@
           "id": 78018,
           "source": "gutendex",
           "title": "Karavaani ja muita juttuja",
-          "author": "Pentti Haanpää",
-          "authors": [
-            "Pentti Haanpää"
-          ],
           "category": "Finnish fiction",
           "subjects": [
             "Finnish fiction -- 20th century",
@@ -4225,8 +3929,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Pentti Haanpää, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78018.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78018",
           "downloadCount": 24316,
           "copyright": false,
@@ -4241,10 +3945,6 @@
           "id": 78097,
           "source": "gutendex",
           "title": "Kevättuulahduksia : Runokokoelma",
-          "author": "Niilo Mantere",
-          "authors": [
-            "Niilo Mantere"
-          ],
           "category": "Finnish poetry",
           "subjects": [
             "Finnish poetry -- 19th century"
@@ -4252,8 +3952,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Niilo Mantere, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78097.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78097",
           "downloadCount": 24314,
           "copyright": false,
@@ -4268,10 +3968,6 @@
           "id": 78042,
           "source": "gutendex",
           "title": "Ihmisvihaaja : Viisinäytöksinen huvinäytelmä",
-          "author": "Molière",
-          "authors": [
-            "Molière"
-          ],
           "category": "Comedy plays",
           "subjects": [
             "Comedy plays",
@@ -4281,8 +3977,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Molière, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78042.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78042",
           "downloadCount": 24311,
           "copyright": false,
@@ -4297,10 +3993,6 @@
           "id": 78070,
           "source": "gutendex",
           "title": "Velisurmaaja : Kolmenäytöksinen murhenäytelmä",
-          "author": "Lauri Haarla",
-          "authors": [
-            "Lauri Haarla"
-          ],
           "category": "Finnish drama",
           "subjects": [
             "Finnish drama -- 20th century",
@@ -4309,8 +4001,8 @@
           "languages": [
             "fi"
           ],
-          "summary": "A Finnish public-domain title by Lauri Haarla, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg78070.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/78070",
           "downloadCount": 24195,
           "copyright": false,
@@ -4331,10 +4023,6 @@
           "id": 65580,
           "source": "gutendex",
           "title": "Carl Svenske: Historisk berättelse från frihetstiden",
-          "author": "Gustaf Björlin",
-          "authors": [
-            "Gustaf Björlin"
-          ],
           "category": "Historical Novels",
           "subjects": [
             "Historical fiction",
@@ -4343,8 +4031,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Gustaf Björlin, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg65580.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/65580",
           "downloadCount": 3458,
           "copyright": false,
@@ -4359,10 +4047,6 @@
           "id": 74639,
           "source": "gutendex",
           "title": "Fröken Liwin",
-          "author": "Marika Stiernstedt",
-          "authors": [
-            "Marika Stiernstedt"
-          ],
           "category": "Foster children",
           "subjects": [
             "Foster children -- Fiction",
@@ -4373,8 +4057,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Marika Stiernstedt, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg74639.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/74639",
           "downloadCount": 1584,
           "copyright": false,
@@ -4389,10 +4073,6 @@
           "id": 26479,
           "source": "gutendex",
           "title": "I Utvecklingstid: En berättelse om flickor",
-          "author": "Toini Topelius",
-          "authors": [
-            "Toini Topelius"
-          ],
           "category": "Children & Young Adult Reading",
           "subjects": [
             "Girls -- Juvenile fiction",
@@ -4401,8 +4081,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Toini Topelius, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg26479.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/26479",
           "downloadCount": 1516,
           "copyright": false,
@@ -4417,10 +4097,6 @@
           "id": 62806,
           "source": "gutendex",
           "title": "Kåtornas folk",
-          "author": "Ester Blenda Nordström",
-          "authors": [
-            "Ester Blenda Nordström"
-          ],
           "category": "Novels",
           "subjects": [
             "Lapland -- Description and travel",
@@ -4429,8 +4105,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Ester Blenda Nordström, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg62806.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/62806",
           "downloadCount": 1362,
           "copyright": false,
@@ -4445,10 +4121,6 @@
           "id": 51613,
           "source": "gutendex",
           "title": "Engelsk-Svensk och Svensk-Engelsk Ordbok Med Fullständig Uttalsbeteckning",
-          "author": "Frederick Lönnkvist",
-          "authors": [
-            "Frederick Lönnkvist"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "English language -- Dictionaries -- Swedish",
@@ -4458,8 +4130,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Frederick Lönnkvist, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg51613.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/51613",
           "downloadCount": 1360,
           "copyright": false,
@@ -4474,10 +4146,6 @@
           "id": 48961,
           "source": "gutendex",
           "title": "En piga bland pigor",
-          "author": "Ester Blenda Nordström",
-          "authors": [
-            "Ester Blenda Nordström"
-          ],
           "category": "Adventure",
           "subjects": [
             "Farm life -- Sweden",
@@ -4486,8 +4154,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Ester Blenda Nordström, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg48961.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/48961",
           "downloadCount": 1288,
           "copyright": false,
@@ -4502,10 +4170,6 @@
           "id": 48964,
           "source": "gutendex",
           "title": "Ett pennskaft som piga",
-          "author": "Anton Holtz",
-          "authors": [
-            "Anton Holtz"
-          ],
           "category": "Humour",
           "subjects": [
             "Nordström, Ester Blenda, 1891-1948. En piga bland pigor"
@@ -4513,8 +4177,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Anton Holtz, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg48964.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/48964",
           "downloadCount": 1160,
           "copyright": false,
@@ -4529,10 +4193,6 @@
           "id": 28473,
           "source": "gutendex",
           "title": "Boken om lille-bror: Ett äktenskaps roman",
-          "author": "Gustaf af Geijerstam",
-          "authors": [
-            "Gustaf af Geijerstam"
-          ],
           "category": "Novels",
           "subjects": [
             "Domestic fiction",
@@ -4542,8 +4202,8 @@
           "languages": [
             "sv"
           ],
-          "summary": "A Swedish public-domain title by Gustaf af Geijerstam, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg28473.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/28473",
           "downloadCount": 1147,
           "copyright": false,
@@ -4564,10 +4224,6 @@
           "id": 218,
           "source": "gutendex",
           "title": "C. Iuli Caesaris De Bello Gallico, I-IV",
-          "author": "Julius Caesar",
-          "authors": [
-            "Julius Caesar"
-          ],
           "category": "History - Ancient",
           "subjects": [
             "Gaul -- History -- Gallic Wars, 58-51 B.C."
@@ -4575,8 +4231,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Julius Caesar, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg218.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/218",
           "downloadCount": 1760,
           "copyright": false,
@@ -4591,10 +4247,6 @@
           "id": 226,
           "source": "gutendex",
           "title": "Cicero's Orations",
-          "author": "Marcus Tullius Cicero",
-          "authors": [
-            "Marcus Tullius Cicero"
-          ],
           "category": "Essays, Letters & Speeches",
           "subjects": [
             "Rome -- History -- 53-44 B.C. -- Sources",
@@ -4603,8 +4255,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Marcus Tullius Cicero, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg226.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/226",
           "downloadCount": 1337,
           "copyright": false,
@@ -4619,10 +4271,6 @@
           "id": 227,
           "source": "gutendex",
           "title": "Aeneidos",
-          "author": "Virgil",
-          "authors": [
-            "Virgil"
-          ],
           "category": "Best Books Ever Listings",
           "subjects": [
             "Aeneas (Legendary character) -- Poetry",
@@ -4632,8 +4280,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Virgil, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg227.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/227",
           "downloadCount": 8361,
           "copyright": false,
@@ -4648,10 +4296,6 @@
           "id": 229,
           "source": "gutendex",
           "title": "The Bucolics and Eclogues",
-          "author": "Virgil",
-          "authors": [
-            "Virgil"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Country life -- Rome -- Poetry",
@@ -4660,8 +4304,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Virgil, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg229.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/229",
           "downloadCount": 1190,
           "copyright": false,
@@ -4676,10 +4320,6 @@
           "id": 231,
           "source": "gutendex",
           "title": "Georgicon",
-          "author": "Virgil",
-          "authors": [
-            "Virgil"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Agriculture -- Poetry",
@@ -4688,8 +4328,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Virgil, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg231.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/231",
           "downloadCount": 1228,
           "copyright": false,
@@ -4704,10 +4344,6 @@
           "id": 237,
           "source": "gutendex",
           "title": "Sexti Properti Elegiarvm: Liber Primvs",
-          "author": "Sextus Propertius",
-          "authors": [
-            "Sextus Propertius"
-          ],
           "category": "Classics of Literature",
           "subjects": [
             "Elegiac poetry, Latin",
@@ -4718,8 +4354,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Sextus Propertius, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg237.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/237",
           "downloadCount": 664,
           "copyright": false,
@@ -4734,10 +4370,6 @@
           "id": 607,
           "source": "gutendex",
           "title": "Die Augsburger Confession",
-          "author": "Philipp Melanchthon",
-          "authors": [
-            "Philipp Melanchthon"
-          ],
           "category": "History - Early Modern (c. 1450-1750)",
           "subjects": [
             "Lutheran Church -- Doctrines",
@@ -4747,8 +4379,8 @@
             "de",
             "la"
           ],
-          "summary": "A Latin public-domain title by Philipp Melanchthon, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg607.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/607",
           "downloadCount": 602,
           "copyright": false,
@@ -4763,10 +4395,6 @@
           "id": 825,
           "source": "gutendex",
           "title": "Latin Vulgate, Bible Book Titles and Names",
-          "author": "Anonymous",
-          "authors": [
-            "Anonymous"
-          ],
           "category": "Encyclopedias/Dictionaries/Reference",
           "subjects": [
             "Bible"
@@ -4774,8 +4402,8 @@
           "languages": [
             "la"
           ],
-          "summary": "A Latin public-domain title by Anonymous, available through Project Gutenberg.",
-          "coverUrl": "assets/covers/pg825.jpg",
+          "summary": "A public-domain title available through ScholarScroll.",
+          "coverUrl": "",
           "sourceUrl": "https://www.gutenberg.org/ebooks/825",
           "downloadCount": 681,
           "copyright": false,
@@ -5061,11 +4689,9 @@
     DASHBOARD_QUOTES: [
       {
         text: "One best book is equal to a hundred good friends, but one good friend is equal to a library.",
-        author: "A. P. J. Abdul Kalam"
       },
       {
         text: "Arise, awake, and stop not till the goal is reached.",
-        author: "Swami Vivekananda"
       }
     ],
     CERTIFICATE_REWARD_DAYS: 7,

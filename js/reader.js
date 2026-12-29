@@ -2090,7 +2090,7 @@
           <header class="reader-toolbar">
             <div class="reader-book-identity">
               <button class="reader-icon-button" id="reader-exit" type="button" aria-label="Close reader">←</button>
-              <div><span>Read-Only Mode · <b id="reader-engine-label">${engineName}</b></span><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)}</small></div>
+              <div><span>Read-Only Mode · <b id="reader-engine-label">${engineName}</b></span><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.category || "Reader edition")}${book.pages ? ` · ${Number(book.pages)} pages` : ""}</small></div>
             </div>
             <div class="reader-pagination" aria-label="Reader navigation">
               <button class="reader-icon-button" id="reader-previous" type="button" aria-label="Previous page">‹</button>

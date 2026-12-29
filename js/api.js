@@ -27,9 +27,33 @@
     }
   };
 
-  const humanizeAuthor = (name = "Unknown author") => {
-    const parts = String(name).split(",").map((part) => part.trim()).filter(Boolean);
-    return parts.length === 2 ? `${parts[1]} ${parts[0]}` : String(name);
+  const creatorNames = (rawBook) => (Array.isArray(rawBook.authors) ? rawBook.authors : [])
+    .map((entry) => {
+      const parts = String(entry?.name || "").split(",").map((part) => part.trim()).filter(Boolean);
+      return parts.length === 2 ? `${parts[1]} ${parts[0]}` : parts.join(" ");
+    })
+    .filter((name) => name.length >= 2);
+
+  // ScholarScroll presents works without exposing creator identity. Live
+  // Gutendex records carry author names in several fields, so scrub them from
+  // every visible string before the book reaches the interface.
+  const scrubIdentity = (value, names) => {
+    let text = String(value || "");
+    for (const name of names) {
+      const variants = new Set([name]);
+      const tokens = name.split(/\s+/).filter((token) => token.length >= 3
+        && !/^(?:the|and|for|with|von|van|der|den|del|della|de|la|le|dr|mr|mrs|ms|sir|lady|jr|sr|ii|iii)$/i.test(token));
+      if (tokens.length > 1) variants.add(tokens[tokens.length - 1]);
+      for (const variant of variants) {
+        const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        text = text.replace(new RegExp(`\\b${escaped}(?:['’]s)?\\b`, "gi"), " ");
+      }
+    }
+    return text
+      .replace(/\s+([,;:.!?])/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "")
+      .trim();
   };
 
   const selectFormat = (formats, prefix) => Object.entries(formats || {})
@@ -182,19 +206,18 @@
       const plainText = selectFormat(formats, "text/plain");
       const htmlText = selectFormat(formats, "text/html");
       const selectedReader = plainText || htmlText;
-      const authors = Array.isArray(rawBook.authors) && rawBook.authors.length
-        ? rawBook.authors.map((author) => humanizeAuthor(author.name))
-        : ["Unknown author"];
-      const shelf = rawBook.bookshelves?.[0]?.replace(/^Category:\s*/i, "");
-      const subject = rawBook.subjects?.[0]?.split(" -- ")[0];
-      const summary = rawBook.summaries?.[0]
-        ?.replace(/\s*\(This is an automatically generated summary\.\)\s*$/i, "")
-        || `A public-domain title by ${authors[0]}, available through Project Gutenberg.`;
+      const names = creatorNames(rawBook);
+      const shelf = scrubIdentity(rawBook.bookshelves?.[0]?.replace(/^Category:\s*/i, ""), names);
+      const subject = scrubIdentity(rawBook.subjects?.[0]?.split(" -- ")[0], names);
+      const rawSummary = rawBook.summaries?.[0]
+        ?.replace(/\s*\(This is an automatically generated summary\.\)\s*$/i, "");
+      const summary = scrubIdentity(rawSummary, names)
+        || "A public-domain title available through Project Gutenberg.";
       // Gutendex occasionally exposes raw MARC subfield markers ($b, $c) in
       // titles. Strip them so cards and generated covers read naturally.
-      const title = String(rawBook.title || "Untitled")
+      const title = scrubIdentity(String(rawBook.title || "Untitled")
         .replace(/\s*\$(?:[a-z])\s*/gi, " ")
-        .replace(/\s*[;,]\s*$/, "")
+        .replace(/\s*[;,]\s*$/, ""), names)
         .replace(/\s+/g, " ")
         .trim() || "Untitled";
 
@@ -203,13 +226,13 @@
         id: Number(rawBook.id),
         source: "gutendex",
         title,
-        author: authors[0],
-        authors,
         category: shelf || subject || "Public-domain literature",
-        subjects: Array.isArray(rawBook.subjects) ? rawBook.subjects.slice(0, 8) : [],
+        subjects: Array.isArray(rawBook.subjects)
+          ? rawBook.subjects.map((item) => scrubIdentity(item, names)).filter(Boolean).slice(0, 8)
+          : [],
         languages: Array.isArray(rawBook.languages) ? rawBook.languages : [],
         summary,
-        coverUrl: httpsUrl(formats["image/jpeg"]) || this.coverFallbackUrl(rawBook.id),
+        coverUrl: "",
         sourceUrl: `https://www.gutenberg.org/ebooks/${rawBook.id}`,
         downloadCount: Number(rawBook.download_count) || 0,
         copyright: Boolean(rawBook.copyright),

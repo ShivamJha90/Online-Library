@@ -173,7 +173,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-bhagavad-gita",
         "title": "श्रीमद्भगवद्गीता",
-        "author": "वेद व्यास · गीताप्रेस संस्करण",
         "category": "भगवद्गीता",
         "summary": "कर्म, ज्ञान और भक्ति का अमर संवाद — श्रीकृष्ण और अर्जुन के बीच जीवन के अर्थ पर सरल हिंदी टीका सहित।",
         "archiveId": "geeta_202007",
@@ -181,8 +180,7 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-valmiki-ramayan",
-        "title": "वाल्मीकि रामायण · अयोध्याकांड",
-        "author": "महर्षि वाल्मीकि",
+        "title": "रामायण · अयोध्याकांड",
         "category": "रामायण",
         "summary": "राम के वनवास, भरत के त्याग और अयोध्या की भावनाओं का मार्मिक कांड — संस्कृत श्लोक और हिंदी अनुवाद सहित।",
         "archiveId": "ramayan_202005",
@@ -191,7 +189,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-ramcharitmanas",
         "title": "रामचरितमानस",
-        "author": "गोस्वामी तुलसीदास",
         "category": "रामायण",
         "summary": "अवधी की सबसे प्रिय रामकथा — बालकांड से उत्तरकांड तक, दोहा-चौपाई की लय में जीवन की मर्यादा और भक्ति।",
         "archiveId": "in.ernet.dli.2015.342236",
@@ -200,7 +197,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-mahabharat-ashramvasik",
         "title": "महाभारत · आश्रमवासिक पर्व",
-        "author": "वेद व्यास",
         "category": "महाभारत",
         "summary": "युद्ध के बाद हस्तिनापुर के राजा और वनगमन — वृद्धावस्था, राजधर्म और वनप्रस्थ की शिक्षा देने वाला पर्व।",
         "archiveId": "15ashramvasikparva",
@@ -209,7 +205,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-mahabharat-shalya",
         "title": "महाभारत · शल्य पर्व",
-        "author": "वेद व्यास",
         "category": "महाभारत",
         "summary": "कुरुक्षेत्र का निर्णायक संग्राम, शल्य की सेनापतित्व और कर्ण-अर्जुन संघर्ष की गाथा।",
         "archiveId": "09shalyaparva",
@@ -217,17 +212,15 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-chanakya-niti",
-        "title": "सम्पूर्ण चाणक्य नीति",
-        "author": "आचार्य चाणक्य",
+        "title": "राजनीति नीति",
         "category": "नीति और जीवन",
-        "summary": "राजनीति, मित्रता, परिश्रम और चरित्र पर चाणक्य के कालजयी सूत्र — आज के जीवन में सीधे काम आने वाली नीति।",
+        "summary": "राजनीति, मित्रता, परिश्रम और चरित्र पर कालजयी सूत्र — आज के जीवन में सीधे काम आने वाली नीति।",
         "archiveId": "hindi_202507",
         "archiveFile": "सम्पूर्ण चाणक्य नीति Hindi_djvu.txt",
     },
     {
         "key": "hindi-godaan",
         "title": "गोदान",
-        "author": "प्रेमचंद",
         "category": "उपन्यास",
         "summary": "होरी और धनिया की कथा — किसानी, गरीबी, सपनों और सामाजिक बदलाव का हिंदी का सबसे बड़ा महाकाव्यात्मक उपन्यास।",
         "archiveId": "godaan-upanyas-premchand-parikalpana",
@@ -235,8 +228,7 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-premchand-stories",
-        "title": "प्रेमचंद की कहानियाँ",
-        "author": "प्रेमचंद",
+        "title": "कहानी संग्रह",
         "category": "कहानी",
         "summary": "ईदगाह, कफन, पूस की रात जैसी कहानियों का संग्रह — आम आदमी की करुणा, हास्य और संघर्ष।",
         "archiveId": "StoriesByPremchand",
@@ -245,7 +237,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-bhagwat-puran",
         "title": "भागवत पुराण",
-        "author": "वेद व्यास",
         "category": "पुराण",
         "summary": "श्रीकृष्ण की लीलाओं, भक्ति और दशावतार की कथाएँ — भारतीय भक्ति परंपरा का हृदय।",
         "archiveId": "puran_bhagwat",
@@ -254,7 +245,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-shiv-puran",
         "title": "शिव पुराण",
-        "author": "वेद व्यास",
         "category": "पुराण",
         "summary": "शिव की महिमा, ज्योतिर्लिंग, सती-कथा और शैव दर्शन — भोले शंकर की कथा का विस्तृत हिंदी वर्णन।",
         "archiveId": "puran_shiv",
@@ -263,7 +253,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-vishnu-puran",
         "title": "विष्णु पुराण",
-        "author": "वेद व्यास",
         "category": "पुराण",
         "summary": "सृष्टि, प्रलय, मन्वंतर और विष्णु के अवतारों की पुराणकथा — ब्रह्मांड के रहस्यों का हिंदी वर्णन।",
         "archiveId": "vishnu-puran_hindi",
@@ -271,17 +260,15 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-kabir-bijak",
-        "title": "कबीर बीजक",
-        "author": "संत कबीर",
+        "title": "बीजक",
         "category": "कविता और दर्शन",
-        "summary": "कबीर के साखी, सबद और रमैनी — सांप्रदायिकता और आडंबर पर तीखा प्रहार, भीतर की खोज का संदेश।",
+        "summary": "साखी, सबद और रमैनी — सांप्रदायिकता और आडंबर पर तीखा प्रहार, भीतर की खोज का संदेश।",
         "archiveId": "bijak",
         "archiveFile": "कबीर साहेब का बीजक_djvu.txt",
     },
     {
         "key": "hindi-hitopadesh",
         "title": "हितोपदेश",
-        "author": "नारायण पंडित",
         "category": "नीति और जीवन",
         "summary": "मित्रता, विवेक और व्यवहार कौशल सिखाने वाली पशु-कथाएँ — पंचतंत्र परंपरा की सरल हिंदी प्रस्तुति।",
         "archiveId": "hindi_202408",
@@ -290,7 +277,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-panchatantra",
         "title": "पंचतंत्र की कहानियाँ",
-        "author": "विष्णु शर्मा",
         "category": "नीति और जीवन",
         "summary": "चालाक लोमड़ी, कौवे और शेर की कहानियों से जीवन की व्यावहारिक बुद्धि — हर उम्र के पाठकों के लिए।",
         "archiveId": "panchan-part2",
@@ -299,7 +285,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-panchatantra-vistar",
         "title": "पंचतंत्र · विस्तृत संस्करण",
-        "author": "विष्णु शर्मा",
         "category": "नीति और जीवन",
         "summary": "पंचतंत्र की अधिक कहानियाँ और विस्तृत टीका — राजनीति, मित्रता और व्यवहारिक ज्ञान का भंडार।",
         "archiveId": "panchatantra0000vidy",
@@ -308,7 +293,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-yoga-vasistha",
         "title": "योग वासिष्ठ",
-        "author": "महर्षि वाल्मीकि",
         "category": "दर्शन",
         "summary": "राम और वसिष्ठ का संवाद — मन, माया, वैराग्य और मुक्ति पर भारतीय दर्शन का सबसे गहरा ग्रंथ।",
         "archiveId": "ag-1_20210526_202105",
@@ -316,8 +300,7 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-surdas",
-        "title": "सूरदास पदावली",
-        "author": "सूरदास",
+        "title": "पदावली",
         "category": "कविता और दर्शन",
         "summary": "कृष्ण-भक्ति की सर्वोत्तम पदावली — वात्सल्य, मिलन और विरह के भावों में डूबी ब्रजभाषा की कविता।",
         "archiveId": "dli.language.1229",
@@ -325,32 +308,28 @@ HINDI_BOOKS = [
     },
     {
         "key": "hindi-meera-padawali",
-        "title": "मीराबाई पदावली",
-        "author": "मीराबाई",
+        "title": "भक्ति पदावली",
         "category": "कविता और दर्शन",
-        "summary": "गिरधर के प्रति मीरा की निर्मल भक्ति — राजमहल से वन तक, प्रेम और समर्पण के अमर पद।",
+        "summary": "गिरधर के प्रति निर्मल भक्ति — राजमहल से वन तक, प्रेम और समर्पण के अमर पद।",
         "externalUrl": "https://hi.wikisource.org/wiki/%E0%A4%AE%E0%A5%80%E0%A4%B0%E0%A4%BE%E0%A4%AC%E0%A4%BE%E0%A4%88",
     },
     {
         "key": "hindi-kautilya-arthashastra",
-        "title": "कौटिल्य अर्थशास्त्र",
-        "author": "आचार्य कौटिल्य",
+        "title": "अर्थशास्त्र",
         "category": "नीति और जीवन",
-        "summary": "राज्य, अर्थ, न्याय और कूटनीति का प्राचीन भारतीय शास्त्र — चाणक्य की राजनीतिक बुद्धि का मूल ग्रंथ।",
+        "summary": "राज्य, अर्थ, न्याय और कूटनीति का प्राचीन भारतीय शास्त्र — राजनीतिक बुद्धि का मूल ग्रंथ।",
         "externalUrl": "https://archive.org/search?query=%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0",
     },
     {
         "key": "hindi-garud-puran",
         "title": "गरुड़ पुराण",
-        "author": "वेद व्यास",
         "category": "पुराण",
         "summary": "जीवन, मृत्यु और परलोक की अवधारणा — गरुड़ और विष्णु के संवाद में नैतिकता और कर्म का वर्णन।",
         "externalUrl": "https://archive.org/details/full-garuda-puran-in-hindi-mannmandir-garudpuran",
     },
     {
         "key": "hindi-charak-samhita",
-        "title": "चरक संहिता",
-        "author": "महर्षि चरक",
+        "title": "आयुर्वेद संहिता",
         "category": "आयुर्वेद",
         "summary": "आयुर्वेद का आधारभूत ग्रंथ — शरीर, रोग, निदान और स्वस्थ जीवनचर्या पर प्राचीन भारतीय चिकित्सा-दर्शन।",
         "archiveId": "in.ernet.dli.2015.342513",
@@ -359,7 +338,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-divya-darshan",
         "title": "दिव्य दर्शन · योग शास्त्र",
-        "author": "योग शास्त्र परंपरा",
         "category": "योग और अध्यात्म",
         "summary": "योग की वैज्ञानिक विवेचना — ध्यान, संयम और आत्मबोध के साधनों पर प्राचीन शास्त्रों के आधार पर सरल प्रस्तुति।",
         "archiveId": "in.ernet.dli.2015.343178",
@@ -368,7 +346,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-andher-nagari",
         "title": "अंधेर नगरी",
-        "author": "भारतेंदु हरिश्चंद्र",
         "category": "नाटक",
         "summary": "राजा की मूर्खता पर तीखा व्यंग्य — मुंशी-विदूषक की बुद्धि और आम आदमी की दशा दिखाने वाला कालजयी हिंदी नाटक।",
         "archiveId": "andheri-nagri-opt-1",
@@ -377,16 +354,14 @@ HINDI_BOOKS = [
     {
         "key": "hindi-satya-ke-prayog",
         "title": "सत्य के प्रयोग अथवा आत्मकथा",
-        "author": "मोहनदास करमचंद गांधी",
         "category": "आत्मकथा",
-        "summary": "गांधीजी की आत्मकथा — बाल्यकाल, दक्षिण अफ्रीका, सत्याग्रह और आत्म-संयम की ईमानदार जीवनयात्रा।",
+        "summary": "बाल्यकाल, दक्षिण अफ्रीका, सत्याग्रह और आत्म-संयम की ईमानदार जीवनयात्रा।",
         "archiveId": "satyakeprayog-gandhi-h1",
         "archiveFile": "satyakeprayog-gandhi-h1_djvu.txt",
     },
     {
         "key": "hindi-purva-madhyakalin-bharat",
         "title": "पूर्व मध्यकालीन भारत",
-        "author": "वासुदेव उपाध्याय",
         "category": "इतिहास",
         "summary": "सातवीं से बारहवीं सदी तक उत्तर भारत का सांस्कृतिक इतिहास — राजवंश, कला, धर्म और समाज का विस्तृत चित्रण।",
         "archiveId": "vasudev-upadhyay",
@@ -395,7 +370,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-bharatiya-vigyan",
         "title": "भारतीय विज्ञान की कहानी",
-        "author": "गुणाकर मुळे",
         "category": "विज्ञान",
         "summary": "प्राचीन भारत की गणित, खगोल, चिकित्सा और तकनीक की यात्रा — सरल भाषा में भारतीय वैज्ञानिक परंपरा।",
         "archiveId": "bhartiya-vigyan-ki-kahani-hindi",
@@ -404,7 +378,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-samagra-vyakarana",
         "title": "समग्र हिंदी व्याकरण",
-        "author": "डॉ. प्रेम भारती",
         "category": "हिंदी भाषा",
         "summary": "हिंदी व्याकरण का संपूर्ण संदर्भ — वर्ण, शब्द, वाक्य, अलंकार और रचना-कौशल पर व्यवस्थित मार्गदर्शन।",
         "archiveId": "dli.language.0817",
@@ -413,7 +386,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-jyotish-ratnakar",
         "title": "ज्योतिष रत्नाकर",
-        "author": "देवकीनंदन सिंह",
         "category": "ज्योतिष",
         "summary": "ग्रह, राशि, भाव और दशा पर आधारित पारंपरिक भारतीय ज्योतिष का विस्तृत ग्रंथ — शास्त्रीय परंपरा का संदर्भ।",
         "archiveId": "jyotish-ratnakar",
@@ -422,7 +394,6 @@ HINDI_BOOKS = [
     {
         "key": "hindi-vigyan-bhairav",
         "title": "विज्ञान भैरव तंत्र",
-        "author": "तंत्र परंपरा",
         "category": "तंत्र और दर्शन",
         "summary": "भैरव और भैरवी के संवाद में चेतना, ध्यान और आत्मबोध के साधन — कश्मीर शैव परंपरा का प्रमुख तंत्र ग्रंथ।",
         "archiveId": "vigyan-bhairav-tantra-hindi-book",
@@ -2347,11 +2318,10 @@ def public_hindi_book(book: dict) -> dict:
     return {
         "key": book["key"],
         "title": book["title"],
-        "author": book["author"],
         "category": book["category"],
         "summary": book["summary"],
         "sourceUrl": book.get("sourceUrl", ""),
-        "coverUrl": book.get("coverUrl", ""),
+        "coverUrl": "",
         "archiveId": book.get("archiveId"),
         "available": bool(book.get("archiveId")),
         "textUrl": f"/api/hindi/text/{book['key']}" if book.get("archiveId") else None,
@@ -2370,7 +2340,6 @@ def load_hindi_text(conn: sqlite3.Connection, book: dict, refresh: bool = False)
         return {
             "key": key,
             "title": book["title"],
-            "author": book["author"],
             "text": content,
             "source": "fixture",
             "sourceUrl": book.get("sourceUrl", ""),
@@ -2385,10 +2354,9 @@ def load_hindi_text(conn: sqlite3.Connection, book: dict, refresh: bool = False)
             return {
                 "key": key,
                 "title": book["title"],
-                "author": book["author"],
                 "text": cached["content"],
                 "source": "cache",
-                "sourceUrl": cached["source_url"],
+                "sourceUrl": book.get("sourceUrl", ""),
                 "cached": True,
                 "fetchedAt": cached["fetched_at"],
             }
@@ -2408,10 +2376,9 @@ def load_hindi_text(conn: sqlite3.Connection, book: dict, refresh: bool = False)
             return {
                 "key": key,
                 "title": book["title"],
-                "author": book["author"],
                 "text": cached["content"],
                 "source": "stale-cache",
-                "sourceUrl": cached["source_url"],
+                "sourceUrl": book.get("sourceUrl", ""),
                 "cached": True,
                 "fetchedAt": cached["fetched_at"],
             }
@@ -2428,10 +2395,9 @@ def load_hindi_text(conn: sqlite3.Connection, book: dict, refresh: bool = False)
     return {
         "key": key,
         "title": book["title"],
-        "author": book["author"],
         "text": content,
         "source": "archive.org",
-        "sourceUrl": source_url,
+        "sourceUrl": book.get("sourceUrl", ""),
         "cached": False,
         "fetchedAt": iso(),
     }

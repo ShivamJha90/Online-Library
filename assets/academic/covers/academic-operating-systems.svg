@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Operating Systems: Three Easy Pieces by Remzi H. Arpaci-Dusseau &amp; Andrea C. Arpaci-Dusseau">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of Operating Systems: Three Easy Pieces">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0b1f3a"/>
@@ -22,8 +22,7 @@
   <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">CSE</text>
   <g font-family="Inter, Arial, sans-serif"><text x="54" y="276" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Operating Systems:</text><text x="54" y="324" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Three Easy Pieces</text></g>
   <rect x="54" y="566" width="72" height="4" rx="2" fill="#67d4ff"/>
-  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">Remzi H. Arpaci-Dusseau &amp; Andrea C.</text><text x="54" y="666" font-size="15" font-weight="600" fill="#d7e4f2" opacity=".9">Arpaci-Dusseau</text></g>
-  <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#67d4ff">1ST EDITION</text>
+    <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#67d4ff">1ST EDITION</text>
   <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">CSE-A3</text>
   <g transform="translate(0 0)" color="#67d4ff"><path d="M356 120h86v86h-86zM356 254h86v86h-86zM290 188h66M290 320h66" fill="none" stroke="currentColor" stroke-width="3" opacity=".45"/><circle cx="356" cy="120" r="5" fill="currentColor"/></g>
 </svg>

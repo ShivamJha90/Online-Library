@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of NIST SP 800-53 Revision 5 Security and Privacy Controls by NIST">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 760" width="512" height="760" role="img" aria-label="Cover of NIST SP 800-53 Revision 5 Security and Privacy Controls">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1a202c"/>
@@ -22,8 +22,7 @@
   <text x="54" y="154" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#c7d7e8" opacity=".85">CYBER SECURITY</text>
   <g font-family="Inter, Arial, sans-serif"><text x="54" y="240" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Security &amp;</text><text x="54" y="288" font-size="42" font-weight="800" fill="#90cdf4" letter-spacing="-1.2">Privacy</text><text x="54" y="336" font-size="42" font-weight="800" fill="#f8fbff" letter-spacing="-1.2">Controls</text></g>
   <rect x="54" y="566" width="72" height="4" rx="2" fill="#90cdf4"/>
-  <g font-family="Inter, Arial, sans-serif"><text x="54" y="646" font-size="14.5" font-weight="600" fill="#d7e4f2" opacity=".9">National Institute of Standards</text><text x="54" y="668" font-size="14.5" font-weight="600" fill="#d7e4f2" opacity=".9">and Technology (NIST)</text></g>
-  <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#90cdf4">NIST SP 800-53 REV. 5</text>
+    <text x="54" y="716" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#90cdf4">NIST SP 800-53 REV. 5</text>
   <text x="458" y="716" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#c7d7e8">CYS-S7</text>
   <g transform="translate(376 408)" color="#90cdf4" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".5"><path d="M30 8h48l20 20v84H30z"/><path d="M78 8v20h20"/><rect x="46" y="56" width="36" height="28" rx="5"/><path d="M52 56v-8a12 12 0 0 1 24 0v8"/></g>
 </svg>

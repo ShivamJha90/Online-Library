@@ -14,14 +14,14 @@
 - **Graceful empty search.** A zero-result search shows a friendly message and an optional two-question feedback form instead of a bare “no results” line.
 - **Instant language shelves.** Ten bundled shelves (English, French, German, Spanish, Italian, Portuguese, Dutch, Finnish, Swedish, Latin) paint immediately, keep the filter usable when Gutendex is slow, and are replaced by live results when they arrive.
 - Shareable certificate links (`#verify/<token>`), loading skeletons, and graceful API error states. Book share links are intentionally not offered: books are personal to the signed-in account.
-- **A jacket on every card.** Each card paints a generated ScholarScroll Classics plate (kicker, ornament, title and author, tinted by the book) behind the remote cover, so a slow, blocked or missing Gutenberg image never leaves an empty card. The whole card, not just the cover or Read button, opens the title.
+- **A jacket on every card.** Each card paints a generated ScholarScroll plate (kicker, ornament, title and category, tinted by the book) or a cleaned local SVG jacket, so no remote artwork or creator identity is fetched and a slow or blocked image service never leaves an empty card. The whole card, not just the cover or Read button, opens the title.
 - **Scroll-aware floating dock.** The translucent bottom navigation glides out of the way on a downward scroll and returns on the first upward flick, leaving the page unobstructed while reading lists.
 - **Physical-feeling depth.** Cards and jackets lean toward the pointer, a soft highlight follows the cursor across the cover, and dashboards/shelves lift in 3D on hover. Every effect is decorative and disappears under `prefers-reduced-motion`.
 - Saved books keep a metadata snapshot so the collection still renders while the API is offline.
 - **Resilient shelves.** Requests retry once with a 7-second timeout, and successful results are cached in `localStorage`. If Gutendex is slow or unreachable, the storefront shows the saved shelf (or a bundled 12-book starter shelf) with a friendly notice and toast instead of a blank section or a bare “Retry”. The catalog also retries automatically when the browser comes back online or the tab becomes visible.
 
 ### हिंदी पुस्तकालय (Hindi classics)
-- A free shelf of **30 Hindi works** across literature, scripture and general knowledge: the Bhagavad Gita, Valmiki Ramayan, Ramcharitmanas, two Mahabharat parvas, Chanakya Niti, Godaan, Premchand stories, Bhagwat/Shiv/Vishnu Puran, Kabir Bijak, Hitopadesh, Panchatantra, Yoga Vasistha, Surdas and Meera, plus Ayurveda (Charak Samhita), yoga, drama (Andher Nangari), autobiography (Satya ke Prayog), medieval history, Indian science, Hindi grammar, Jyotish, Tantra and Nehru's *भारत की खोज*.
+- A free shelf of **30 Hindi works** across literature, scripture and general knowledge: the Bhagavad Gita, Valmiki Ramayan, Ramcharitmanas, two Mahabharat parvas, Chanakya Niti, Godaan, Premchand stories, Bhagwat/Shiv/Vishnu Puran, Kabir Bijak, Hitopadesh, Panchatantra, Yoga Vasistha, Surdas and Meera, plus Ayurveda (Charak Samhita), yoga, drama (Andher Nangari), autobiography (Satya ke Prayog), medieval history, Indian science, Hindi grammar, Jyotish, Tantra and *भारत की खोज*.
 - **27 titles are readable in the browser**: 26 Internet Archive scans as text and one supplied PDF (*भारत की खोज*).
 - **Most of them ship in this repository** as gzipped UTF-8 text in `assets/text/` (listed in `assets/text/manifest.json`). The reader checks that manifest first, so those editions open instantly and work offline; anything not bundled still comes from Archive.org or the backend proxy and is cached after the first read.
 - **3 titles are link-only** (`मीराबाई`, `कौटिल्य अर्थशास्त्र`, `गरुड़ पुराण`) because no clean public-domain full text was available; each card links to the original source.
@@ -31,7 +31,7 @@
 ### Interface themes
 - **Daylight** is the default interface: a light-blue library shell, a translucent floating navigation dock, an orange accent, white book cards and an illustrated bookshelf scene.
 - The header sun/moon button switches to the original **Midnight** palette; the choice is stored in `localStorage["scholarscroll-ui-theme"]` and applied before first paint so the shell never flashes the wrong theme.
-- Interactive storefront sections include gradient shelf cards ("Where do you want to wander today?"), a **Surprise me** random-book action, the reading-room bookshelf and an orange certificate call to action.
+- Interactive storefront sections include gradient shelf cards ("Where do you want to wander today?"), a **Surprise me** personalized recommendation action, the reading-room bookshelf and an orange certificate call to action.
 - **Responsive navigation.** On every viewport the old side rail is a floating, translucent bottom dock (Home, Books, Academic, Premium, हिंदी) with safe-area padding; signed-in members also get Saved and Settings, and the header links remain on wide screens. The header search is a compact icon that expands into the full predictive field, so the navigation sections always have room.
 - Reader paper themes (light, sepia, dark) are independent of the interface theme.
 
@@ -48,6 +48,7 @@
 - Chapter shortcuts for text editions, stable percent-based bookmarks, page bookmarks for PDFs, and per-page notes.
 - Progress is saved at most once per second and never regresses after a book is completed.
 - Optional per-book offline copies stored in IndexedDB.
+- **Clean, identity-free editions.** Every bundled PDF is rewritten before release so user-facing pages carry only readable content: images, logos, trademarks, signs, human figures, links/annotations, cover artwork, author/creator lines and promotional marks are removed or redacted, metadata is reset to ScholarScroll, and catalogue summaries, covers, ARIA labels and URLs never expose a work's creator identity. Ten additional free public-domain editions were checked and cleaned the same way and added to the free reader shelf.
 
 ### Streaks, badges and certificates
 - Each local calendar day with reading activity extends a streak.
@@ -83,58 +84,62 @@
 - With the local backend running, device sessions are enforced on the server and the evicted browser is signed out on its next heartbeat. Without it, the limit is enforced inside the local browser profile.
 
 ### Premium reader editions
-- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Naval Ravikant*, *Wealth* (Emerson), *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!* and *Million Dollar Habits* (the last three by Brian Tracy), plus philosophy and psychology editions: *William James & the Metaphysics of Experience* (David C. Lamberth), *Pragmatism as a Way of Life* (Hilary and Ruth Anna Putnam), *Exploring Unseen Worlds* (G. William Barnard), *Get Out of Your Mind and Into Your Life* (Steven C. Hayes with Spencer Smith), *Overcoming Impulse Control Problems* (Grant, Donahue and Odlaug), *The Craving Mind* (Judson Brewer), and six embodied-cognition titles: *The Routledge Handbook of Embodied Cognition* (ed. Lawrence Shapiro), *The Embodied Mind* (Varela, Thompson and Rosch), *Radical Embodied Cognitive Science* (Anthony Chemero), *Handbook of Embodied Cognition and Sport Psychology* (ed. Massimiliano Cappuccio), *Embodied Cognition* (Lawrence Shapiro) and *Embodiment, Political Economy and Human Flourishing* (Frédéric Basso and Carsten Herrmann-Pillath).
-- Most of these PDFs live in `assets/premium/`; the newer embodied-cognition editions live in `assets/library/`. All open in the same PDF.js reader as administrator uploads, with zoom, portrait/landscape layout and light/dark themes.
-- Their jackets are bundled in `assets/premium/covers/`, so the shelf paints instantly and works offline instead of waiting on a third-party cover service.
-- Some of these titles remain in copyright. They are included only because the project owner supplied the files; check that you have the right to use each copy in your jurisdiction. They are not downloads from Project Gutenberg.
-
+- The premium page includes a PDF shelf of editions supplied by the project owner: *The Power of Your Subconscious Mind*, *The 4-Hour Workweek*, *The Almanack of Wealth and Happiness*, *Wealth*, *The Game of Life and How to Play It*, *Think and Grow Rich*, *Atomic Habits*, *The Richest Man in Babylon*, *The Science of Getting Rich*, *The Art of Money Getting*, *As a Man Thinketh*, *Acres of Diamonds*, *The Psychology of Selling*, *No Excuses!*, *Million Dollar Habits*, *Radical Empiricism and the Metaphysics of Experience*, *Pragmatism as a Way of Life*, *Exploring Unseen Worlds*, *Get Out of Your Mind and Into Your Life*, *Overcoming Impulse Control Problems*, *The Craving Mind*, and six embodied-cognition titles: *The Routledge Handbook of Embodied Cognition*, *The Embodied Mind*, *Radical Embodied Cognitive Science*, *Handbook of Embodied Cognition and Sport Psychology*, *Embodied Cognition* and *Embodiment, Political Economy and Human Flourishing*.
 ### Free reader editions and reading tracks
-- Thirty-eight supplied editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
-  - **The Discovery of India** — English, *Indian history*, 581 pages. It is merged into the main catalog grid and the English browse view.
-  - **भारत की खोज** — Hindi abridged edition, *भारतीय इतिहास*, 399 pages. It appears on the Hindi page and opens in the PDF reader.
-  - **Journey to the Centre of the Earth** — Jules Verne, *Science adventure*, 155 pages.
-  - **The Hound of the Baskervilles** — Arthur Conan Doyle, *Detective fiction*, 75 pages.
-  - **The War of the Worlds** — H. G. Wells, *Classic science fiction*, 293 pages.
-  - **The Time Machine** — H. G. Wells, *Classic science fiction*, 73 pages.
-  - **Letters from a Stoic** — Seneca, *Stoic philosophy*, 586 pages.
-  - **The Art of War** — Sun Tzu, *Strategy & leadership*, 130 pages.
-  - **Meditations** — Marcus Aurelius, *Stoic philosophy*, 128 pages.
-  - **Crime and Punishment** — Fyodor Dostoevsky (Oliver Ready translation), *Psychological fiction*, 755 pages.
-  - **The 80/20 Principle** — Richard Koch, *Productivity*, 297 pages.
-  - **The Middle Passage** — James Hollis, *Midlife & meaning*, 248 pages.
-  - **The 100 Simple Secrets of the Best Half of Life** — David Niven, *Positive aging*, 225 pages.
-  - **The Survival Papers** — Daryl Sharp, *Jungian psychology*, 159 pages.
-  - **Living an Examined Life** — James Hollis, *Midlife & meaning*, 127 pages.
-  - **Finding Meaning in the Second Half of Life** — James Hollis, *Midlife & meaning*, 281 pages.
-  - **Finding Meaning in Life, at Midlife and Beyond** — David Guttmann, *Logotherapy*, 192 pages.
-  - **The Adventures of Sherlock Holmes** — Arthur Conan Doyle, *Detective fiction*, 307 pages. Bundled as a Gutenberg text edition rather than a PDF.
-  - **The Mysterious Affair at Styles** — Agatha Christie, *Detective fiction*, 177 pages.
-  - **The Murder on the Links** — Agatha Christie, *Detective fiction*, 204 pages.
-  - **The Innocence of Father Brown** — G. K. Chesterton, *Detective fiction*, 376 pages.
-  - **The Maltese Falcon** — Dashiell Hammett, *Hard-boiled detective*, 284 pages.
-  - **The Thirty-Nine Steps** — John Buchan, *Spy fiction*, 184 pages.
-  - **Greenmantle** — John Buchan, *Spy fiction*, 232 pages.
-  - **The Secret Agent** — Joseph Conrad, *Spy fiction*, 350 pages.
-  - **The Riddle of the Sands** — Erskine Childers, *Spy fiction*, 181 pages.
-  - **Ashenden: Or the British Agent** — W. Somerset Maugham, *Spy fiction*, 159 pages.
-  - **The Moonstone** — Wilkie Collins, *Mystery fiction*, 529 pages.
-  - **The Murders in the Rue Morgue** — Edgar Allan Poe, *Mystery fiction*, 32 pages.
-  - **The Mystery of the Yellow Room** — Gaston Leroux, *Mystery fiction*, 230 pages.
-  - **Whose Body?** — Dorothy L. Sayers, *Detective fiction*, 184 pages.
-  - **The Sign of the Four** — Arthur Conan Doyle, *Detective fiction*, 53 pages.
-  - **Little Nemo in Slumberland** — Winsor McCay, *Comic strip*, 1 page.
-  - **Ghosts (Book 1 excerpt)** — Raina Telgemeier, *Graphic novel*, 26 pages.
-  - **Captain America: The Star-Spangled Avenger** — comics history adapted from Wikipedia, 36 pages.
-  - **The Spirit of Noir** — Eddie Muller, *Comics criticism*, 6 pages.
-  - **Krazy Kat & E. E. Cummings** — Taimi Olsen, *Comics criticism*, 13 pages.
-  - **Tarzan of the Apes** — Edgar Rice Burroughs, *Classic adventure novel*, 211 pages.
+- 45 supplied editions are **free for every signed-in reader** and sit in the catalogue and language shelves rather than the paid shelf:
+  - **The Discovery of India** — *Indian history*, 580 pages.
+  - **भारत की खोज** — *भारतीय इतिहास* (Hindi edition), 97 pages.
+  - **The Time Machine** — *Classic science fiction*, 66 pages.
+  - **The Hound of the Baskervilles** — *Detective fiction*, 73 pages.
+  - **Journey to the Centre of the Earth** — *Science adventure*, 155 pages.
+  - **The War of the Worlds** — *Classic science fiction*, 293 pages.
+  - **The Art of War** — *Strategy & leadership*, 104 pages.
+  - **Meditations** — *Stoic philosophy*, 128 pages.
+  - **Letters from a Stoic** — *Stoic philosophy*, 575 pages.
+  - **Crime and Punishment** — *Psychological fiction*, 741 pages.
+  - **The 80/20 Principle** — *Productivity*, 290 pages.
+  - **The Adventures of Sherlock Holmes** — *Detective fiction*, 261 pages.
+  - **The Mysterious Affair at Styles** — *Detective fiction*, 176 pages.
+  - **The Murder on the Links** — *Detective fiction*, 202 pages.
+  - **The Innocence of Father Brown** — *Detective fiction*, 124 pages.
+  - **The Maltese Falcon** — *Hard-boiled detective*, 127 pages.
+  - **The Thirty-Nine Steps** — *Spy fiction*, 184 pages.
+  - **Greenmantle** — *Spy fiction*, 232 pages.
+  - **The Secret Agent** — *Spy fiction*, 145 pages.
+  - **The Riddle of the Sands** — *Spy fiction*, 181 pages.
+  - **Ashenden** — *Spy fiction*, 157 pages.
+  - **The Moonstone** — *Mystery fiction*, 527 pages.
+  - **The Murders in the Rue Morgue** — *Mystery fiction*, 30 pages.
+  - **The Mystery of the Yellow Room** — *Mystery fiction*, 226 pages.
+  - **Whose Body?** — *Detective fiction*, 180 pages.
+  - **The Sign of the Four** — *Detective fiction*, 51 pages.
+  - **The Spirit of Noir** — *Comics criticism*, 6 pages.
+  - **Krazy Kat & Modernism** — *Comics criticism*, 12 pages.
+  - **Tarzan of the Apes** — *Classic adventure novel*, 211 pages.
+  - **The Middle Passage** — *Midlife & meaning*, 245 pages.
+  - **The 100 Simple Secrets of the Best Half of Life** — *Positive aging*, 220 pages.
+  - **The Survival Papers** — *Jungian psychology*, 156 pages.
+  - **Living an Examined Life** — *Midlife & meaning*, 122 pages.
+  - **Finding Meaning in the Second Half of Life** — *Midlife & meaning*, 279 pages.
+  - **Finding Meaning in Life, at Midlife and Beyond** — *Logotherapy*, 189 pages.
+  - **Adventures of Huckleberry Finn** — *Classic adventure*, 168 pages.
+  - **The Metamorphosis** — *Modern classic*, 29 pages.
+  - **The Call of the Wild** — *Classic adventure*, 45 pages.
+  - **The Souls of Black Folk** — *History & essays*, 102 pages.
+  - **Tao Te Ching** — *Eastern philosophy*, 21 pages.
+  - **The Yellow Wallpaper** — *Gothic fiction*, 13 pages.
+  - **The Strange Case of Dr. Jekyll and Mr. Hyde** — *Gothic mystery*, 38 pages.
+  - **The Scarlet Letter** — *Classic fiction*, 103 pages.
+  - **The Turn of the Screw** — *Gothic mystery*, 70 pages.
+  - **The Enchiridion** — *Stoic philosophy*, 12 pages.
 - The files live in `assets/library/` with their jackets in `assets/library/covers/`; they share the PDF.js reader and the account watermark with the rest of the library.
 - **Reading tracks** group these editions by pace and difficulty instead of forcing readers to pick a genre first: *Quick Reads* (under 150 pages), *Classic Fiction* (150–300 pages), *Detective, Spy & Mystery* (crime, locked rooms and secret agents), *Comics & Graphic Novels* (strips, panels and comics criticism), *Student Growth & Ideas* (philosophy and strategy), *History & Ideas* (long-form history), *The Second Half of Life* (midlife, meaning and Jungian psychology) and *हिंदी साहित्य*. Track cards appear on **Discover**, previous reading is grouped by track in **My Library**, and saved books are grouped the same way.
+- **Surprise Me** builds a private interest profile from reading history, saved titles, reading tracks and genre/subject terms, then makes a weighted pick that prefers unread, unsaved books.
 - Every page in the reader carries a small ScholarScroll colophon. Text editions show it in the sheet footer beside *Page N of M*; PDF editions show it on a slim running-head plate just above the page. Both sit outside the text block, so no line or panel is ever covered.
 - A search with no matches shows the friendly “Oops! It seems that the book you are searching for is not here” message plus an optional two-question feedback form (requested title and author, plus improvement ideas). Feedback is stored locally in `localStorage["scholarscroll-search-feedback-v1"]` until a backend endpoint is added.
 
 ### Academic library & circulation desk
-- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics, Physics, Chemistry, Electrical Engineering and Electronics**, with bundled reference titles alongside 2025-26 question papers and first-year notes for Mathematics, Physics, Chemistry, Electrical Engineering, Electronics and Programming for Problem Solving. Open-access full texts include *Think Python*, *Open Data Structures*, *Pro Git*, *Think Java*, *Computer Networks: A Systems Approach*, *Linear Algebra Done Right*, Cherney's *Linear Algebra*, Stitz–Zeager *Precalculus*, *Mathematics for Computer Science*, OpenStax *University Physics Volume 1*, *College Physics 2e* and *Chemistry 2e*, CyBOK, NIST SP 800-53 Rev. 5, *Enabling Things to Talk*, the official Raspberry Pi Beginner's Guide, and Kuphaldt's *Electric Circuits* volumes I–IV.
+- A dedicated **Academic** shelf and a librarian-only **circulation desk** (`#academic`, `#academic-desk`) keep course books separate from Classic Fiction, Quick Reads and Premium. The shelf covers **CSE, Cyber Security, Data Science, AI, ML, IoT, Mathematics, Physics, Chemistry, Electrical Engineering and Electronics**, with bundled reference titles alongside 2025-26 question papers and first-year notes for Mathematics, Physics, Chemistry, Electrical Engineering, Electronics and Programming for Problem Solving. Open-access full texts include *Think Python*, *Open Data Structures*, *Pro Git*, *Think Java*, *Computer Networks: A Systems Approach*, *Linear Algebra Done Right*, *Linear Algebra*, *Precalculus*, *Mathematics for Computer Science*, *University Physics Volume 1*, *College Physics 2e* and *Chemistry 2e*, CyBOK, NIST SP 800-53 Rev. 5, *Enabling Things to Talk*, the *Raspberry Pi Beginner's Guide*, and *Electric Circuits* volumes I–IV.
 - Every record carries a real shelf code, edition, ISBN, copy count, issue period and per-day fine. Bundled jackets live in `assets/academic/covers/` so the shelf works offline.
 - Students request a copy with their **ERP ID and email**. The request form checks the library's configurable ERP regular expression, the email, the pickup window, the maximum issue length, the copy count, duplicate issues and the per-reader issue limit before the request reaches the desk.
 - A librarian can publish titles, adjust the library identity/policy, approve or decline requests, issue physical or digital copies for a fixed period, record returns, renew issues and export the issue register as CSV. Readers see the same records under **My Issues**.
@@ -158,7 +163,7 @@
 
 ### Modern bestsellers spotlight
 - The bottom of the premium page previews popular modern titles that still have no supplied reader copy: *Rich Dad Poor Dad*, *The 7 Habits of Highly Effective People* and *How to Win Friends and Influence People*.
-- These works are **still in copyright**, so the app stores metadata and a cover reference only. It does **not** bundle or fetch their full text.
+- These works are **still in copyright**, so the app stores metadata only and paints a generated cover plate. It does **not** bundle or fetch their full text.
 - Each spotlight card is labelled *Copyrighted / Preview only* and links to an Open Library record so readers can find a licensed copy. The rest of the premium page is fully readable.
 
 ### Local backend (optional)
@@ -412,7 +417,7 @@ assets/                    Optimized logo, favicon, PWA icons
 assets/academic/           Academic shelf jackets (generated SVG covers)
 assets/academic/books/     Bundled question papers, unit notes and mathematics ebooks
 assets/premium/            User-supplied premium PDF reader editions
-assets/library/            Free bundled reader editions (history, classics, crime, comics and midlife) and their jackets
+assets/library/            Free bundled reader editions (history, classics, crime, comics text and midlife) and their jackets
 assets/text/               Bundled gzipped Hindi texts + manifest.json (instant, offline)
 api/text.js                Same-origin Vercel text proxy for CORS-blocked book hosts
 sw.js                      Offline app-shell/runtime worker

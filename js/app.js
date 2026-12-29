@@ -77,6 +77,62 @@
     return hash;
   };
 
+  // Only locally generated, identity-free SVG jackets may be shown. Remote
+  // Gutenberg/OpenLibrary/Archive artwork and legacy JPG covers can carry
+  // creator names and portraits, so they fall back to the generated plate.
+  const CLEAN_COVER_PATTERN = /^assets\/(?:library|premium|academic)\/covers\/[A-Za-z0-9._-]+\.svg$/;
+  const cleanCoverUrl = (value) => {
+    const raw = String(value || "").trim();
+    return CLEAN_COVER_PATTERN.test(raw) ? raw : "";
+  };
+  const scrubNameList = (text, names) => {
+    let output = String(text || "");
+    for (const name of names) {
+      if (!name || name.length < 2) continue;
+      const variants = new Set([name]);
+      const tokens = name.split(/\s+/).filter((token) => token.length >= 3
+        && !/^(?:the|and|for|with|von|van|der|den|del|della|de|la|le|dr|mr|mrs|ms|sir|lady|jr|sr|ii|iii)$/i.test(token));
+      if (tokens.length > 1) variants.add(tokens[tokens.length - 1]);
+      for (const variant of variants) {
+        const escaped = variant.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        output = output.replace(new RegExp(`\\b${escaped}(?:['’]s)?\\b`, "gi"), " ");
+      }
+    }
+    return output.replace(/\s+([,;:.!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "").trim();
+  };
+
+  /**
+   * Remove creator identity and remote artwork from any book record, including
+   * legacy localStorage snapshots and server responses, before it is rendered.
+   */
+  const identitySafeBook = (book) => {
+    if (!book || typeof book !== "object") return book;
+    const names = new Set();
+    [book.author, ...(Array.isArray(book.authors) ? book.authors : [])].forEach((name) => {
+      const clean = String(name || "").trim();
+      if (clean.length >= 2) names.add(clean);
+    });
+    const next = { ...book };
+    delete next.author;
+    delete next.authors;
+    const list = [...names];
+    if (list.length) {
+      for (const field of ["title", "subtitle", "summary", "category"]) {
+        if (typeof next[field] === "string") {
+          const cleaned = scrubNameList(next[field], list);
+          if (field === "title") next.title = cleaned || "Untitled";
+          else if (field === "summary") next.summary = cleaned || "A public-domain title available through ScholarScroll.";
+          else next[field] = cleaned;
+        }
+      }
+      if (Array.isArray(next.subjects)) {
+        next.subjects = next.subjects.map((subject) => scrubNameList(subject, list)).filter(Boolean);
+      }
+    }
+    next.coverUrl = cleanCoverUrl(next.coverUrl);
+    return next;
+  };
+
   /**
    * Normalize an optional public base URL used by certificate QR codes. A phone
    * cannot open 127.0.0.1, so a LAN or hosted URL is the only way a scan can
@@ -1069,17 +1125,17 @@
 
     getBookFromState(state, key) {
       const direct = state.catalogRecords[key] || state.customBooks.find((book) => book.key === key);
-      if (direct) return direct;
+      if (direct) return identitySafeBook(direct);
       for (const user of this.config.users) {
         const snapshot = state.readingActivity?.[user.id]?.[key]?.book
           || state.savedBookRecords?.[user.id]?.[key];
-        if (snapshot) return snapshot;
+        if (snapshot) return identitySafeBook(snapshot);
       }
       return null;
     }
 
     snapshot(book) {
-      return book && typeof book === "object" ? clone(book) : null;
+      return book && typeof book === "object" ? clone(identitySafeBook(book)) : null;
     }
 
     addCustomBook(book) {
@@ -1113,7 +1169,7 @@
       return [...new Map([
         ...(window.LibraryAcademic?.books || []),
         ...(this.state.academicBooks || [])
-      ].map((book) => [book.key, book])).values()];
+      ].map((book) => [book.key, identitySafeBook(book)])).values()];
     }
 
     academicBook(bookKey) {
@@ -1836,7 +1892,7 @@
             bookSnapshots: evidenceBookKeys
               .map((key) => this.getBookFromState(state, key) || state.readingActivity[userId][key]?.book)
               .filter(Boolean)
-              .map((item) => ({ key: item.key, title: item.title, author: item.author }))
+              .map((item) => ({ key: item.key, title: item.title }))
           };
           state.achievements.push(record);
           certificate = record;
@@ -1865,7 +1921,7 @@
           bookSnapshots: stored.bookSnapshots || (stored.evidenceBookKeys || [])
             .map((key) => this.getBook(key))
             .filter(Boolean)
-            .map((item) => ({ key: item.key, title: item.title, author: item.author }))
+            .map((item) => ({ key: item.key, title: item.title }))
         }
         : null;
       return { count: completed.length, achievement };
@@ -2685,7 +2741,7 @@
         academic: { title: "Academic Library · ScholarScroll", description: "Course textbooks for CSE, cyber security, data science, AI, ML, IoT, mathematics and physics with real shelf availability, issue periods and a librarian-managed circulation desk.", public: true, sidebar: "academic", header: "academic", render: () => this.renderAcademic() },
         "academic-desk": { title: "Librarian Desk · ScholarScroll", description: "Publish academic books, approve issue requests, record returns and manage overdue fines.", auth: true, role: "admin", sidebar: "academic", header: "academic", render: () => this.renderAcademicDesk() },
         premium: { title: "Premium Books · ScholarScroll", description: "A curated members' shelf of public-domain classics and supplied reader editions with a 2-week single-book pass, 1-month Complete Premium or 1-year Complete Premium.", public: true, sidebar: "premium", header: "premium", render: () => this.renderPremium() },
-        hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
+        hindi: { title: "हिंदी पुस्तकालय · ScholarScroll", description: "हिंदी साहित्य, भगवद्गीता, रामायण, महाभारत, पुराण, नीति, भक्ति, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक का मुफ़्त संग्रह।", public: true, sidebar: "hindi", header: "hindi", render: () => this.renderHindi() },
         dashboard: { title: "My Library · ScholarScroll", description: "Your reading history, streak badges, certificates and recommendations.", auth: true, role: "student", sidebar: "dashboard", header: "dashboard", render: () => this.renderDashboard() },
         bookmarks: { title: "Saved Books · ScholarScroll", description: "Your personal saved-book collection.", auth: true, sidebar: "bookmarks", header: null, render: () => this.renderBookmarks() },
         settings: { title: "Settings · ScholarScroll", description: "Profile, reader preferences and local data controls.", auth: true, sidebar: "settings", header: null, render: () => this.renderSettings() },
@@ -3304,7 +3360,8 @@
       return combined
         .filter((book) => (
           book.title.toLowerCase().includes(normalizedQuery)
-          || book.author.toLowerCase().includes(normalizedQuery)
+          || (book.subtitle || "").toLowerCase().includes(normalizedQuery)
+          || (book.category || "").toLowerCase().includes(normalizedQuery)
         ))
         .filter((book) => {
           if (seen.has(book.key)) return false;
@@ -3335,7 +3392,7 @@
                 ${cover ? `<img data-cover-image data-cover-srcs="${escapeHTML(JSON.stringify(covers))}" src="${escapeHTML(cover)}" alt="" loading="lazy">` : ""}
                 <i data-cover-fallback ${cover ? "hidden" : ""}>${escapeHTML(book.title.charAt(0))}</i>
               </span>
-              <span class="suggestion-copy"><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)}</small></span>
+              <span class="suggestion-copy"><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.category || book.readingTime || "Library edition")}</small></span>
               <span class="suggestion-source">${source}</span>
             </button>
           </li>
@@ -3418,6 +3475,107 @@
       this.renderChrome();
     }
 
+    /**
+     * Build a lightweight interest profile from the signed-in reader's own
+     * history and saved shelf: genres/tracks, categories and subject terms.
+     */
+    readerInterestProfile() {
+      const user = this.store.currentUser;
+      const profile = { tracks: new Map(), categories: new Map(), terms: new Map(), total: 0 };
+      if (!user) return profile;
+
+      const bump = (map, key, amount) => {
+        const cleanKey = String(key || "").trim().toLowerCase();
+        if (!cleanKey || cleanKey === "other" || cleanKey === "library") return;
+        map.set(cleanKey, (map.get(cleanKey) || 0) + amount);
+      };
+      const addBook = (book, weight) => {
+        if (!book || !weight) return;
+        const tracks = Array.isArray(book.readingTracks) && book.readingTracks.length
+          ? book.readingTracks
+          : [this.trackKeyForGrouping(book)];
+        tracks.forEach((track) => bump(profile.tracks, track, weight));
+        bump(profile.categories, book.category, weight * 1.4);
+        const terms = new Set();
+        (Array.isArray(book.subjects) ? book.subjects : []).forEach((subject) => {
+          String(subject).toLowerCase().split(/[^a-z0-9]+/).forEach((word) => {
+            if (word.length >= 4 && !["with", "from", "that", "this", "into", "their", "about"].includes(word)) {
+              terms.add(word);
+            }
+          });
+        });
+        terms.forEach((term) => bump(profile.terms, term, weight * 0.35));
+        profile.total += weight;
+      };
+
+      const activity = this.store.state.readingActivity?.[user.id] || {};
+      const historyKeys = new Set();
+      Object.entries(activity).forEach(([key, entry]) => {
+        if (!entry || typeof entry !== "object") return;
+        const book = this.store.getBook(key) || entry.book;
+        if (!book) return;
+        historyKeys.add(key);
+        const progress = Math.max(0, Math.min(100, Number(entry.progress) || 0));
+        let weight = 1 + (progress / 100) * 1.5;
+        if (entry.completedAt) weight += 1.5;
+        const saved = this.store.savedKeys(user.id).includes(key);
+        if (saved) weight += 0.6;
+        addBook(book, weight);
+      });
+      this.store.savedBookList(user.id).forEach((book) => {
+        if (book?.key && !historyKeys.has(book.key)) addBook(book, 1.2);
+      });
+      return profile;
+    }
+
+    /**
+     * Affinity of a candidate for the reader's profile. Matches on reading
+     * tracks, category and subject terms, with tracks weighted highest.
+     */
+    surpriseAffinity(book, profile) {
+      if (!book || !profile.total) return 0;
+      const tracks = Array.isArray(book.readingTracks) && book.readingTracks.length
+        ? book.readingTracks
+        : [this.trackKeyForGrouping(book)];
+      let score = 0;
+      tracks.forEach((track) => {
+        score += (profile.tracks.get(String(track || "").toLowerCase()) || 0) * 1.5;
+      });
+      score += profile.categories.get(String(book.category || "").trim().toLowerCase()) || 0;
+      const terms = new Set();
+      (Array.isArray(book.subjects) ? book.subjects : []).forEach((subject) => {
+        String(subject).toLowerCase().split(/[^a-z0-9]+/).forEach((word) => {
+          if (word.length >= 4) terms.add(word);
+        });
+      });
+      terms.forEach((term) => {
+        score += profile.terms.get(term) || 0;
+      });
+      return score;
+    }
+
+    /**
+     * Pick a weighted-random book from `candidates` using the reader profile.
+     * The baseline weight keeps room for discovery; a category bonus focuses
+     * the pick on genres the reader already returns to.
+     */
+    pickPersonalizedSurprise(candidates, profile) {
+      if (!candidates.length) return null;
+      if (!profile.total) return candidates[Math.floor(Math.random() * candidates.length)];
+      const weights = candidates.map((book) => {
+        const affinity = Math.max(0, this.surpriseAffinity(book, profile));
+        const lastPenalty = book.key === this.lastSurpriseKey && candidates.length > 1 ? 0.15 : 1;
+        return (1 + Math.min(affinity, 40) * 2.5) * lastPenalty;
+      });
+      const total = weights.reduce((sum, value) => sum + value, 0);
+      let cursor = Math.random() * total;
+      for (let index = 0; index < candidates.length; index += 1) {
+        cursor -= weights[index];
+        if (cursor <= 0) return candidates[index];
+      }
+      return candidates[candidates.length - 1];
+    }
+
     surpriseMe() {
       const pool = this.uniqueBooks([
         ...(Config.CATALOG_EXTRA_BOOKS || []),
@@ -3430,7 +3588,16 @@
         this.toast.show("The shelves are still arriving. Try again in a moment.", "warning", 3200);
         return;
       }
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const profile = this.readerInterestProfile();
+      const user = this.store.currentUser;
+      const activity = user ? (this.store.state.readingActivity?.[user.id] || {}) : {};
+      const savedKeys = user ? new Set(this.store.savedKeys(user.id)) : new Set();
+      // Prefer undiscovered titles: unread and unsaved, then unread, then all.
+      const fresh = pool.filter((book) => !activity[book.key] && !savedKeys.has(book.key));
+      const unread = pool.filter((book) => !activity[book.key]);
+      const candidates = fresh.length ? fresh : (unread.length ? unread : pool);
+      const pick = this.pickPersonalizedSurprise(candidates, profile);
+      this.lastSurpriseKey = pick.key;
       this.openBookDetails(pick.key);
     }
 
@@ -3582,7 +3749,7 @@
     updateDocumentMeta(route, book = null) {
       document.title = book ? `${book.title} · ScholarScroll` : route.title;
       const description = book
-        ? `Read ${book.title} by ${book.author} in ScholarScroll, the online student library.`
+        ? `Read ${book.title} in ScholarScroll, the online student library.`
         : route.description;
       const setMeta = (selector, value) => {
         const element = document.head.querySelector(selector);
@@ -3604,11 +3771,9 @@
           "@context": "https://schema.org",
           "@type": "Book",
           name: book.title,
-          author: { "@type": "Person", name: book.author },
           inLanguage: book.languages?.[0] || "en",
           isAccessibleForFree: true,
-          url: window.location.href,
-          publisher: { "@type": "Organization", name: "Project Gutenberg" }
+          url: window.location.href
         } : {
           "@context": "https://schema.org",
           "@type": "WebSite",
@@ -3663,7 +3828,9 @@
     }
 
     indexBooks(books) {
-      books.forEach((book) => this.bookIndex.set(book.key, book));
+      books.forEach((book) => {
+        if (book?.key) this.bookIndex.set(book.key, identitySafeBook(book));
+      });
     }
 
     findBook(key) {
@@ -3675,7 +3842,7 @@
         const raw = JSON.parse(window.localStorage.getItem(this.catalogCacheKey) || "null");
         if (!raw || typeof raw !== "object") return false;
         const valid = (list) => Array.isArray(list)
-          ? list.filter((book) => book && book.key && book.title && book.author)
+          ? list.filter((book) => book && book.key && book.title).map((book) => identitySafeBook(book))
           : [];
         const popular = valid(raw.popular);
         const newest = valid(raw.newest);
@@ -3901,7 +4068,7 @@
       ];
       if (!needle) return extras;
       return extras.filter((book) => [
-        book.title, book.subtitle, book.author, book.category, book.summary,
+        book.title, book.subtitle, book.category, book.summary,
         ...(book.subjects || [])
       ].join(" ").toLowerCase().includes(needle));
     }
@@ -6039,7 +6206,7 @@
       this.modal.open(`
         <div class="live-book-detail">
           <div class="detail-cover-wrap">${this.coverMarkup(book, "detail-live-cover")}</div>
-          <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.author)}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser && !this.isOwnerUser() ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
+          <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.subtitle || displayCategory)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} ${pluralize(Number(book.pages), "page")}` : ""}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser && !this.isOwnerUser() ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
         </div>
       `);
     }
@@ -6065,7 +6232,6 @@
       const data = new FormData(form);
       const file = data.get("pdf");
       const title = normalizeText(data.get("title"));
-      const author = normalizeText(data.get("author")) || "Local author";
       const status = form.querySelector("[data-upload-status]");
       const submit = form.querySelector("button[type='submit']");
 
@@ -6085,7 +6251,6 @@
           id: key,
           source: "custom",
           title,
-          author,
           category: "Secure uploads",
           summary: normalizeText(data.get("description")) || "A private PDF supplied by a ScholarScroll administrator.",
           coverUrl: "",
@@ -6240,7 +6405,7 @@
         .filter(Boolean);
       return `
         <section class="store-section hindi-teaser-section">
-          <header class="store-section-heading"><div><span>हिंदी पुस्तकालय</span><h2>हिंदी की अमर कृतियाँ</h2><p>गीता, रामायण, महाभारत, पुराण, चाणक्य, कबीर, प्रेमचंद के साथ आयुर्वेद, योग, इतिहास, विज्ञान और नाटक — मुफ़्त और खुला।</p></div><a href="#hindi" data-route-link>पूरा संग्रह →</a></header>
+          <header class="store-section-heading"><div><span>हिंदी पुस्तकालय</span><h2>हिंदी की अमर कृतियाँ</h2><p>गीता, रामायण, महाभारत, पुराण, नीति, भक्ति, आयुर्वेद, योग, इतिहास, विज्ञान और नाटक — मुफ़्त और खुला।</p></div><a href="#hindi" data-route-link>पूरा संग्रह →</a></header>
           <div class="hindi-mini-grid">${picks.map((book) => this.hindiMiniCard(book)).join("")}</div>
         </section>
       `;
@@ -6391,13 +6556,13 @@
         <div class="no-results-card">
           <div class="no-results-art" aria-hidden="true"><span>📚</span><span class="no-results-spark">✦</span></div>
           <h2>Oops! It seems that the book you are searching for is not here</h2>
-          <p class="no-results-lede">We looked across Project Gutenberg and our bundled shelves for <strong>“${escapeHTML(query)}”</strong>, but nothing matched. Try a shorter title or the author's name.</p>
+          <p class="no-results-lede">We looked across Project Gutenberg and our bundled shelves for <strong>“${escapeHTML(query)}”</strong>, but nothing matched. Try a shorter title, a subject or a genre.</p>
           <form class="search-feedback-form" data-form="search-feedback" novalidate>
             <input type="hidden" name="query" value="${escapeHTML(query)}">
             <p class="feedback-kicker">Optional feedback · helps us stock the next shelf</p>
             <label class="feedback-field">
-              <span>Tell us the book name (along with the author) you are searching for, and we will try to make it available for you for the next time.</span>
-              <textarea name="book" rows="2" placeholder="Book name — Author"></textarea>
+              <span>Tell us the book name or subject you are searching for, and we will try to make it available for you next time.</span>
+              <textarea name="book" rows="2" placeholder="Book name or subject"></textarea>
             </label>
             <label class="feedback-field">
               <span>Kindly share us any improvement ideas for the website.</span>
@@ -6439,7 +6604,7 @@
             ${this.store.currentUser ? `<button class="bookmark-button ${saved ? "active" : ""}" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}" aria-label="${saved ? "Remove" : "Save"} ${escapeHTML(book.title)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg></button>` : ""}
             <span class="reader-format ${book.reader ? "ready" : ""}">${book.reader?.engine === "pdf" ? "PDF" : book.reader ? "TEXT" : "METADATA"}</span>
           </div>
-          <div class="live-book-copy"><span>${escapeHTML(category)}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><div><small>${escapeHTML(meta)}</small>${action}</div></div>
+          <div class="live-book-copy"><span>${escapeHTML(category)}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.subtitle || "Public-domain edition")}</p><div><small>${escapeHTML(meta)}</small>${action}</div></div>
         </article>
       `;
     }
@@ -6461,7 +6626,7 @@
       const sources = this.coverSources(book);
       const title = book.title || "Untitled";
       const shortTitle = title.split(/\s+/).slice(0, 5).join(" ");
-      const author = book.author || "Public domain";
+      const editionLine = book.premium ? "Premium reader edition" : book.hindi ? "हिंदी संस्करण" : "Public-domain edition";
       const hue = coverHue(book.key || title);
       return `
         <span class="cover-frame">
@@ -6471,7 +6636,7 @@
               <span class="cover-plate-ornament" aria-hidden="true"><i></i><b>S</b><i></i></span>
               <strong>${escapeHTML(shortTitle)}</strong>
               <span class="cover-plate-rule" aria-hidden="true"></span>
-              <em>${escapeHTML(author)}</em>
+              <em>${escapeHTML(editionLine)}</em>
             </span>
           </span>
           ${sources.length ? `<img class="${className} cover-plate-image" data-cover-image data-cover-srcs="${escapeHTML(JSON.stringify(sources))}" src="${escapeHTML(sources[0])}" alt="Cover of ${escapeHTML(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}
@@ -6489,30 +6654,11 @@
      * list on error. Bundled assets stay same-origin.
      */
     coverSources(book) {
-      const raw = String(book.coverUrl || "").trim();
-      const sources = [];
-      if (/^assets\//i.test(raw)) return [raw];
-      const direct = safeUrl(raw);
-      if (direct) {
-        // www.gutenberg.org answers many cover requests with 503 while the
-        // official pglaf mirror serves the same artwork, so try the mirror
-        // first for live catalog results and keep the origin as a backup.
-        const mirror = direct.replace(
-          /^https:\/\/(?:www\.)?gutenberg\.org\/cache\/epub\//i,
-          "https://gutenberg.pglaf.org/cache/epub/"
-        );
-        if (mirror !== direct) sources.push(mirror);
-        sources.push(direct);
-      }
-      // Gutendex omits image/jpeg for some records even though Gutenberg still
-      // publishes a cover for that ID. Deriving the mirror URL keeps covers on
-      // search results instead of falling back to the generated plate.
-      const id = Number(book.id);
-      if (book.source === "gutendex" && Number.isInteger(id) && id > 0) {
-        const derived = `https://gutenberg.pglaf.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
-        if (!sources.includes(derived)) sources.push(derived);
-      }
-      return sources;
+      // Only locally generated, identity-free SVG jackets are shown. Legacy JPG
+      // files and remote cover art can carry creator names or portraits, so
+      // everything else uses the built-in generated cover plate.
+      const raw = cleanCoverUrl(book?.coverUrl);
+      return raw ? [raw] : [];
     }
 
     renderDashboard() {
@@ -6561,7 +6707,7 @@
               ${this.readingTrackMiniList()}
               <section class="dashboard-section"><header class="section-heading"><h2>New public-domain books</h2><span>Live</span></header><div class="special-list">${this.catalog.loadingNewest ? this.loadingCards(3) : this.catalog.newest.slice(0, 4).map((book) => this.listBookCard(book)).join("")}</div></section>
               <section class="dashboard-section premium-teaser"><header class="section-heading"><h2>Premium shelf</h2><a href="#premium" data-route-link>Open</a></header><p class="dashboard-note">${premiumTotal} curated ${pluralize(premiumTotal, "title")} · 2-week single-book pass, 1-month or 1-year Complete Premium.</p><a class="button button-secondary button-small" href="#premium" data-route-link>Visit premium books</a></section>
-              <section class="dashboard-section hindi-teaser"><header class="section-heading"><h2>हिंदी पुस्तकालय</h2><a href="#hindi" data-route-link>खोलें</a></header><p class="dashboard-note">गीता, रामायण, महाभारत, पुराण, कबीर और प्रेमचंद — ${(Config.HINDI_BOOKS || []).length} मुफ़्त हिंदी कृतियाँ।</p><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी में पढ़ें</a></section>
+              <section class="dashboard-section hindi-teaser"><header class="section-heading"><h2>हिंदी पुस्तकालय</h2><a href="#hindi" data-route-link>खोलें</a></header><p class="dashboard-note">गीता, रामायण, महाभारत, पुराण, नीति और भक्ति — ${(Config.HINDI_BOOKS || []).length} मुफ़्त हिंदी कृतियाँ।</p><a class="button button-secondary button-small" href="#hindi" data-route-link>हिंदी में पढ़ें</a></section>
               <section class="dashboard-section"><header class="section-heading"><h2>Your saved books</h2><a href="#bookmarks" data-route-link>Open</a></header><p class="dashboard-note">${saved.length} saved ${pluralize(saved.length, "title")} · Notes and reader positions are stored on this device.</p></section>
             </aside>
           </div>
@@ -6577,7 +6723,7 @@
           ${quotes.map((quote) => `
             <figure class="quote-card">
               <blockquote>${escapeHTML(quote.text)}</blockquote>
-              <figcaption><span>${escapeHTML(quote.author)}</span></figcaption>
+              <figcaption><span>ScholarScroll reading note</span></figcaption>
             </figure>
           `).join("")}
         </div>
@@ -6594,7 +6740,7 @@
       return `
         <section class="continue-card">
           <div class="continue-cover">${this.coverMarkup(book, "continue-cover-image")}</div>
-          <div class="continue-copy"><span class="page-kicker">Continue reading</span><h2>${escapeHTML(book.title)}</h2><p>${escapeHTML(book.author)} · ${escapeHTML(book.category || "Library")}</p><div class="reading-progress"><div class="progress-label"><span>Saved progress</span><span>${progress}%</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div></div></div>
+          <div class="continue-copy"><span class="page-kicker">Continue reading</span><h2>${escapeHTML(book.title)}</h2><p>${escapeHTML(book.category || "Library")}${book.pages ? ` · ${Number(book.pages).toLocaleString()} ${pluralize(Number(book.pages), "page")}` : ""}</p><div class="reading-progress"><div class="progress-label"><span>Saved progress</span><span>${progress}%</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div></div></div>
           <button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">Resume</button>
         </section>
       `;
@@ -6647,15 +6793,15 @@
 
     previousReadingCard({ book, activity }) {
       const progress = Math.max(0, Math.min(100, Number(activity.progress) || (activity.completedAt ? 100 : 0)));
-      return `<article class="reading-card"><button class="cover-button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "reading-cover")}</button><div class="reading-copy"><span class="book-category">${escapeHTML(book.category || "Library")}</span><strong class="book-name">${escapeHTML(book.title)}</strong><span class="book-author">${escapeHTML(book.author)}</span><div class="reading-progress"><div class="progress-label"><span>${activity.completedAt ? "Completed" : "In progress"}</span><span>${progress}%</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div></div></div></article>`;
+      return `<article class="reading-card"><button class="cover-button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "reading-cover")}</button><div class="reading-copy"><span class="book-category">${escapeHTML(book.category || "Library")}</span><strong class="book-name">${escapeHTML(book.title)}</strong><span class="book-author">${escapeHTML(book.category || "Library edition")}</span><div class="reading-progress"><div class="progress-label"><span>${activity.completedAt ? "Completed" : "In progress"}</span><span>${progress}%</span></div><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div></div></div></article>`;
     }
 
     compactBookCard(book) {
-      return `<article class="new-book-card"><div class="new-cover-stage"><button class="cover-button" type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "new-cover")}</button></div><strong class="book-name">${escapeHTML(book.title)}</strong><span class="book-author">${escapeHTML(book.author)}</span></article>`;
+      return `<article class="new-book-card"><div class="new-cover-stage"><button class="cover-button" type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "new-cover")}</button></div><strong class="book-name">${escapeHTML(book.title)}</strong><span class="book-author">${escapeHTML(book.category || "Public-domain edition")}</span></article>`;
     }
 
     listBookCard(book) {
-      return `<article class="special-card"><button class="cover-button" type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "special-cover")}</button><div class="special-copy"><span>New archive entry</span><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.author)}</small></div><button class="round-action" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>→</button></article>`;
+      return `<article class="special-card"><button class="cover-button" type="button" data-action="view-book" data-book-key="${escapeHTML(book.key)}">${this.coverMarkup(book, "special-cover")}</button><div class="special-copy"><span>New archive entry</span><strong>${escapeHTML(book.title)}</strong><small>${escapeHTML(book.category || "Public-domain edition")}</small></div><button class="round-action" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>→</button></article>`;
     }
 
     challengeCard(challenge) {
@@ -6682,7 +6828,7 @@
             <div class="hindi-hero-copy">
               <p class="page-kicker">हिंदी पुस्तकालय · मुफ़्त और खुला</p>
               <h1>हिंदी की अमर कृतियाँ</h1>
-              <p class="hindi-lede">भगवद्गीता, रामायण, महाभारत और पुराणों से लेकर चाणक्य नीति, कबीर, सूरदास, प्रेमचंद, आयुर्वेद, योग, इतिहास, विज्ञान, नाटक और आत्मकथा तक — एक ही जगह, बिना शुल्क। पाठ सार्वजनिक स्रोतों और परियोजना स्वामी द्वारा उपलब्ध कराए गए संस्करणों से आते हैं।</p>
+              <p class="hindi-lede">भगवद्गीता, रामायण, महाभारत और पुराणों से लेकर नीति, भक्ति, आयुर्वेद, योग, इतिहास, विज्ञान, नाटक और आत्मकथा तक — एक ही जगह, बिना शुल्क। पाठ सार्वजनिक स्रोतों और परियोजना स्वामी द्वारा उपलब्ध कराए गए संस्करणों से आते हैं।</p>
               <div class="hindi-hero-actions">
                 ${this.store.currentUser
                   ? `<a class="button" href="#catalog" data-route-link>अंग्रेज़ी कैटलॉग</a>`
@@ -6725,7 +6871,7 @@
           <div class="hindi-card-body">
             <span class="hindi-kicker">${escapeHTML(book.category)}${premium ? " · प्रीमियम" : ""}</span>
             <h2>${escapeHTML(book.title)}</h2>
-            <p class="hindi-author">${escapeHTML(book.author)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} पृष्ठ` : ""}</p>
+            <p class="hindi-author">${book.pages ? `${Number(book.pages).toLocaleString()} पृष्ठ` : "सार्वजनिक डोमेन"}</p>
             <p class="hindi-summary">${escapeHTML(book.summary)}</p>
             <div class="hindi-actions">
               ${canRead
@@ -6745,7 +6891,7 @@
         <a class="hindi-mini" href="#hindi" data-route-link>
           <span>${escapeHTML(book.category)}</span>
           <strong>${escapeHTML(book.title)}</strong>
-          <small>${escapeHTML(book.author)}</small>
+          <small>${escapeHTML(book.category)}</small>
         </a>
       `;
     }
@@ -6903,7 +7049,7 @@
             <span class="book-category">${escapeHTML(book.category)}</span>
             <h3>${escapeHTML(book.title)}</h3>
             ${book.subtitle ? `<p class="premium-spotlight-subtitle">${escapeHTML(book.subtitle)}</p>` : ""}
-            <p class="premium-author">${escapeHTML(book.author)}</p>
+            <p class="premium-author">${escapeHTML(book.category)}</p>
             <p class="premium-summary">${escapeHTML(book.summary)}</p>
             <div class="premium-card-actions">
               <small>Full text not supplied</small>
@@ -6950,7 +7096,7 @@
           <div class="premium-card-body">
             <span class="book-category">${escapeHTML(book.categoryEn || book.category)}</span>
             <h2>${escapeHTML(book.title)}</h2>
-            <p class="premium-author">${escapeHTML(book.author)}</p>
+            <p class="premium-author">${escapeHTML(edition)}</p>
             <p class="premium-summary">${escapeHTML(book.summary)}</p>
             <div class="premium-card-actions">
               <small>${book.pages ? `${book.pages} pages · ` : ""}${needsBackend ? "PDF served by the backend" : includedLabel}</small>
@@ -7158,7 +7304,7 @@
           <div class="academic-card-body">
             <span class="academic-subject-tag">${escapeHTML(book.category)}</span>
             <button class="academic-title-button" type="button" data-action="view-academic" data-book-key="${escapeHTML(book.key)}">${escapeHTML(book.title)}</button>
-            <p class="academic-author">${escapeHTML(book.author)}</p>
+            <p class="academic-author">${escapeHTML(book.edition || "Library edition")}</p>
             <p class="academic-summary">${escapeHTML(book.summary || "A course reference title in the academic collection.")}</p>
             <details class="academic-disclosure">
               <summary><span>Details</span><small>Edition, ISBN, shelf &amp; issue terms</small></summary>
@@ -7340,7 +7486,7 @@
       const book = this.store.academicBook(loan.bookKey);
       const status = data?.loanStatus(loan, profile) || { key: "unknown", label: "Unknown", fine: 0, overdueDays: 0 };
       const due = loan.status === "active" && loan.dueAt ? `Due ${formatDate(loan.dueAt)}` : loan.status === "requested" ? "Awaiting librarian approval" : loan.status === "returned" ? `Returned ${formatDate(loan.returnedAt)}` : "Closed";
-      const coverBook = book || { key: loan.bookKey, title: loan.bookTitle || "Academic title", author: "" };
+      const coverBook = book || { key: loan.bookKey, title: loan.bookTitle || "Academic title" };
       return `
         <article class="academic-loan-card academic-loan-${status.key}">
           <div class="academic-loan-cover">${this.coverMarkup(coverBook, "academic-cover-image")}</div>
@@ -7468,7 +7614,6 @@
               <header><p class="page-kicker">Catalogue</p><h2>Publish an academic title</h2><p>Physical copies get a shelf code and copy count. Digital titles need an https PDF or open-access link.</p></header>
               <div class="academic-form-grid">
                 <label>Title<input class="form-control" name="title" maxlength="160" required></label>
-                <label>Author<input class="form-control" name="author" maxlength="140" required></label>
                 <label>Edition<input class="form-control" name="edition" maxlength="40" placeholder="2nd edition"></label>
                 <label>ISBN<input class="form-control" name="isbn" maxlength="17" placeholder="978-0-00-000000-0"></label>
                 <label>Subject<select class="form-control" name="category">${data.subjects.filter((subject) => subject.key !== "all").map((subject) => `<option value="${escapeHTML(subject.key)}">${escapeHTML(subject.label)}</option>`).join("")}</select></label>
@@ -7588,7 +7733,7 @@
           <div class="academic-detail-copy">
             <p class="page-kicker">${escapeHTML(book.category)} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
             <h2 id="dialog-title">${escapeHTML(book.title)}</h2>
-            <p class="detail-byline">${escapeHTML(book.author)}</p>
+            <p class="detail-byline">${escapeHTML(book.edition || "Library edition")} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
             <p class="detail-summary">${escapeHTML(book.summary || "A course reference title in the academic collection.")}</p>
             ${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}
             <dl class="academic-detail-meta">
@@ -7678,7 +7823,7 @@
             <div>
               <p class="page-kicker">Academic issue request</p>
               <h2 id="dialog-title">${escapeHTML(book.title)}</h2>
-              <p class="detail-byline">${escapeHTML(book.author)} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
+              <p class="detail-byline">${escapeHTML(book.edition || "Library edition")} · ${escapeHTML(book.shelf || "Academic shelf")}</p>
               <p class="academic-request-availability academic-availability-${summary.state}">${escapeHTML(data.availabilityLabel(book, summary))}</p>
               <p class="academic-request-member">Connected to ${escapeHTML(profile.name)} · ${escapeHTML(member.libraryCode)}</p>
             </div>
@@ -7928,7 +8073,7 @@
       if (errorBox) errorBox.innerHTML = "";
       if (this.backend?.available) {
         try {
-          await this.backend.publishAcademicBook(result.book);
+          await this.backend.publishAcademicBook({ ...result.book, author: "Library desk" });
         } catch (error) {
           this.toast.show(error.message || "Published locally; the server could not store the title.", "warning", 6500);
         }
@@ -8925,7 +9070,6 @@
               <h2>Upload a custom PDF</h2>
               <p>No raw file link is created. The selected ArrayBuffer is written to IndexedDB.</p>
               <label>Book title<input class="form-control" name="title" maxlength="120" required></label>
-              <label>Author<input class="form-control" name="author" maxlength="100"></label>
               <label>Description<textarea class="form-control" name="description" maxlength="500"></textarea></label>
               <label class="file-control">PDF file<input name="pdf" type="file" accept="application/pdf,.pdf" required></label>
               <span class="upload-status" data-upload-status>Maximum file size: 50 MB</span>
@@ -8944,7 +9088,7 @@
       return `
         <article class="admin-book-card">
           <div class="admin-book-cover">${this.coverMarkup(book, "admin-cover")}</div>
-          <div class="admin-book-copy"><span class="page-kicker">${escapeHTML(book.category || "Secure uploads")}</span><h3>${escapeHTML(book.title)}</h3><p>${escapeHTML(book.author)}</p><small>Uploaded ${formatDate(book.uploadedAt)} · IndexedDB</small></div>
+          <div class="admin-book-copy"><span class="page-kicker">${escapeHTML(book.category || "Secure uploads")}</span><h3>${escapeHTML(book.title)}</h3><p>Local PDF edition</p><small>Uploaded ${formatDate(book.uploadedAt)} · IndexedDB</small></div>
           <div class="admin-book-actions"><button class="button button-secondary button-small" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}">Open</button><button class="button button-danger button-small" type="button" data-action="delete-custom-book" data-book-key="${escapeHTML(book.key)}">Delete</button></div>
         </article>
       `;
@@ -8956,7 +9100,7 @@
           <header class="page-intro"><div><p class="page-kicker">About</p><h1>A calmer way to read the classics</h1><p>ScholarScroll is a student-built library for public-domain books. It combines live catalog discovery, a free Hindi classics shelf and a distraction-free reader with progress tracking.</p></div></header>
           <div class="prose-grid">
             <article class="prose-card"><h2>What it does</h2><p>Search Project Gutenberg's live catalog through Gutendex, read available text editions in a protected reader, keep private notes and bookmarks, and store documents for offline reading. This site does not store the whole Gutenberg catalog; book details and texts are fetched on demand.</p></article>
-            <article class="prose-card"><h2>हिंदी पुस्तकालय</h2><p>भगवद्गीता, रामायण, महाभारत, पुराण, चाणक्य नीति, कबीर, सूरदास और प्रेमचंद सहित बीस सार्वजनिक-डोमेन हिंदी कृतियाँ — बिना शुल्क पढ़ें। पाठ Internet Archive से आते हैं और स्थानीय सर्वर उन्हें कैश करता है।</p></article>
+            <article class="prose-card"><h2>हिंदी पुस्तकालय</h2><p>भगवद्गीता, रामायण, महाभारत, पुराण, नीति, भक्ति, आयुर्वेद और इतिहास सहित सार्वजनिक-डोमेन हिंदी कृतियाँ — बिना शुल्क पढ़ें। पाठ Internet Archive से आते हैं और स्थानीय सर्वर उन्हें कैश करता है।</p></article>
             <article class="prose-card"><h2>Reading streaks &amp; badges</h2><p>Every day you read is recorded. Milestones at 1, 7, 30, 180 and 365 consecutive days unlock a badge carrying your name and a personal congratulation.</p></article>
             <article class="prose-card"><h2>Certificates &amp; vouchers</h2><p>Completing three books inside a seven-day window unlocks an Avid Reader certificate and a single-use discount voucher for the premium shelf. The QR code verifies the reading record but never contains the voucher code.</p></article>
             <article class="prose-card"><h2>Premium shelf</h2><p>Three demo plans: ₹50 for one book for 2 weeks, ₹150 for the complete Premium section for 1 month, or ₹1000 for the complete Premium section for 1 year. No real payment is taken until a payment provider is connected.</p></article>
@@ -8975,7 +9119,7 @@
           <div class="prose-grid">
             <article class="prose-card"><h2>Project Gutenberg</h2><p>Book texts, covers and catalogue metadata originate from <a href="https://www.gutenberg.org/" target="_blank" rel="noopener noreferrer">Project Gutenberg</a>. Most works are in the public domain in the United States; local copyright rules may differ.</p></article>
             <article class="prose-card"><h2>Gutendex API</h2><p>Live discovery uses the free <a href="https://gutendex.com/" target="_blank" rel="noopener noreferrer">Gutendex</a> JSON API. Availability and latency depend on that public service. Search results are cached only in memory for the current session.</p></article>
-            <article class="prose-card"><h2>हिंदी स्रोत</h2><p>हिंदी कृतियाँ <a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive</a> के सार्वजनिक-डोमेन स्कैन से आती हैं, और मीराबाई जैसी कुछ कृतियाँ Wikisource से जुड़ी हैं। स्थानीय सर्वर पाठ को डाउनलोड और कैश करता है; मूल स्रोत लिंक हर कार्ड पर दिया गया है।</p></article>
+            <article class="prose-card"><h2>हिंदी स्रोत</h2><p>हिंदी कृतियाँ <a href="https://archive.org/" target="_blank" rel="noopener noreferrer">Internet Archive</a> के सार्वजनिक-डोमेन स्कैन से आती हैं, और कुछ भक्ति कृतियाँ Wikisource से जुड़ी हैं। स्थानीय सर्वर पाठ को डाउनलोड और कैश करता है; मूल स्रोत लिंक हर कार्ड पर दिया गया है।</p></article>
             <article class="prose-card"><h2>Reader technology</h2><p>PDF documents are rendered with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener noreferrer">PDF.js</a>. QR codes are generated locally with the MIT-licensed <code>qrcode-generator</code> library, so certificate codes never leave your browser.</p></article>
             <article class="prose-card"><h2>Attribution &amp; takedown</h2><p>If you believe a work is presented incorrectly, contact the project maintainer with the title, source identifier and the nature of the concern. Public-domain status is always determined by the source archive and your local law.</p></article>
             <article class="prose-card"><h2>Hero photograph</h2><p>The storefront photograph shows the Main Reading Room of the Library of Congress, photographed by Carol M. Highsmith for the Library of Congress and released as public domain.</p></article>
@@ -9022,14 +9166,13 @@
       if (snapshots.length) {
         return snapshots.map((item) => ({
           key: item.key || item.title,
-          title: item.title || "Untitled",
-          author: item.author || "Unknown author"
+          title: item.title || "Untitled"
         }));
       }
       return (achievement.evidenceBookKeys || [])
         .map((key) => this.store.getBook(key))
         .filter(Boolean)
-        .map((book) => ({ key: book.key, title: book.title, author: book.author }));
+        .map((book) => ({ key: book.key, title: book.title }));
     }
 
     findAchievement(certificateId) {
@@ -9038,8 +9181,8 @@
 
     /**
      * Compact certificate payload. Version 2 keeps the QR sparse enough to scan
-     * at a comfortable size: short keys, an ISO date for issue, and the books as
-     * [title, author] pairs. Version 1 tokens from earlier builds still decode.
+     * at a comfortable size: short keys, an ISO date for issue, and the book
+     * titles. Version 1 tokens from earlier builds still decode.
      */
     certificateToken(achievement) {
       const owner = this.certificateOwner(achievement);
@@ -9070,9 +9213,9 @@
           recipient: decoded.n || "ScholarScroll reader",
           issuedAt: decoded.d || null,
           books: (Array.isArray(decoded.b) ? decoded.b : []).map((book) => {
-            if (Array.isArray(book)) return { title: String(book[0] || "Untitled"), author: String(book[1] || "") };
-            if (book && typeof book === "object") return { title: String(book.title || "Untitled"), author: String(book.author || "") };
-            return { title: String(book || "Untitled"), author: "" };
+            if (Array.isArray(book)) return { title: String(book[0] || "Untitled") };
+            if (book && typeof book === "object") return { title: String(book.title || "Untitled") };
+            return { title: String(book || "Untitled") };
           }),
           rewardCode: decoded.r || "",
           /* Date-only values are treated as the end of that day. */
@@ -9256,7 +9399,7 @@
         <form class="checkout-form" data-form="checkout" data-plan="${escapeHTML(plan.id)}" data-book-key="${escapeHTML(book?.key || "")}" data-percent="${percent}">
           <p class="page-kicker">Demo checkout</p>
           <h2 id="dialog-title">${escapeHTML(plan.name)}</h2>
-          ${book ? `<p class="checkout-book">${escapeHTML(book.title)} · ${escapeHTML(book.author)}</p>` : ""}
+          ${book ? `<p class="checkout-book">${escapeHTML(book.title)}</p>` : ""}
           <p class="checkout-intro">${escapeHTML(plan.detail)}</p>
           <div class="checkout-lines">
             <div><span>${escapeHTML(plan.name)}</span><strong>₹${plan.price}</strong></div>
@@ -9446,7 +9589,7 @@
             <p class="certificate-presented">This certificate is proudly presented to</p>
             <p class="certificate-name">${escapeHTML(owner.name)}</p>
             <p class="certificate-copy">for completing <strong>${books.length} ${pluralize(books.length, "book")}</strong> within ${Config.AVID_READER_WINDOW_DAYS} days — a testament to hard work, dedication and consistency.</p>
-            <ul class="certificate-books">${books.map((book) => `<li><strong>${escapeHTML(book.title)}</strong><span>${escapeHTML(book.author)}</span></li>`).join("")}</ul>
+            <ul class="certificate-books">${books.map((book) => `<li><strong>${escapeHTML(book.title)}</strong></li>`).join("")}</ul>
             <div class="certificate-meta">
               <span><strong>${formatDate(achievement.unlockedAt)}</strong>Date received</span>
               <span><strong>${books.length}</strong>Books completed</span>
@@ -9539,8 +9682,7 @@
       const achievement = this.findAchievement(payload.certificateId);
       const localBooks = achievement ? this.certificateBooksFor(achievement) : [];
       const books = (Array.isArray(payload.books) ? payload.books : []).map((book) => ({
-        ...book,
-        author: book.author || localBooks.find((item) => item.title === book.title)?.author || ""
+        title: typeof book === "string" ? book : String(book?.title || "Untitled")
       }));
       const title = `Certificate for ${payload.recipient} · ScholarScroll`;
       this.elements.routeView.innerHTML = `
@@ -9558,7 +9700,7 @@
               <div><dt>Target</dt><dd>${escapeHTML(payload.target || `${Config.AVID_READER_TARGET} books in ${Config.AVID_READER_WINDOW_DAYS} days`)}</dd></div>
               <div><dt>Certificate ID</dt><dd>${escapeHTML(String(payload.certificateId).slice(-12).toUpperCase())}</dd></div>
             </dl>
-            <section class="verify-books"><h2>Books completed at the time</h2><ul>${books.map((book) => `<li><strong>${escapeHTML(book.title)}</strong>${book.author ? `<span>${escapeHTML(book.author)}</span>` : ""}</li>`).join("")}</ul></section>
+            <section class="verify-books"><h2>Books completed at the time</h2><ul>${books.map((book) => `<li><strong>${escapeHTML(book.title)}</strong></li>`).join("")}</ul></section>
             <section class="verify-reward">
               <span class="page-kicker">Congratulations</span>
               <h2>Hard work, dedication and consistency</h2>
