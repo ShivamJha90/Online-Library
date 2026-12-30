@@ -321,6 +321,26 @@
     }),
 
     book({
+      key: "academic-crafting-interpreters",
+      id: "academic-crafting-interpreters",
+      title: "Crafting Interpreters",
+      edition: "1st edition",
+      isbn: "978-0-9905829-3-9",
+      category: "CSE",
+      subject: "Programming languages",
+      shelf: "CSE-A8",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://craftinginterpreters.com/contents.html",
+      digitalLabel: "Read the free online edition",
+      pages: 640,
+      summary: "A hands-on tour of language implementation: build a tree-walking interpreter in Java, then a bytecode virtual machine in C, covering scanning, parsing, types, closures and garbage collection.",
+      subjects: ["Programming languages", "Interpreters", "Compilers"]
+    }),
+
+    book({
       key: "academic-computer-security",
       id: "academic-computer-security",
       title: "Computer Security: Art and Science",
@@ -796,6 +816,26 @@
     }),
 
     book({
+      key: "academic-dive-into-deep-learning",
+      id: "academic-dive-into-deep-learning",
+      title: "Dive into Deep Learning",
+      edition: "Cambridge · 2023",
+      isbn: "978-1-009-38943-3",
+      category: "ML",
+      subject: "Deep learning",
+      shelf: "ML-E7",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://d2l.ai/",
+      digitalLabel: "Read the free online edition",
+      pages: 574,
+      summary: "A hands-on deep learning text that pairs mathematics with runnable code, moving from linear models and multilayer perceptrons to convolutional networks, attention and reinforcement learning.",
+      subjects: ["Deep learning", "Neural networks", "Machine learning"]
+    }),
+
+    book({
       key: "academic-internet-of-things",
       id: "academic-internet-of-things",
       title: "Internet of Things: Architecture and Design Principles",
@@ -1060,6 +1100,26 @@
     }),
 
     book({
+      key: "academic-calculus-volume-1",
+      id: "academic-calculus-volume-1",
+      title: "Calculus Volume 1",
+      edition: "OpenStax · 1st edition",
+      isbn: "978-1-938168-02-4",
+      category: "Mathematics",
+      subject: "Differential & integral calculus",
+      shelf: "MATH-K1",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://openstax.org/details/books/calculus-volume-1",
+      digitalLabel: "Read the free OpenStax volume",
+      pages: 873,
+      summary: "A first course in single-variable calculus: limits and continuity, differentiation and its applications, integration, and the fundamental theorem of calculus.",
+      subjects: ["Calculus", "Limits", "Integration"]
+    }),
+
+    book({
       key: "academic-engineering-physics-aktu-2025-26-pyq",
       id: "academic-engineering-physics-aktu-2025-26-pyq",
       title: "Engineering Physics — 2025-26 Question Paper",
@@ -1277,6 +1337,26 @@
       pages: 996,
       summary: "Calculus-based mechanics, sound, oscillations and waves, with worked examples, figures and end-of-chapter problems.",
       subjects: ["Mechanics", "Waves", "Oscillations"]
+    }),
+
+    book({
+      key: "academic-university-physics-volume-2",
+      id: "academic-university-physics-volume-2",
+      title: "University Physics Volume 2",
+      edition: "OpenStax · 1st edition",
+      isbn: "978-1-938168-16-1",
+      category: "Physics",
+      subject: "Electricity & magnetism",
+      shelf: "PHY-U2",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://openstax.org/details/books/university-physics-volume-2",
+      digitalLabel: "Read the free OpenStax volume",
+      pages: 820,
+      summary: "Calculus-based electricity and magnetism: electric charges and fields, Gauss's law, circuits, magnetic forces, induction, electromagnetic waves and optics.",
+      subjects: ["Electricity", "Magnetism", "Optics"]
     }),
 
     book({

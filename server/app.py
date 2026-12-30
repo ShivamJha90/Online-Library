@@ -399,6 +399,30 @@ HINDI_BOOKS = [
         "archiveId": "vigyan-bhairav-tantra-hindi-book",
         "archiveFile": "VIGYAN BHAIRAV (RUDRYAMAL TANTRA KA GOOD REHASYA)_djvu.txt",
     },
+    {
+        "key": "hindi-betal-pachchisi",
+        "title": "बेताल पच्चीसी",
+        "category": "कथा",
+        "summary": "राजा विक्रमादित्य और बेताल की पच्चीस मनोरंजक पहेलियों की कथा — प्रत्येक कहानी में बुद्धि, धर्म और निर्णय की परीक्षा।",
+        "archiveId": "vetal-pachisi",
+        "archiveFile": "बेताल पच्चीसी_djvu.txt",
+    },
+    {
+        "key": "hindi-gaban",
+        "title": "गबन",
+        "category": "उपन्यास",
+        "summary": "एक सरकारी कर्मचारी की महत्वाकांक्षा, रुपये की चोरी और पत्नी की सादगी के बीच फैले नैतिक संघर्ष की कथा — शहरी मध्यवर्ग का यथार्थ चित्रण।",
+        "archiveId": "gaban-upanyas-hindi",
+        "archiveFile": "Gaban Upanyas (Hindi)_djvu.txt",
+    },
+    {
+        "key": "hindi-raghuvansh",
+        "title": "रघुवंश",
+        "category": "महाकाव्य",
+        "summary": "रघु वंश के राजाओं की तपस्या, शासन और त्याग की गाथा — संस्कृत महाकाव्य का सरल हिंदी भावानुवाद।",
+        "archiveId": "raghuvanshsanskritclassicshindi",
+        "archiveFile": "Raghuvansh (Sanskrit Classics)  (Hindi)_djvu.txt",
+    },
 ]
 
 for _book in HINDI_BOOKS:

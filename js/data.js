@@ -885,6 +885,84 @@
         mimeType: "application/pdf"
       }
     },
+    {
+      key: "premium-reader-how-to-live-on-24-hours",
+      id: "premium-reader-how-to-live-on-24-hours",
+      source: "bundled",
+      premium: true,
+      collection: "Reader editions",
+      title: "How to Live on 24 Hours a Day",
+      category: "Time & focus",
+      subjects: ["Time management", "Self-culture", "Conduct of life"],
+      languages: ["en"],
+      language: "en",
+      summary: "A brisk, practical guide to turning the hours outside work into a richer life of reading, reflection and deliberate self-culture.",
+      pages: 20,
+      readingTracks: ["growth-ideas", "quick-reads"],
+      coverUrl: "assets/premium/covers/premium-reader-how-to-live-on-24-hours.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/2274",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 45 minutes",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/premium/how-to-live-on-24-hours.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "premium-reader-kybalion",
+      id: "premium-reader-kybalion",
+      source: "bundled",
+      premium: true,
+      collection: "Reader editions",
+      title: "The Kybalion",
+      category: "Hermetic philosophy",
+      subjects: ["Hermeticism", "Mind and reality", "Axioms"],
+      languages: ["en"],
+      language: "en",
+      summary: "A compact study of seven Hermetic principles, from mentalism and correspondence to rhythm and gender, presented as a key to ancient wisdom.",
+      pages: 50,
+      readingTracks: ["growth-ideas"],
+      coverUrl: "assets/premium/covers/premium-reader-kybalion.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/14209",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1.5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/premium/the-kybalion.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "premium-reader-power-of-concentration",
+      id: "premium-reader-power-of-concentration",
+      source: "bundled",
+      premium: true,
+      collection: "Reader editions",
+      title: "The Power of Concentration",
+      category: "Focus & discipline",
+      subjects: ["Attention", "Will", "Self-control"],
+      languages: ["en"],
+      language: "en",
+      summary: "A course of short lessons on strengthening attention, steadying the will and turning concentration into a practical daily habit.",
+      pages: 57,
+      readingTracks: ["growth-ideas"],
+      coverUrl: "assets/premium/covers/premium-reader-power-of-concentration.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/1570",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/premium/power-of-concentration.pdf",
+        mimeType: "application/pdf"
+      }
+    }
   ];
 
   /* Free reader editions supplied by the project owner. Unlike the paid PDF
@@ -2026,6 +2104,131 @@
         sourceUrl: "assets/library/the-enchiridion.pdf",
         mimeType: "application/pdf"
       }
+    },
+    {
+      key: "reader-the-importance-of-being-earnest",
+      id: "reader-the-importance-of-being-earnest",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Importance of Being Earnest",
+      category: "Classic comedy",
+      subjects: ["Comedy of manners", "Identity", "Victorian society"],
+      languages: ["en"],
+      language: "en",
+      summary: "Two friends invent convenient alter egos to escape dull social duties, until their harmless deceptions collide in a sparkling comedy of manners.",
+      pages: 45,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      coverUrl: "assets/library/covers/reader-the-importance-of-being-earnest.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/844",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1.5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/importance-of-being-earnest.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-happy-prince",
+      id: "reader-the-happy-prince",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Happy Prince and Other Tales",
+      category: "Fairy tales",
+      subjects: ["Fairy tales", "Compassion", "Selflessness"],
+      languages: ["en"],
+      language: "en",
+      summary: "A gilded statue and a kind swallow bring comfort to a city in need, in this collection of tender and witty fairy tales.",
+      pages: 27,
+      readingTracks: ["quick-reads", "classic-fiction"],
+      coverUrl: "assets/library/covers/reader-the-happy-prince.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/902",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 45 minutes",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-happy-prince.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-prince",
+      id: "reader-the-prince",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Prince",
+      category: "Political thought",
+      subjects: ["Political science", "Statecraft", "Renaissance"],
+      languages: ["en"],
+      language: "en",
+      summary: "A compact Renaissance handbook on how rulers acquire, hold and lose power, written with a cool eye for ambition, fortune and the uses of fear.",
+      pages: 47,
+      readingTracks: ["history-ideas", "growth-ideas"],
+      coverUrl: "assets/library/covers/reader-the-prince.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/1232",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1.5 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-prince.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-common-sense",
+      id: "reader-common-sense",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Common Sense",
+      category: "Political pamphlet",
+      subjects: ["Political science", "American Revolution", "Government"],
+      languages: ["en"],
+      language: "en",
+      summary: "A plain-spoken 1776 argument for independence and self-government, setting out why a small island should not rule a continent.",
+      pages: 32,
+      readingTracks: ["history-ideas", "growth-ideas"],
+      coverUrl: "assets/library/covers/reader-common-sense.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/147",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 1 hour",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/common-sense.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-the-wind-in-the-willows",
+      id: "reader-the-wind-in-the-willows",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "The Wind in the Willows",
+      category: "Classic adventure",
+      subjects: ["Animals", "Friendship", "English countryside"],
+      languages: ["en"],
+      language: "en",
+      summary: "A gentle riverbank friendship carries Mole, Rat and Toad through picnics, motor-cars and one very eventful rescue.",
+      pages: 89,
+      readingTracks: ["classic-fiction", "quick-reads"],
+      coverUrl: "assets/library/covers/reader-the-wind-in-the-willows.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/289",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/the-wind-in-the-willows.pdf",
+        mimeType: "application/pdf"
+      }
     }
   ];
 
@@ -2366,6 +2569,27 @@
       category: "तंत्र और दर्शन",
       summary: "भैरव और भैरवी के संवाद में चेतना, ध्यान और आत्मबोध के साधन — कश्मीर शैव परंपरा का प्रमुख तंत्र ग्रंथ।",
       archiveId: "vigyan-bhairav-tantra-hindi-book",
+    }),
+    hindiBook({
+      key: "hindi-betal-pachchisi",
+      title: "बेताल पच्चीसी",
+      category: "कथा",
+      summary: "राजा विक्रमादित्य और बेताल की पच्चीस मनोरंजक पहेलियों की कथा — प्रत्येक कहानी में बुद्धि, धर्म और निर्णय की परीक्षा।",
+      archiveId: "vetal-pachisi",
+    }),
+    hindiBook({
+      key: "hindi-gaban",
+      title: "गबन",
+      category: "उपन्यास",
+      summary: "एक सरकारी कर्मचारी की महत्वाकांक्षा, रुपये की चोरी और पत्नी की सादगी के बीच फैले नैतिक संघर्ष की कथा — शहरी मध्यवर्ग का यथार्थ चित्रण।",
+      archiveId: "gaban-upanyas-hindi",
+    }),
+    hindiBook({
+      key: "hindi-raghuvansh",
+      title: "रघुवंश",
+      category: "महाकाव्य",
+      summary: "रघु वंश के राजाओं की तपस्या, शासन और त्याग की गाथा — संस्कृत महाकाव्य का सरल हिंदी भावानुवाद।",
+      archiveId: "raghuvanshsanskritclassicshindi",
     }),
     /* The Hindi abridged edition is a supplied PDF rather than an Archive.org
        scan, so it is readable in the PDF engine and free on this shelf. */
