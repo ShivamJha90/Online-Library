@@ -423,6 +423,38 @@ HINDI_BOOKS = [
         "archiveId": "raghuvanshsanskritclassicshindi",
         "archiveFile": "Raghuvansh (Sanskrit Classics)  (Hindi)_djvu.txt",
     },
+    {
+        "key": "hindi-nirmala",
+        "title": "निर्मला",
+        "category": "उपन्यास",
+        "summary": "सामाजिक रूढ़ियों और अनमेल विवाह के बीच फँसी एक निर्दोष युवती की मार्मिक कथा — स्त्री, परिवार और नैतिकता के प्रश्नों का संवेदनशील चित्रण।",
+        "archiveId": "nirmala-upanyas-hindi",
+        "archiveFile": "Nirmala Upanyas (Hindi)_djvu.txt",
+    },
+    {
+        "key": "hindi-karmabhoomi",
+        "title": "कर्मभूमि",
+        "category": "उपन्यास",
+        "summary": "स्वाधीनता संग्राम के युग में पिता-पुत्र के टकराव, गरीबों की सेवा और सामाजिक बदलाव की चाह — राजनीति और नैतिकता के द्वंद्व की कथा।",
+        "archiveId": "karmabhoomi-upanyas-hindi",
+        "archiveFile": "Karmabhoomi Upanyas (Hindi)_djvu.txt",
+    },
+    {
+        "key": "hindi-rangbhoomi",
+        "title": "रंगभूमि",
+        "category": "उपन्यास",
+        "summary": "अंधे भिखारी की हृदय-दृष्टि और जमींदारी-उद्योग के टकराव से बुना गया ग्रामीण भारत का महाकाव्य — न्याय, प्रेम और बलिदान की गाथा।",
+        "archiveId": "rangbhoomi-upanyas-hindi",
+        "archiveFile": "Rangbhoomi Upanyas (Hindi)_djvu.txt",
+    },
+    {
+        "key": "hindi-devdas",
+        "title": "देवदास",
+        "category": "उपन्यास",
+        "summary": "बाल्यकाल की सखी से बिछड़े एक युवक की टूटती आशा और आत्म-विनाश की यात्रा — प्रेम, गर्व और पश्चाताप की कालजयी कथा।",
+        "archiveId": "devdashindi",
+        "archiveFile": "Devdas  (Hindi)_djvu.txt",
+    },
 ]
 
 for _book in HINDI_BOOKS:

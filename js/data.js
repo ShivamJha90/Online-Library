@@ -2229,6 +2229,106 @@
         sourceUrl: "assets/library/the-wind-in-the-willows.pdf",
         mimeType: "application/pdf"
       }
+    },
+    {
+      key: "reader-candide",
+      id: "reader-candide",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Candide, ou l'optimisme",
+      category: "French satire",
+      subjects: ["Satire", "Optimism", "Travel"],
+      languages: ["fr"],
+      language: "fr",
+      summary: "A sheltered young optimist is hurled into war, disaster and absurdity across Europe, testing whether this is still the best of all possible worlds.",
+      pages: 49,
+      readingTracks: ["classic-fiction"],
+      coverUrl: "assets/library/covers/reader-candide.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/4650",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 2 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/candide.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-faust",
+      id: "reader-faust",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Faust: Der Tragödie erster Teil",
+      category: "German tragedy",
+      subjects: ["Faust legend", "Ambition", "Temptation"],
+      languages: ["de"],
+      language: "de",
+      summary: "A restless scholar, a wager with a cunning spirit and the pursuit of knowledge and experience collide in a landmark German verse tragedy.",
+      pages: 81,
+      readingTracks: ["classic-fiction"],
+      coverUrl: "assets/library/covers/reader-faust.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/2229",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/faust-der-tragoedie-erster-teil.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-trafalgar",
+      id: "reader-trafalgar",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "Trafalgar",
+      category: "Spanish sea novel",
+      subjects: ["Battle of Trafalgar", "Naval warfare", "Memoir fiction"],
+      languages: ["es"],
+      language: "es",
+      summary: "A young naval officer looks back on his childhood, his first voyage and the Battle of Trafalgar in a vivid Spanish tale of duty and survival.",
+      pages: 80,
+      readingTracks: ["classic-fiction"],
+      coverUrl: "assets/library/covers/reader-trafalgar.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/16961",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "About 3 hours",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/trafalgar.pdf",
+        mimeType: "application/pdf"
+      }
+    },
+    {
+      key: "reader-i-promessi-sposi",
+      id: "reader-i-promessi-sposi",
+      source: "bundled",
+      collection: "Reader editions",
+      title: "I promessi sposi",
+      category: "Italian historical novel",
+      subjects: ["Lombardy", "Love and separation", "Historical fiction"],
+      languages: ["it"],
+      language: "it",
+      summary: "Two betrothed villagers in seventeenth-century Lombardy are separated by a powerful local lord and endure plague, hunger and war before finding their way back to each other.",
+      pages: 334,
+      readingTracks: ["classic-fiction"],
+      coverUrl: "assets/library/covers/reader-i-promessi-sposi.svg",
+      sourceUrl: "https://www.gutenberg.org/ebooks/45334",
+      downloadCount: 0,
+      copyright: false,
+      rights: "Public domain",
+      readingTime: "A long read",
+      reader: {
+        engine: "pdf",
+        sourceUrl: "assets/library/i-promessi-sposi.pdf",
+        mimeType: "application/pdf"
+      }
     }
   ];
 
@@ -2590,6 +2690,34 @@
       category: "महाकाव्य",
       summary: "रघु वंश के राजाओं की तपस्या, शासन और त्याग की गाथा — संस्कृत महाकाव्य का सरल हिंदी भावानुवाद।",
       archiveId: "raghuvanshsanskritclassicshindi",
+    }),
+    hindiBook({
+      key: "hindi-nirmala",
+      title: "निर्मला",
+      category: "उपन्यास",
+      summary: "सामाजिक रूढ़ियों और अनमेल विवाह के बीच फँसी एक निर्दोष युवती की मार्मिक कथा — स्त्री, परिवार और नैतिकता के प्रश्नों का संवेदनशील चित्रण।",
+      archiveId: "nirmala-upanyas-hindi",
+    }),
+    hindiBook({
+      key: "hindi-karmabhoomi",
+      title: "कर्मभूमि",
+      category: "उपन्यास",
+      summary: "स्वाधीनता संग्राम के युग में पिता-पुत्र के टकराव, गरीबों की सेवा और सामाजिक बदलाव की चाह — राजनीति और नैतिकता के द्वंद्व की कथा।",
+      archiveId: "karmabhoomi-upanyas-hindi",
+    }),
+    hindiBook({
+      key: "hindi-rangbhoomi",
+      title: "रंगभूमि",
+      category: "उपन्यास",
+      summary: "अंधे भिखारी की हृदय-दृष्टि और जमींदारी-उद्योग के टकराव से बुना गया ग्रामीण भारत का महाकाव्य — न्याय, प्रेम और बलिदान की गाथा।",
+      archiveId: "rangbhoomi-upanyas-hindi",
+    }),
+    hindiBook({
+      key: "hindi-devdas",
+      title: "देवदास",
+      category: "उपन्यास",
+      summary: "बाल्यकाल की सखी से बिछड़े एक युवक की टूटती आशा और आत्म-विनाश की यात्रा — प्रेम, गर्व और पश्चाताप की कालजयी कथा।",
+      archiveId: "devdashindi",
     }),
     /* The Hindi abridged edition is a supplied PDF rather than an Archive.org
        scan, so it is readable in the PDF engine and free on this shelf. */
@@ -4641,9 +4769,17 @@
     }
   };
 
-  /* The English reader edition is also appended to the English quick shelf, so
-     the language filter and the catalog's first paint both include it. */
-  languageShelves.en.books.push(...readerEditions.filter((book) => !book.hindi));
+  /* Reader editions join the language shelf that matches their language, so the
+     language filter and the catalog's first paint include them. */
+  readerEditions.forEach((book) => {
+    if (book.hindi) return;
+    const languages = Array.isArray(book.languages) && book.languages.length
+      ? book.languages
+      : [book.language];
+    languages.forEach((language) => {
+      if (languageShelves[language]) languageShelves[language].books.push(book);
+    });
+  });
 
   const users = [
     {

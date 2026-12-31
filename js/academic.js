@@ -341,6 +341,26 @@
     }),
 
     book({
+      key: "academic-automate-the-boring-stuff",
+      id: "academic-automate-the-boring-stuff",
+      title: "Automate the Boring Stuff with Python",
+      edition: "2nd edition · 2019",
+      isbn: "978-1-59327-992-9",
+      category: "CSE",
+      subject: "Python programming",
+      shelf: "CSE-A9",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://automatetheboringstuff.com/",
+      digitalLabel: "Read the free online edition",
+      pages: 592,
+      summary: "A practical first course in Python that turns everyday chores into small scripts: files, spreadsheets, PDFs, email, web scraping and simple automation.",
+      subjects: ["Python", "Automation", "Programming"]
+    }),
+
+    book({
       key: "academic-computer-security",
       id: "academic-computer-security",
       title: "Computer Security: Art and Science",
@@ -836,6 +856,26 @@
     }),
 
     book({
+      key: "academic-introduction-statistical-learning",
+      id: "academic-introduction-statistical-learning",
+      title: "An Introduction to Statistical Learning",
+      edition: "2nd edition · 2021",
+      isbn: "978-1-0716-1418-1",
+      category: "ML",
+      subject: "Statistical learning",
+      shelf: "ML-E8",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://www.statlearning.com/",
+      digitalLabel: "Read the free online edition",
+      pages: 607,
+      summary: "An accessible introduction to statistical learning methods — regression, classification, resampling, trees, support vector machines and unsupervised learning — with worked examples and labs.",
+      subjects: ["Statistical learning", "Regression", "Classification"]
+    }),
+
+    book({
       key: "academic-internet-of-things",
       id: "academic-internet-of-things",
       title: "Internet of Things: Architecture and Design Principles",
@@ -1117,6 +1157,46 @@
       pages: 873,
       summary: "A first course in single-variable calculus: limits and continuity, differentiation and its applications, integration, and the fundamental theorem of calculus.",
       subjects: ["Calculus", "Limits", "Integration"]
+    }),
+
+    book({
+      key: "academic-calculus-volume-2",
+      id: "academic-calculus-volume-2",
+      title: "Calculus Volume 2",
+      edition: "OpenStax · 1st edition",
+      isbn: "978-1-938168-06-2",
+      category: "Mathematics",
+      subject: "Integral calculus & series",
+      shelf: "MATH-K2",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://openstax.org/details/books/calculus-volume-2",
+      digitalLabel: "Read the free OpenStax volume",
+      pages: 832,
+      summary: "The second OpenStax calculus volume: integration techniques, applications of integration, differential equations, sequences, series and power series.",
+      subjects: ["Calculus", "Integration", "Sequences and series"]
+    }),
+
+    book({
+      key: "academic-calculus-volume-3",
+      id: "academic-calculus-volume-3",
+      title: "Calculus Volume 3",
+      edition: "OpenStax · 1st edition",
+      isbn: "978-1-938168-07-9",
+      category: "Mathematics",
+      subject: "Multivariable calculus",
+      shelf: "MATH-K3",
+      copies: 4,
+      loanDays: 21,
+      finePerDay: 5,
+      format: "both",
+      digitalUrl: "https://openstax.org/details/books/calculus-volume-3",
+      digitalLabel: "Read the free OpenStax volume",
+      pages: 1032,
+      summary: "The third OpenStax calculus volume: parametric equations and polar coordinates, vectors, vector-valued functions, multivariable differentiation, multiple integrals and vector calculus.",
+      subjects: ["Calculus", "Multivariable calculus", "Vector calculus"]
     }),
 
     book({
