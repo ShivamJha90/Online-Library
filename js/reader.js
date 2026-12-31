@@ -52,7 +52,7 @@
   /* The small ScholarScroll colophon that sits in the page margin of every
      document. It is drawn outside the text flow (page footer or a running-head
      plate above the PDF sheet) so it never covers a line of the book. */
-  const BRAND_MARK = `<img class="reader-brand-mark" src="./assets/logo-emblem-96.png" alt="" width="26" height="26" decoding="async" aria-hidden="true" focusable="false">`;
+  const BRAND_MARK = `<img class="reader-brand-mark" src="./assets/logo-emblem-96.webp" alt="" width="26" height="26" decoding="async" aria-hidden="true" focusable="false">`;
   const brandColophon = () => {
     const brand = document.createElement("span");
     brand.className = "reader-brand";
@@ -3021,18 +3021,35 @@
 
     waitForPdfJs() {
       if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-      return new Promise((resolve, reject) => {
+      if (!this.pdfJsPromise) {
+        const sdkUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.min.mjs";
+        const workerUrl = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.worker.min.mjs";
         let timer;
-        const ready = () => {
-          window.clearTimeout(timer);
-          resolve(window.pdfjsLib);
-        };
-        window.addEventListener("pdfjs-ready", ready, { once: true });
-        timer = window.setTimeout(() => {
-          window.removeEventListener("pdfjs-ready", ready);
-          reject(new Error("PDF.js did not load. Check the network connection."));
-        }, 15000);
-      });
+        const timeout = new Promise((resolve, reject) => {
+          timer = window.setTimeout(
+            () => reject(new Error("PDF.js did not load. Check the network connection.")),
+            15000
+          );
+        });
+        // PDF.js is only fetched when a PDF edition is opened, keeping the
+        // parser and worker off the homepage critical path.
+        this.pdfJsPromise = Promise.race([import(sdkUrl), timeout])
+          .then((pdfjsLib) => {
+            window.clearTimeout(timer);
+            pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+            window.pdfjsLib = pdfjsLib;
+            window.dispatchEvent(new Event("pdfjs-ready"));
+            return pdfjsLib;
+          })
+          .catch((error) => {
+            window.clearTimeout(timer);
+            this.pdfJsPromise = null;
+            throw error instanceof Error
+              ? error
+              : new Error("PDF.js did not load. Check the network connection.");
+          });
+      }
+      return this.pdfJsPromise;
     }
 
     handleLocation(location) {

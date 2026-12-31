@@ -3713,7 +3713,7 @@
         if (activeTrack) this.scrollToTrackShelf();
       }
       this.elements.main?.focus({ preventScroll: true });
-      this.updateStorageStats();
+      window.setTimeout(() => this.updateStorageStats(), 0);
     }
 
     applyCatalogParams() {
@@ -4148,18 +4148,16 @@
         const target = document.querySelector(".reading-track-shelf");
         if (!target) return;
         target.classList.remove("is-arrived");
-        void target.offsetWidth;
-        target.classList.add("is-arrived");
-        window.setTimeout(() => target.classList.remove("is-arrived"), 1400);
+        window.requestAnimationFrame(() => {
+          target.classList.add("is-arrived");
+          window.setTimeout(() => target.classList.remove("is-arrived"), 1400);
+        });
       }, 180);
     }
 
     /** Scroll without letting the global smooth-scroll CSS animate or cancel it. */
     jumpTo(top) {
-      const root = document.documentElement;
-      root.classList.add("instant-scroll");
-      window.scrollTo(0, top);
-      window.requestAnimationFrame(() => root.classList.remove("instant-scroll"));
+      window.scrollTo({ top, left: 0, behavior: "instant" });
     }
 
     /**
@@ -6299,7 +6297,7 @@
       return `
         <section class="storefront-page">
           <div class="storefront-hero">
-            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and free books to read.</em></h1><p>Search Project Gutenberg's live catalog through Gutendex. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><figure class="hero-library-art"><img src="assets/library-reading-room.jpg" width="1280" height="854" decoding="async" fetchpriority="high" alt="The Main Reading Room of the Library of Congress: arched windows, carved balconies, bookshelves and long reading desks glowing under warm lamps." /></figure>
+            <div><span class="hero-eyebrow">Project Gutenberg · Live catalog</span><h1>Classics, discoveries,<br><em>and free books to read.</em></h1><p>Search Project Gutenberg's live catalog through Gutendex. Create a member session to read securely, keep notes, and save progress across visits.</p><div class="hero-actions"><button class="button" type="button" data-action="open-login">Member sign in</button><a class="button button-secondary" href="#catalog" data-route-link>Browse live catalog</a></div></div><figure class="hero-library-art"><picture><source type="image/avif" srcset="assets/library-reading-room-480.avif 480w, assets/library-reading-room-800.avif 800w, assets/library-reading-room-1280.avif 1280w" sizes="(max-width: 600px) calc(100vw - 76px), (max-width: 1050px) 460px, 440px" /><source type="image/webp" srcset="assets/library-reading-room-480.webp 480w, assets/library-reading-room-800.webp 800w, assets/library-reading-room-1280.webp 1280w" sizes="(max-width: 600px) calc(100vw - 76px), (max-width: 1050px) 460px, 440px" /><img src="assets/library-reading-room.jpg" width="1280" height="854" decoding="async" fetchpriority="high" alt="The Main Reading Room of the Library of Congress: arched windows, carved balconies, bookshelves and long reading desks glowing under warm lamps." /></picture></figure>
           </div>
           ${this.catalogNoticeMarkup()}
           ${query ? this.renderSearchSection(query) : `

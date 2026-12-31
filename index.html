@@ -51,24 +51,22 @@
     />
     <meta name="twitter:image" content="./assets/icon-512.png" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Project Gutenberg's pglaf mirror is the reliable cover host; the main
-         site answers many cover requests with 503. Warm the connection early. -->
-    <link rel="preconnect" href="https://gutenberg.pglaf.org" />
-    <link rel="dns-prefetch" href="https://gutenberg.pglaf.org" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Merriweather:wght@400;700&amp;display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="./assets/fonts/inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
-    <link rel="stylesheet" href="css/styles.css?v=89" />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
     <link
-      rel="modulepreload"
-      href="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.mjs"
-      crossorigin="anonymous"
+      rel="preload"
+      as="image"
+      type="image/avif"
+      imagesrcset="./assets/library-reading-room-480.avif 480w, ./assets/library-reading-room-800.avif 800w, ./assets/library-reading-room-1280.avif 1280w"
+      imagesizes="(max-width: 600px) calc(100vw - 76px), (max-width: 1050px) 460px, 440px"
+      fetchpriority="high"
     />
+    <link rel="stylesheet" href="css/styles.css?v=90" />
 
     <script>
       // Apply the saved interface theme before first paint so the shell never
@@ -264,7 +262,7 @@
           >
             <img
               class="brand-logo"
-              src="./assets/logo-96.png"
+              src="./assets/logo-96.webp"
               alt=""
               width="48"
               height="48"
@@ -352,7 +350,7 @@
 
       <footer class="site-footer">
         <div class="footer-brand">
-          <img src="./assets/logo-96.png" alt="" width="32" height="32" loading="lazy" />
+          <img src="./assets/logo-96.webp" alt="" width="32" height="32" loading="lazy" />
           <div><strong>ScholarScroll</strong><span>A student-built library for public-domain books.</span></div>
         </div>
         <nav class="footer-nav" aria-label="Trust and information">
@@ -392,20 +390,12 @@
       </div></noscript
     >
 
-    <!-- PDF.js remains available for administrator-supplied PDF documents. -->
-    <script type="module">
-      import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.mjs";
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.4.299/build/pdf.worker.mjs";
-      window.pdfjsLib = pdfjsLib;
-      window.dispatchEvent(new Event("pdfjs-ready"));
-    </script>
-    <script src="js/vendor/qrcode.js?v=89" defer></script>
-    <script src="js/academic.js?v=89" defer></script>
-    <script src="js/data.js?v=89" defer></script>
-    <script src="js/api.js?v=89" defer></script>
-    <script src="js/backend.js?v=89" defer></script>
-    <script src="js/reader.js?v=89" defer></script>
-    <script src="js/app.js?v=89" defer></script>
+    <script src="js/vendor/qrcode.js?v=90" defer></script>
+    <script src="js/academic.js?v=90" defer></script>
+    <script src="js/data.js?v=90" defer></script>
+    <script src="js/api.js?v=90" defer></script>
+    <script src="js/backend.js?v=90" defer></script>
+    <script src="js/reader.js?v=90" defer></script>
+    <script src="js/app.js?v=90" defer></script>
   </body>
 </html>

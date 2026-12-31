@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v89";
+const VERSION = "v90";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=89",
-  "./js/academic.js?v=89",
-  "./js/data.js?v=89",
-  "./js/api.js?v=89",
-  "./js/backend.js?v=89",
-  "./js/reader.js?v=89",
-  "./js/app.js?v=89",
-  "./js/vendor/qrcode.js?v=89",
+  "./css/styles.css?v=90",
+  "./js/academic.js?v=90",
+  "./js/data.js?v=90",
+  "./js/api.js?v=90",
+  "./js/backend.js?v=90",
+  "./js/reader.js?v=90",
+  "./js/app.js?v=90",
+  "./js/vendor/qrcode.js?v=90",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
@@ -99,21 +99,45 @@ const SHELL_ASSETS = [
   "./assets/academic/covers/academic-calculus-volume-2.svg",
   "./assets/academic/covers/academic-calculus-volume-3.svg",
   "./manifest.webmanifest",
-  "./assets/logo-96.png",
-  "./assets/logo-emblem-96.png",
+  "./assets/fonts/inter-latin.woff2",
+  "./assets/fonts/inter-latin-ext.woff2",
+  "./assets/fonts/merriweather-latin.woff2",
+  "./assets/fonts/merriweather-latin-ext.woff2",
+  "./assets/logo-96.webp",
+  "./assets/logo-emblem-96.webp",
   "./assets/favicon-32.png",
   "./assets/apple-touch-icon.png",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
-  "./assets/library-reading-room.jpg"
+  "./assets/library-reading-room.jpg",
+  "./assets/library-reading-room-480.avif",
+  "./assets/library-reading-room-480.webp",
+  "./assets/library-reading-room-800.avif",
+  "./assets/library-reading-room-800.webp",
+  "./assets/library-reading-room-1280.avif",
+  "./assets/library-reading-room-1280.webp"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
-      .then(() => self.skipWaiting())
-      .catch((error) => console.warn("ScholarScroll shell precache failed.", error))
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      // Precache in small batches. A single addAll() of ~100 URLs can saturate
+      // the browser's connection pool while the page is still fetching covers,
+      // which showed up as timed-out cover requests in Lighthouse.
+      const batchSize = 8;
+      for (let index = 0; index < SHELL_ASSETS.length; index += batchSize) {
+        const batch = SHELL_ASSETS.slice(index, index + batchSize);
+        await Promise.all(
+          batch.map((asset) =>
+            cache.add(asset).catch((error) => {
+              console.warn(`ScholarScroll could not precache ${asset}.`, error);
+            })
+          )
+        );
+      }
+      await self.skipWaiting();
+    })()
   );
 });
 

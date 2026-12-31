@@ -1,3 +1,41 @@
+/* Self-hosted variable fonts. Latin and Latin-ext stay separate so pages that
+   never use extended glyphs only download the smaller Latin subset. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Merriweather";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/merriweather-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Merriweather";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/merriweather-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* ScholarScroll — dark editorial library dashboard */
 :root {
   color-scheme: dark;
@@ -3079,6 +3117,12 @@ body.reader-mode {
   pointer-events: none;
 }
 
+.hero-library-art picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .hero-library-art img {
   display: block;
   width: 100%;
@@ -3502,10 +3546,19 @@ body.reader-mode {
 }
 
 .api-skeleton span {
+  position: relative;
   display: block;
   height: 170px;
-  background: linear-gradient(90deg, #1b2838 20%, #233246 40%, #1b2838 60%);
-  background-size: 220% 100%;
+  overflow: hidden;
+  background: #1b2838;
+}
+
+.api-skeleton span::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 20%, #233246 40%, transparent 60%);
+  content: "";
+  transform: translateX(-100%);
   animation: skeleton 1.2s linear infinite;
 }
 
@@ -3524,7 +3577,7 @@ body.reader-mode {
 }
 
 @keyframes skeleton {
-  to { background-position: -220% 0; }
+  to { transform: translateX(100%); }
 }
 
 .api-loading,
@@ -6195,15 +6248,24 @@ button.milestone-card:hover {
 
 /* Skeletons, toasts and misc states */
 .skeleton-block {
+  position: relative;
+  overflow: hidden;
   border-radius: 7px;
-  background: linear-gradient(90deg, var(--panel) 25%, var(--panel-raised) 37%, var(--panel) 63%);
-  background-size: 400% 100%;
+  background: var(--panel);
+}
+
+.skeleton-block::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 25%, var(--panel-raised) 37%, transparent 63%);
+  content: "";
+  transform: translateX(-100%);
   animation: skeleton-shimmer 1.4s ease infinite;
 }
 
 @keyframes skeleton-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: 0 0; }
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
 
 @media (max-width: 1180px) {
@@ -7669,7 +7731,7 @@ button.milestone-card:hover {
 }
 
 .hindi-mini span {
-  color: var(--muted);
+  color: var(--text-soft);
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.08em;
