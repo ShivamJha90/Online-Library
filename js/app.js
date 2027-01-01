@@ -392,6 +392,7 @@
         customBooks: Array.isArray(candidate.customBooks) ? candidate.customBooks.map((book) => ({ ...book })) : [],
         readingActivity: {},
         readingDays: {},
+        readingGoals: {},
         readerState: this.normalizeReaderState(candidate.readerState),
         savedBooks: this.normalizePerUserObject(candidate.savedBooks, initial.savedBooks),
         savedBookRecords: {},
@@ -470,6 +471,7 @@
           ? storedDays.filter((day) => dayToUtc(day) !== null)
           : this.daysFromActivity(normalized.readingActivity[user.id]);
         normalized.readingDays[user.id] = [...new Set(days)].sort();
+        normalized.readingGoals[user.id] = this.normalizeReadingGoal(candidate.readingGoals?.[user.id]);
 
         normalized.savedBookRecords[user.id] = {};
         (normalized.savedBooks[user.id] || []).forEach((key) => {
@@ -478,6 +480,15 @@
         });
       });
       return normalized;
+    }
+
+    normalizeReadingGoal(value) {
+      if (!value || typeof value !== "object") return null;
+      const year = Math.round(Number(value.year));
+      const target = Math.round(Number(value.target));
+      if (!Number.isFinite(year) || year < 2000 || year > 2100) return null;
+      if (!Number.isFinite(target) || target < 1) return null;
+      return { year, target: clamp(target, 1, 1000) };
     }
 
     normalizeActivity(value) {
@@ -747,6 +758,7 @@
         userId,
         readingActivity: clone(state.readingActivity?.[userId] || {}),
         readingDays: [...(state.readingDays?.[userId] || [])],
+        readingGoal: clone(state.readingGoals?.[userId] || null),
         readerState: clone(state.readerState?.[userId] || {}),
         savedBooks: [...(state.savedBooks?.[userId] || [])],
         savedBookRecords: clone(state.savedBookRecords?.[userId] || {}),
@@ -785,6 +797,13 @@
         const mergedDays = [...new Set([...state.readingDays[userId], ...days])].sort();
         if (mergedDays.length !== state.readingDays[userId].length) {
           state.readingDays[userId] = mergedDays;
+          changed = true;
+        }
+        const remoteGoal = this.normalizeReadingGoal(data.readingGoal);
+        state.readingGoals ||= {};
+        const localGoal = state.readingGoals[userId];
+        if (remoteGoal && (!localGoal || localGoal.year < remoteGoal.year)) {
+          state.readingGoals[userId] = remoteGoal;
           changed = true;
         }
         const readerState = data.readerState && typeof data.readerState === "object" ? data.readerState : {};
@@ -1810,6 +1829,51 @@
       return { ...stats, badges, next };
     }
 
+    currentReadingGoal(userId = this.currentUser?.id, year = new Date().getFullYear()) {
+      const stored = this.state.readingGoals?.[userId];
+      if (!stored || stored.year !== year) return { year, target: 0, active: false };
+      return { year: stored.year, target: stored.target, active: true };
+    }
+
+    completedBooksInYear(year = new Date().getFullYear(), userId = this.currentUser?.id) {
+      const activity = this.state.readingActivity?.[userId] || {};
+      return Object.entries(activity)
+        .map(([key, entry]) => ({ key, book: this.getBook(key) || entry.book, activity: entry }))
+        .filter((item) => {
+          if (!item.activity.completedAt) return false;
+          const date = new Date(item.activity.completedAt);
+          return !Number.isNaN(date.getTime()) && date.getFullYear() === Number(year);
+        })
+        .sort((left, right) => dateValue(right.activity.completedAt) - dateValue(left.activity.completedAt));
+    }
+
+    setReadingGoal(target, year = new Date().getFullYear()) {
+      const userId = this.currentUser?.id;
+      if (!userId || this.isOwnerId(userId)) return null;
+      const value = Math.round(Number(target));
+      if (!Number.isFinite(value) || value < 1 || value > 1000) return null;
+      const goal = { year: Number(year), target: value };
+      this.commit((state) => {
+        state.readingGoals ||= {};
+        state.readingGoals[userId] = goal;
+      });
+      return goal;
+    }
+
+    readingCountsByDay(userId = this.currentUser?.id) {
+      const counts = {};
+      (this.state.readingDays?.[userId] || []).forEach((day) => {
+        if (day) counts[day] = Math.max(counts[day] || 0, 1);
+      });
+      Object.values(this.state.readingActivity?.[userId] || {}).forEach((entry) => {
+        [entry.startedAt, entry.lastReadAt, entry.completedAt].forEach((value) => {
+          const day = dayKey(value);
+          if (day) counts[day] = (counts[day] || 0) + 1;
+        });
+      });
+      return counts;
+    }
+
     badges(userId = this.currentUser?.id) {
       return (this.state.badges || [])
         .filter((badge) => badge.userId === userId)
@@ -2681,6 +2745,10 @@
       this.catalogRetryCount = 0;
       this.catalogFallbackNotified = false;
       this.pendingTrackScroll = false;
+      this.savedFilter = "all";
+      this.bundledEditionKeys = new Set();
+      this.installPrompt = null;
+      this.swRegistration = null;
       this.catalog = {
         popular: [],
         newest: [],
@@ -2691,6 +2759,7 @@
         searchHasMore: false,
         searchLanguage: "",
         searchSort: "relevance",
+        availability: "",
         readingTrack: "",
         lastQuery: "",
         browseResults: [],
@@ -2767,6 +2836,10 @@
         ...Object.values(Config.LANGUAGE_SHELVES || {}).flatMap((shelf) => shelf.books || [])
       ];
       this.indexBooks(bundledCatalog);
+      this.bundledEditionKeys = new Set([
+        ...bundledCatalog.map((book) => book.key),
+        ...(this.store.state.customBooks || []).map((book) => book.key)
+      ]);
       this.store.rememberBooks([
         ...freeEditions,
         ...academicBooks,
@@ -2822,6 +2895,16 @@
         this.ensureDeviceSession();
       });
       this.initDockAutoHide();
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        this.installPrompt = event;
+        this.updateInstallButton();
+      });
+      window.addEventListener("appinstalled", () => {
+        this.installPrompt = null;
+        this.updateInstallButton();
+      });
+      this.updateInstallButton();
       window.addEventListener("unhandledrejection", (event) => {
         console.error("Unhandled ScholarScroll promise rejection.", event.reason);
       });
@@ -3194,11 +3277,78 @@
         refreshing = true;
         window.location.reload();
       });
+      const watchRegistration = (registration) => {
+        this.swRegistration = registration;
+        if (registration.waiting) this.showUpdateBanner();
+      };
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch((error) => {
-          console.warn("ScholarScroll offline worker could not register.", error);
-        });
+        navigator.serviceWorker.register("./sw.js")
+          .then((registration) => {
+            watchRegistration(registration);
+            registration.addEventListener("updatefound", () => {
+              const worker = registration.installing;
+              if (!worker) return;
+              worker.addEventListener("statechange", () => {
+                if (worker.state === "installed" && navigator.serviceWorker.controller) {
+                  this.showUpdateBanner();
+                }
+              });
+            });
+          })
+          .catch((error) => {
+            console.warn("ScholarScroll offline worker could not register.", error);
+          });
       });
+      navigator.serviceWorker.ready?.then(watchRegistration).catch(() => {});
+    }
+
+    showUpdateBanner() {
+      const banner = document.querySelector("#update-banner");
+      if (banner) banner.hidden = false;
+    }
+
+    applyUpdate() {
+      if (document.body.classList.contains("reader-mode")) {
+        this.toast.show("Close the reader before applying the update.", "info", 4200);
+        return;
+      }
+      const banner = document.querySelector("#update-banner");
+      if (banner) banner.hidden = true;
+      const waiting = this.swRegistration?.waiting;
+      if (waiting) waiting.postMessage({ type: "SKIP_WAITING" });
+      else window.location.reload();
+    }
+
+    dismissUpdate() {
+      const banner = document.querySelector("#update-banner");
+      if (banner) banner.hidden = true;
+    }
+
+    updateInstallButton() {
+      const button = document.querySelector("#pwa-install");
+      if (!button) return;
+      const standalone = Boolean(
+        window.matchMedia?.("(display-mode: standalone)")?.matches
+        || window.navigator.standalone === true
+      );
+      button.hidden = !this.installPrompt || standalone;
+    }
+
+    async installPwa() {
+      if (!this.installPrompt) {
+        this.toast.show("Use your browser's Install or Add to Home Screen option to install ScholarScroll.", "info", 5200);
+        return;
+      }
+      const prompt = this.installPrompt;
+      this.installPrompt = null;
+      this.updateInstallButton();
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice?.outcome === "accepted") this.toast.show("ScholarScroll installed.", "success");
+      } catch {
+        this.toast.show("The install prompt could not be opened.", "error");
+      }
     }
 
     /**
@@ -3650,14 +3800,25 @@
       this.elements.storageDot.classList.toggle("unavailable", this.store.persistenceAvailable === false);
       this.elements.storageDot.dataset.tooltip = this.store.persistenceAvailable === false ? "Temporary state" : "Saved locally";
 
+      const installButton = this.installButtonMarkup();
       this.elements.authControl.innerHTML = user ? `
+        ${installButton}
         ${this.themeToggleMarkup()}
         <a class="user-profile" href="#settings" data-route-link aria-label="Open profile settings">
           <span class="profile-copy"><strong>${escapeHTML(user.name)}</strong><small>${escapeHTML(this.isOwnerUser(user) ? "owner" : user.role)}</small></span>
           <span class="profile-avatar" aria-hidden="true">${escapeHTML(user.initials)}</span>
         </a>
         <button class="logout-button" type="button" data-action="logout">Log out</button>
-      ` : `${this.themeToggleMarkup()}<button class="button button-small" type="button" data-action="open-login">Sign in</button>`;
+      ` : `${installButton}${this.themeToggleMarkup()}<button class="button button-small" type="button" data-action="open-login">Sign in</button>`;
+      this.updateInstallButton();
+    }
+
+    installButtonMarkup() {
+      return `
+        <button class="header-install-button" id="pwa-install" type="button" data-action="install-pwa" aria-label="Install ScholarScroll app" title="Install app" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"></path></svg>
+        </button>
+      `;
     }
 
     renderRoute(requestedRoute) {
@@ -4041,6 +4202,27 @@
       return labels[sort] || "best match";
     }
 
+    availabilityLabel(value = this.catalog.availability) {
+      const labels = {
+        "": "all availability",
+        instant: "read instantly",
+        bundled: "bundled editions"
+      };
+      return labels[value] || "all availability";
+    }
+
+    isBundledEdition(book) {
+      return book?.source === "custom" || book?.source === "bundled" || this.bundledEditionKeys?.has(book?.key);
+    }
+
+    applyAvailabilityFilter(books) {
+      const mode = this.catalog.availability;
+      if (!mode) return books;
+      if (mode === "instant") return books.filter((book) => Boolean(book?.reader));
+      if (mode === "bundled") return books.filter((book) => this.isBundledEdition(book));
+      return books;
+    }
+
     // A small bundled shelf per language keeps language browsing instant and
     // resilient when Gutendex is slow. Live results replace it when they land.
     localBrowseBooks(language = this.catalog.searchLanguage, sort = this.catalog.searchSort) {
@@ -4253,7 +4435,7 @@
 
     readingTrackShelf(track) {
       if (!track) return "";
-      const books = this.booksForTrack(track.key);
+      const books = this.applyAvailabilityFilter(this.booksForTrack(track.key));
       return `
         <section class="reading-track-shelf" aria-labelledby="track-${escapeHTML(track.key)}">
           <header class="track-shelf-heading">
@@ -4570,6 +4752,12 @@
       this.catalog.readingTrack = "";
       if (filter.dataset.catalogFilter === "language") this.catalog.searchLanguage = filter.value;
       if (filter.dataset.catalogFilter === "sort") this.catalog.searchSort = filter.value;
+      if (filter.dataset.catalogFilter === "availability") {
+        this.catalog.availability = ["instant", "bundled"].includes(filter.value) ? filter.value : "";
+        this.updateCatalogUrl();
+        this.refreshView();
+        return;
+      }
       // Keep the address bar in step with the filter immediately, not only
       // when the network response lands.
       this.updateCatalogUrl();
@@ -4676,6 +4864,11 @@
         "rotate-academic-code": () => this.rotateAcademicCode(),
         "clear-track": () => this.clearReadingTrack(),
         "browse-track": () => this.filterReadingTrack(trigger.dataset.track || ""),
+        "edit-reading-goal": () => this.openReadingGoalDialog(),
+        "filter-saved-status": () => this.filterSavedStatus(trigger.dataset.status || "all"),
+        "apply-update": () => this.applyUpdate(),
+        "dismiss-update": () => this.dismissUpdate(),
+        "install-pwa": () => this.installPwa(),
         "check-backend": () => this.checkBackend(true),
         "owner-refresh": () => this.loadOwnerConsole(),
         "owner-export": () => this.downloadOwnerExport(),
@@ -4759,6 +4952,10 @@
         event.preventDefault();
         this.submitSearchFeedback(form);
       }
+      if (form.dataset.form === "reading-goal") {
+        event.preventDefault();
+        this.submitReadingGoal(form);
+      }
       if (form.dataset.form === "academic-request") {
         event.preventDefault();
         await this.submitAcademicRequest(form);
@@ -4818,6 +5015,7 @@
     resetCatalogFilters() {
       this.catalog.searchLanguage = "";
       this.catalog.searchSort = "relevance";
+      this.catalog.availability = "";
       this.clearBrowseState();
       this.updateCatalogUrl();
       this.refreshView();
@@ -6197,6 +6395,8 @@
         : this.isOwnerUser() ? "Review now" : needsPremium ? "Get premium access" : "Read now";
       const detailStats = [];
       if (Number(book.pages) > 0) detailStats.push(`<span><strong>${Number(book.pages).toLocaleString()}</strong> ${pluralize(Number(book.pages), "page")}</span>`);
+      const readingTime = this.estimatedReadingTime(book);
+      if (readingTime) detailStats.push(`<span><strong>${escapeHTML(readingTime)}</strong> estimated read</span>`);
       if (Number(book.downloadCount) > 0) detailStats.push(`<span><strong>${compactNumber(book.downloadCount)}</strong> downloads</span>`);
       detailStats.push(`<span><strong>${book.reader?.engine === "pdf" ? "PDF.js" : book.reader ? "Text" : "Metadata"}</strong> format</span>`);
       const category = String(book.category || "").trim();
@@ -6206,7 +6406,109 @@
           <div class="detail-cover-wrap">${this.coverMarkup(book, "detail-live-cover")}</div>
           <div><p class="page-kicker">${escapeHTML(displayCategory)}</p><h2 id="dialog-title">${escapeHTML(book.title)}</h2><p class="detail-byline">${escapeHTML(book.subtitle || displayCategory)}${book.pages ? ` · ${Number(book.pages).toLocaleString()} ${pluralize(Number(book.pages), "page")}` : ""}</p><p class="detail-summary">${escapeHTML(book.summary || "No description is available for this edition.")}</p>${subjects.length ? `<p class="detail-subjects">${subjects.map((subject) => `<span>${escapeHTML(subject)}</span>`).join("")}</p>` : ""}<div class="detail-stats">${detailStats.join("")}</div><div class="button-row"><button class="button" type="button" data-action="read-book" data-book-key="${escapeHTML(book.key)}" ${book.reader ? "" : "disabled"}>${readLabel}</button>${this.store.currentUser && !this.isOwnerUser() ? `<button class="button button-secondary" type="button" data-action="toggle-save" data-book-key="${escapeHTML(book.key)}">${saved ? "Remove saved book" : "Save for later"}</button>` : ""}</div></div>
         </div>
+        ${this.relatedBooksMarkup(book)}
       `);
+    }
+
+    estimatedReadingTime(book) {
+      const pages = Number(book.pages);
+      if (!Number.isFinite(pages) || pages <= 0) return "";
+      const minutes = Math.max(5, Math.round(pages * 1.2));
+      if (minutes < 60) return `${minutes} min`;
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return rest ? `${hours} hr ${rest} min` : `${hours} hr`;
+    }
+
+    relatedBooksFor(book, limit = 3) {
+      const pool = this.uniqueBooks([
+        ...(this.bookIndex?.values?.() || []),
+        ...(Config.CATALOG_EXTRA_BOOKS || []),
+        ...this.catalog.popular,
+        ...this.catalog.newest
+      ]).filter((item) => item && item.key !== book.key && item.reader);
+      const tracks = new Set(book.readingTracks || []);
+      const subjects = new Set((book.subjects || []).map((subject) => String(subject).toLowerCase()));
+      const category = String(book.category || "").toLowerCase();
+      return pool
+        .map((item) => {
+          let score = 0;
+          if (category && String(item.category || "").toLowerCase() === category) score += 3;
+          (item.readingTracks || []).forEach((track) => { if (tracks.has(track)) score += 2; });
+          (item.subjects || []).forEach((subject) => { if (subjects.has(String(subject).toLowerCase())) score += 1; });
+          if (book.language && item.language === book.language) score += 0.5;
+          return { item, score };
+        })
+        .filter((entry) => entry.score > 0)
+        .sort((left, right) => (
+          right.score - left.score
+          || (Number(right.item.downloadCount) || 0) - (Number(left.item.downloadCount) || 0)
+        ))
+        .slice(0, limit)
+        .map((entry) => entry.item);
+    }
+
+    relatedBooksMarkup(book) {
+      const related = this.relatedBooksFor(book);
+      if (!related.length) return "";
+      return `
+        <section class="detail-related" aria-label="More like this">
+          <header><span class="page-kicker">More like this</span><h3>Readers also opened</h3></header>
+          <div class="detail-related-grid">
+            ${related.map((item) => `
+              <button class="detail-related-card" type="button" data-action="view-book" data-book-key="${escapeHTML(item.key)}">
+                <span class="detail-related-cover">${this.coverMarkup(item, "detail-related-image")}</span>
+                <span class="detail-related-copy"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.category || "Public-domain edition")}${Number(item.pages) > 0 ? ` · ${Number(item.pages).toLocaleString()} pp` : ""}</small></span>
+              </button>
+            `).join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    openReadingGoalDialog() {
+      if (!this.store.currentUser) return this.openLogin();
+      if (this.isOwnerUser()) {
+        this.toast.show("Owner review is read-only — reading goals are not recorded.", "info", 4600);
+        return;
+      }
+      const year = new Date().getFullYear();
+      const goal = this.store.currentReadingGoal();
+      const completed = this.store.completedBooksInYear(year).length;
+      this.modal.open(`
+        <div class="modal-heading">
+          <p class="page-kicker">Yearly reading goal · ${year}</p>
+          <h2 id="dialog-title">How many books will you finish in ${year}?</h2>
+          <p>Set a target for the year and track it on My Library. You have completed ${completed} ${pluralize(completed, "book")} so far.</p>
+        </div>
+        <form class="auth-form reading-goal-form" data-form="reading-goal" novalidate>
+          <input type="hidden" name="year" value="${year}">
+          <label class="form-field"><span>Books to finish in ${year}</span><input class="form-control" type="number" name="target" min="1" max="1000" step="1" inputmode="numeric" value="${goal.active ? goal.target : 12}" required></label>
+          <div class="modal-actions">
+            <button class="button button-secondary" type="button" data-action="close-modal">Cancel</button>
+            <button class="button" type="submit">Save goal</button>
+          </div>
+        </form>
+      `, "input[name='target']");
+    }
+
+    submitReadingGoal(form) {
+      const data = new FormData(form);
+      const year = Number(data.get("year")) || new Date().getFullYear();
+      const target = Math.round(Number(data.get("target")));
+      if (!Number.isFinite(target) || target < 1 || target > 1000) {
+        this.toast.show("Enter a whole number between 1 and 1000.", "error");
+        form.querySelector("input[name='target']")?.focus();
+        return;
+      }
+      const goal = this.store.setReadingGoal(target, year);
+      if (!goal) {
+        this.toast.show("That reading goal could not be saved.", "error");
+        return;
+      }
+      this.modal.close();
+      this.refreshView();
+      this.toast.show(`Yearly goal set: ${target} ${pluralize(target, "book")} in ${year}.`, "success");
     }
 
     toggleSaved(bookKey) {
@@ -6417,12 +6719,12 @@
       const languageLabel = this.catalogLanguageLabel();
       const sortLabel = this.catalogSortLabel();
       const customBooks = this.store.currentUser ? this.store.state.customBooks : [];
-      const combined = this.uniqueBooks([
+      const combined = this.applyAvailabilityFilter(this.uniqueBooks([
         ...(Config.CATALOG_EXTRA_BOOKS || []),
         ...customBooks,
         ...this.catalog.popular,
         ...this.catalog.newest
-      ]);
+      ]));
       const heading = query
         ? `Search results for “${escapeHTML(query)}”`
         : showingTrack
@@ -6441,7 +6743,7 @@
             : "Live metadata fetched from Project Gutenberg through Gutendex; books load on demand.";
       return `
         <section class="content-page live-catalog-page${showingTrack ? " has-reading-track" : ""}">
-          <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : showingTrack ? '<button class="button button-secondary button-small" type="button" data-action="clear-track">All reading tracks</button>' : ""}</header>
+          <header class="page-intro"><div><p class="page-kicker">Live Gutendex database</p><h1>${heading}</h1><p>${subtitle}</p></div>${query ? '<button class="button button-secondary button-small" type="button" data-action="clear-search">Clear search</button>' : browsing ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : showingTrack ? '<button class="button button-secondary button-small" type="button" data-action="clear-track">All reading tracks</button>' : this.catalog.availability ? '<button class="button button-secondary button-small" type="button" data-action="clear-catalog-filters">Reset filters</button>' : ""}</header>
           ${this.catalogNoticeMarkup()}
           ${!query && !browsing ? this.readingTrackCards(activeTrack?.key || "") : ""}
           ${this.renderCatalogFilters(query)}
@@ -6464,18 +6766,22 @@
         ["relevance", "Best match"], ["popular", "Most downloaded"],
         ["ascending", "Oldest first"], ["descending", "Newest first"]
       ];
+      const availability = [
+        ["", "All availability"], ["instant", "Read instantly"], ["bundled", "Bundled editions"]
+      ];
       const browsing = this.browseActive();
       const hint = query
         ? "Refine these results"
         : browsing
-          ? `Browsing ${this.catalog.searchLanguage ? this.catalogLanguageLabel() : "all languages"} · ${this.catalogSortLabel()}`
+          ? `Browsing ${this.catalog.searchLanguage ? this.catalogLanguageLabel() : "all languages"} · ${this.catalogSortLabel()} · ${this.availabilityLabel()}`
           : this.catalog.readingTrack
-            ? "Pick a language or sort order to leave this reading track"
-            : "Pick a language or sort order to browse the live catalog";
+            ? "Pick a language, availability or sort order to leave this reading track"
+            : "Pick a language, availability or sort order to browse the live catalog";
       return `
         <div class="catalog-filter-bar" role="group" aria-label="Catalog filters">
           <span class="catalog-filter-hint">${hint}</span>
           <label>Language<select data-catalog-filter="language">${languages.map(([value, label]) => `<option value="${value}" ${this.catalog.searchLanguage === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+          <label>Availability<select data-catalog-filter="availability">${availability.map(([value, label]) => `<option value="${value}" ${this.catalog.availability === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
           <label>Sort by<select data-catalog-filter="sort">${sorts.map(([value, label]) => `<option value="${value}" ${this.catalog.searchSort === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
         </div>
       `;
@@ -6495,7 +6801,7 @@
         action: "retry-browse",
         hint: "Browsing needs a live connection. You can still open saved books and the premium shelf."
       });
-      const results = this.uniqueBooks([...this.catalogExtrasFor(), ...this.catalog.browseResults]);
+      const results = this.applyAvailabilityFilter(this.uniqueBooks([...this.catalogExtrasFor(), ...this.catalog.browseResults]));
       const notice = this.catalog.browseNotice
         ? `<p class="browse-notice" role="status"><span aria-hidden="true">◌</span> ${escapeHTML(this.catalog.browseNotice)}</p>`
         : "";
@@ -6513,7 +6819,7 @@
 
     renderSearchGrid() {
       const query = this.store.state.preferences.searchQuery.trim();
-      const extras = this.catalogExtrasMatching(query);
+      const extras = this.applyAvailabilityFilter(this.catalogExtrasMatching(query));
       const extrasGrid = extras.length
         ? `<div class="live-book-grid">${extras.map((book) => this.liveBookCard(book)).join("")}</div>`
         : "";
@@ -6540,7 +6846,7 @@
           hint: "Search needs a live connection. Saved books and the premium shelf still work."
         });
       }
-      const results = this.uniqueBooks([...extras, ...this.catalog.searchResults]);
+      const results = this.applyAvailabilityFilter(this.uniqueBooks([...extras, ...this.catalog.searchResults]));
       if (!results.length) return this.noResultsMarkup(query);
       return `
         <div class="search-summary"><span>Live search results from Gutendex</span><span>Showing ${results.length.toLocaleString()}</span></div>
@@ -6691,6 +6997,12 @@
 
           ${inProgress.length ? this.continueReadingCard(inProgress[0]) : ""}
 
+          ${this.readingGoalCard(
+            this.store.currentReadingGoal(user.id),
+            this.store.completedBooksInYear(new Date().getFullYear(), user.id),
+            completed
+          )}
+
           <div class="dashboard-layout">
             <div class="primary-column">
               <section class="dashboard-section"><header class="section-heading"><h2>Previous reading</h2><span>${previous.length} ${pluralize(previous.length, "title")} · grouped by reading track</span></header><div class="track-reading-list">${this.trackedReadingMarkup(previous)}</div></section>
@@ -6726,6 +7038,59 @@
           `).join("")}
         </div>
       `;
+    }
+
+    readingGoalCard(goal, goalBooks, completedTotal) {
+      const year = goal.year;
+      const count = goalBooks.length;
+      const target = goal.target;
+      const progress = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 0;
+      const remaining = Math.max(0, target - count);
+      const goalText = goal.active
+        ? `${count} of ${target} ${pluralize(target, "book")} finished · ${count >= target ? "Goal reached — wonderful reading." : `${remaining} to go this year.`}`
+        : `No goal set for ${year}. Pick a number of books to finish this year.`;
+      return `
+        <section class="reading-goal-panel" aria-labelledby="reading-goal-title">
+          <div class="reading-goal-main">
+            <header class="section-heading"><h2 id="reading-goal-title">${year} reading goal</h2><button type="button" data-action="edit-reading-goal">${goal.active ? "Edit goal" : "Set goal"}</button></header>
+            <div class="goal-summary">
+              <div class="goal-dial" style="--goal-progress:${progress}%"><strong>${goal.active ? `${count}/${target}` : "—"}</strong><span>${goal.active ? pluralize(target, "book") : "no goal"}</span></div>
+              <div class="goal-copy"><p>${escapeHTML(goalText)}</p><small>${completedTotal} ${pluralize(completedTotal, "book")} completed across your whole library.</small><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div></div>
+            </div>
+          </div>
+          <div class="reading-goal-activity">
+            <header class="section-heading"><h2>Reading activity</h2><span>Last 13 weeks</span></header>
+            ${this.readingHeatmapMarkup()}
+            <p class="heatmap-legend"><span>Less</span><i class="heat-cell"></i><i class="heat-cell level-1"></i><i class="heat-cell level-2"></i><i class="heat-cell level-3"></i><i class="heat-cell level-4"></i><span>More</span></p>
+          </div>
+        </section>
+      `;
+    }
+
+    readingHeatmapMarkup() {
+      const counts = this.store.readingCountsByDay();
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const todayKey = dayKey(today);
+      const start = new Date(today);
+      start.setDate(start.getDate() - start.getDay() - 12 * 7);
+      const weeks = [];
+      for (let week = 0; week < 13; week += 1) {
+        const days = [];
+        for (let day = 0; day < 7; day += 1) {
+          const date = new Date(start);
+          date.setDate(start.getDate() + (week * 7) + day);
+          const key = dayKey(date);
+          if (!key) continue;
+          const future = date > today;
+          const count = counts[key] || 0;
+          const level = future ? 0 : Math.min(4, count);
+          const label = `${key}: ${count ? `${count} reading ${pluralize(count, "activity", "activities")}` : "No reading"}`;
+          days.push(`<span class="heat-cell${level ? ` level-${level}` : ""}${future ? " is-future" : ""}${key === todayKey ? " is-today" : ""}" role="img" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}"></span>`);
+        }
+        weeks.push(`<span class="heat-week">${days.join("")}</span>`);
+      }
+      return `<div class="reading-heatmap" role="group" aria-label="Reading activity over the last 13 weeks">${weeks.join("")}</div>`;
     }
 
     statCard(label, value, icon) {
@@ -6809,9 +7174,44 @@
       return `<section class="challenge-panel dashboard-challenge"><span class="badge badge-gold">${Config.AVID_READER_WINDOW_DAYS}-day reading target</span><h2>${earned ? "Certificate unlocked" : `${challenge.count} of ${target} books complete`}</h2><p>${earned ? `Earned ${formatDate(earned.unlockedAt)}. Your certificate carries a private discount voucher for premium books — one use, tied to your registered email.` : `Finish ${target} books inside ${Config.AVID_READER_WINDOW_DAYS} days to earn a printable certificate and a single-use discount voucher for the premium shelf.`}</p><div class="progress-track"><div class="progress-fill" style="--progress:${progress}%"></div></div>${earned ? `<button class="button button-small" type="button" data-action="view-certificate" data-certificate-id="${escapeHTML(earned.certificateId || earned.id)}">View certificate</button>` : ""}</section>`;
     }
 
+    savedBookStatus(bookKey, userId = this.store.currentUser?.id) {
+      const activity = this.store.state.readingActivity?.[userId]?.[bookKey];
+      if (!activity) return "want";
+      if (activity.completedAt) return "finished";
+      if ((Number(activity.progress) || 0) > 0 || activity.lastReadAt || activity.startedAt) return "reading";
+      return "want";
+    }
+
+    filterSavedStatus(status) {
+      this.savedFilter = ["all", "want", "reading", "finished"].includes(status) ? status : "all";
+      this.refreshView();
+    }
+
     renderBookmarks() {
       const books = this.store.savedBookList();
-      return `<section class="content-page"><header class="page-intro"><div><p class="page-kicker">Personal collection</p><h1>Saved books</h1><p>Metadata and reading shortcuts stored for ${escapeHTML(this.store.currentUser.name)}. Saved details remain available when the live catalog is offline.</p></div></header><div class="tracked-book-list">${this.trackedBookShelfMarkup(books)}</div></section>`;
+      const counts = { all: books.length, want: 0, reading: 0, finished: 0 };
+      books.forEach((book) => {
+        const status = this.savedBookStatus(book.key);
+        counts[status] = (counts[status] || 0) + 1;
+      });
+      const filters = [
+        ["all", "All saved"],
+        ["want", "Want to read"],
+        ["reading", "In progress"],
+        ["finished", "Finished"]
+      ];
+      const filtered = this.savedFilter === "all"
+        ? books
+        : books.filter((book) => this.savedBookStatus(book.key) === this.savedFilter);
+      return `
+        <section class="content-page saved-books-page">
+          <header class="page-intro"><div><p class="page-kicker">Personal collection</p><h1>Saved books</h1><p>Metadata and reading shortcuts stored for ${escapeHTML(this.store.currentUser.name)}. Saved details remain available when the live catalog is offline.</p></div></header>
+          <div class="saved-status-strip" role="group" aria-label="Filter saved books by reading status">
+            ${filters.map(([value, label]) => `<button class="saved-status-card ${this.savedFilter === value ? "active" : ""}" type="button" data-action="filter-saved-status" data-status="${value}" aria-pressed="${this.savedFilter === value}"><strong>${counts[value] || 0}</strong><span>${label}</span></button>`).join("")}
+          </div>
+          <div class="tracked-book-list">${filtered.length || !books.length ? this.trackedBookShelfMarkup(filtered.length ? filtered : books) : this.emptyState("No saved books match this reading status yet.")}</div>
+        </section>
+      `;
     }
 
     renderHindi() {

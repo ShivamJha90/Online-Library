@@ -1558,6 +1558,41 @@
       });
     }
 
+    async search(query) {
+      const needle = String(query || "").trim().toLowerCase();
+      if (!needle || !this.document) return [];
+      if (!this.searchTextCache) this.searchTextCache = new Map();
+      const matches = [];
+      for (let pageNumber = 1; pageNumber <= this.totalPages; pageNumber += 1) {
+        if (this.destroyed) return matches;
+        let text = this.searchTextCache.get(pageNumber);
+        if (text == null) {
+          try {
+            const page = await this.document.getPage(pageNumber);
+            const content = await page.getTextContent();
+            text = content.items.map((item) => item.str || "").join(" ").replace(/\s+/g, " ").trim();
+          } catch {
+            text = "";
+          }
+          if (this.destroyed) return matches;
+          this.searchTextCache.set(pageNumber, text);
+        }
+        const haystack = text.toLowerCase();
+        let index = haystack.indexOf(needle);
+        while (index !== -1) {
+          const start = Math.max(0, index - 45);
+          const end = Math.min(text.length, index + needle.length + 75);
+          matches.push({
+            page: pageNumber,
+            snippet: `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`
+          });
+          if (matches.length >= 200) return matches;
+          index = haystack.indexOf(needle, index + needle.length);
+        }
+      }
+      return matches;
+    }
+
     destroy() {
       this.destroyed = true;
       if (this.resizeFrame) window.cancelAnimationFrame(this.resizeFrame);
@@ -1919,6 +1954,29 @@
       if (chapter) this.goTo(chapter.page);
     }
 
+    search(query) {
+      const needle = String(query || "").trim().toLowerCase();
+      if (!needle) return [];
+      const matches = [];
+      this.pages.forEach((page, pageIndex) => {
+        if (matches.length >= 200) return;
+        const text = (page.querySelector(".reader-page-body")?.textContent || "").replace(/\s+/g, " ").trim();
+        const haystack = text.toLowerCase();
+        let index = haystack.indexOf(needle);
+        while (index !== -1) {
+          const start = Math.max(0, index - 45);
+          const end = Math.min(text.length, index + needle.length + 75);
+          matches.push({
+            page: pageIndex + 1,
+            snippet: `${start > 0 ? "…" : ""}${text.slice(start, end).trim()}${end < text.length ? "…" : ""}`
+          });
+          if (matches.length >= 200) return;
+          index = haystack.indexOf(needle, index + needle.length);
+        }
+      });
+      return matches;
+    }
+
     previous() { this.goTo(this.currentPage - 1); }
     next() { this.goTo(this.currentPage + 1); }
 
@@ -1966,6 +2024,11 @@
       this.resizeSettleTimer = null;
       this.lastLocation = null;
       this.lastSavedAt = 0;
+      this.searchMatches = [];
+      this.searchIndex = -1;
+      this.searchToken = 0;
+      this.searchTimer = null;
+      this.searchQuery = "";
       this.destroyed = false;
       this.sessionCode = createSessionCode();
       this.watermarkPageKey = "";
@@ -1991,6 +2054,11 @@
     async open(book) {
       this.book = book;
       this.destroyed = false;
+      window.clearTimeout(this.searchTimer);
+      this.searchToken += 1;
+      this.searchMatches = [];
+      this.searchIndex = -1;
+      this.searchQuery = "";
       document.body.classList.add("reader-mode");
       this.container.innerHTML = this.shell(book);
       // A book can be opened from a scrolled catalog, so reset the document
@@ -2100,6 +2168,7 @@
               <button class="reader-icon-button" id="reader-next" type="button" aria-label="Next page">›</button>
             </div>
             <div class="reader-toolbar-actions">
+              <button class="reader-icon-button" id="reader-search-toggle" type="button" aria-controls="reader-search-panel" aria-expanded="false" aria-label="Search inside book" title="Search inside (Ctrl+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16.2 16.2 4.1 4.1"></path></svg></button>
               <button class="reader-tool-button" id="reader-page-bookmark" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"></path></svg><span id="reader-page-bookmark-label">Bookmark page</span></button>
               <button class="reader-tool-button reader-complete" id="reader-complete" type="button" aria-label="Mark book complete"><b aria-hidden="true">✓</b><span>Mark complete</span></button>
               <div class="reader-zoom-controls" role="group" aria-label="Zoom controls">
@@ -2128,6 +2197,16 @@
             </div>
             <div class="reader-progress-track" aria-hidden="true"><div class="reader-progress-fill" id="reader-progress-fill"></div></div>
           </header>
+          <div class="reader-search-panel" id="reader-search-panel" role="search" aria-label="Search inside this book" hidden>
+            <div class="reader-search-row">
+              <input id="reader-search-input" type="search" placeholder="Search inside this book" aria-label="Search inside this book" autocomplete="off" spellcheck="false">
+              <span class="reader-search-status" id="reader-search-status" role="status">Type to search</span>
+              <button type="button" id="reader-search-prev" aria-label="Previous match" title="Previous match" disabled>↑</button>
+              <button type="button" id="reader-search-next" aria-label="Next match" title="Next match" disabled>↓</button>
+              <button type="button" id="reader-search-close" aria-label="Close search" title="Close search">×</button>
+            </div>
+            <p class="reader-search-snippet" id="reader-search-snippet" hidden></p>
+          </div>
           <div class="reader-pencil-menu" id="reader-pencil-menu" role="menu" aria-label="Pencil tools" hidden>
             <button type="button" role="menuitem" data-pencil-action="notes"><span aria-hidden="true">✎</span><span><strong>Make notes</strong><small>Write beside the page</small></span></button>
             <button type="button" role="menuitem" data-pencil-action="draw"><span aria-hidden="true">✐</span><span><strong>Draw</strong><small>Write or sketch on the page</small></span></button>
@@ -2154,7 +2233,7 @@
               <textarea id="reader-note" maxlength="10000" placeholder="Write a private note for this page…"></textarea>
               <section class="reader-chapters" id="reader-chapters-section" hidden><h3>Chapters</h3><div id="reader-chapters"></div></section>
               <section class="reader-saved-pages"><h3>Bookmarked positions</h3><div id="reader-bookmarked-pages"><span class="reader-empty-meta">No bookmarks yet.</span></div></section>
-              <footer><span id="reader-offline-status">Checking offline availability…</span><small>Notes and progress use localStorage. Offline document bytes use IndexedDB.</small></footer>
+              <footer><span id="reader-offline-status">Checking offline availability…</span><button class="reader-export-button" id="reader-export-notes" type="button">Export notes (.md)</button><small>Notes and progress use localStorage. Offline document bytes use IndexedDB.</small></footer>
             </aside>
           </div>
         </section>
@@ -2201,6 +2280,15 @@
       this.pageTotal = document.querySelector("#reader-page-total");
       this.locationLabel = document.querySelector("#reader-location-label");
       this.engineLabel = document.querySelector("#reader-engine-label");
+      this.searchToggle = document.querySelector("#reader-search-toggle");
+      this.searchPanel = document.querySelector("#reader-search-panel");
+      this.searchInput = document.querySelector("#reader-search-input");
+      this.searchStatus = document.querySelector("#reader-search-status");
+      this.searchSnippet = document.querySelector("#reader-search-snippet");
+      this.searchPrev = document.querySelector("#reader-search-prev");
+      this.searchNext = document.querySelector("#reader-search-next");
+      this.searchClose = document.querySelector("#reader-search-close");
+      this.exportNotesButton = document.querySelector("#reader-export-notes");
       this.pageBookmark = document.querySelector("#reader-page-bookmark");
       this.pageBookmarkLabel = document.querySelector("#reader-page-bookmark-label");
       this.completeButton = document.querySelector("#reader-complete");
@@ -2269,6 +2357,30 @@
       });
       this.pageBookmark.addEventListener("click", () => this.toggleBookmark());
       this.completeButton.addEventListener("click", () => this.markComplete());
+      this.searchToggle?.addEventListener("click", () => {
+        if (this.searchPanel?.hidden) this.openSearch();
+        else this.closeSearch();
+      });
+      this.searchClose?.addEventListener("click", () => this.closeSearch());
+      this.searchPrev?.addEventListener("click", () => this.stepSearch(-1));
+      this.searchNext?.addEventListener("click", () => this.stepSearch(1));
+      this.searchInput?.addEventListener("input", () => this.scheduleSearch());
+      this.searchInput?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const value = this.searchInput.value.trim();
+          if (this.searchMatches.length && value.toLowerCase() === this.searchQuery) {
+            this.stepSearch(event.shiftKey ? -1 : 1);
+          } else {
+            this.runSearch(value);
+          }
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeSearch();
+        }
+      });
+      this.exportNotesButton?.addEventListener("click", () => this.exportNotesMarkdown());
       this.noteInput.addEventListener("input", () => this.scheduleNoteSave());
       this.noteInput.addEventListener("blur", () => this.saveNoteNow());
       this.savedPages.addEventListener("click", (event) => {
@@ -2866,6 +2978,7 @@
       if (this.drawMode) return true;
       if (this.pencilMenuOpen) return true;
       if (this.settingsPanel && !this.settingsPanel.hidden) return true;
+      if (this.searchPanel && !this.searchPanel.hidden) return true;
       const active = document.activeElement;
       if (active && this.root?.querySelector(".reader-toolbar")?.contains(active)) {
         const typing = active.matches?.("input, textarea, select");
@@ -3158,6 +3271,142 @@
       this.noteStatus.textContent = this.noteInput.value.trim() ? "Saved locally" : "No note here";
     }
 
+    openSearch() {
+      if (!this.searchPanel) return;
+      this.setToolbarHidden(false);
+      this.searchPanel.hidden = false;
+      this.searchToggle?.setAttribute("aria-expanded", "true");
+      this.searchInput?.focus();
+      this.searchInput?.select();
+    }
+
+    closeSearch() {
+      if (!this.searchPanel) return;
+      this.searchPanel.hidden = true;
+      this.searchToggle?.setAttribute("aria-expanded", "false");
+      window.clearTimeout(this.searchTimer);
+      this.searchToken += 1;
+      this.searchMatches = [];
+      this.searchIndex = -1;
+      this.searchQuery = "";
+      if (this.searchSnippet) {
+        this.searchSnippet.hidden = true;
+        this.searchSnippet.textContent = "";
+      }
+      if (this.searchStatus) this.searchStatus.textContent = "Type to search";
+      if (this.searchPrev) this.searchPrev.disabled = true;
+      if (this.searchNext) this.searchNext.disabled = true;
+    }
+
+    scheduleSearch() {
+      window.clearTimeout(this.searchTimer);
+      this.searchTimer = window.setTimeout(() => this.runSearch(this.searchInput?.value || ""), 350);
+    }
+
+    async runSearch(query) {
+      const value = String(query || "").trim();
+      window.clearTimeout(this.searchTimer);
+      const token = ++this.searchToken;
+      this.searchQuery = value.toLowerCase();
+      this.searchMatches = [];
+      this.searchIndex = -1;
+      if (this.searchSnippet) {
+        this.searchSnippet.hidden = true;
+        this.searchSnippet.textContent = "";
+      }
+      if (this.searchPrev) this.searchPrev.disabled = true;
+      if (this.searchNext) this.searchNext.disabled = true;
+      if (!value) {
+        if (this.searchStatus) this.searchStatus.textContent = "Type to search";
+        return;
+      }
+      if (!this.engine?.search) {
+        if (this.searchStatus) this.searchStatus.textContent = "Search unavailable";
+        return;
+      }
+      if (this.searchStatus) this.searchStatus.textContent = "Searching…";
+      let matches = [];
+      try {
+        matches = await this.engine.search(value);
+      } catch {
+        matches = [];
+      }
+      if (token !== this.searchToken || this.destroyed) return;
+      this.searchMatches = Array.isArray(matches) ? matches : [];
+      if (!this.searchMatches.length) {
+        if (this.searchStatus) this.searchStatus.textContent = "No matches";
+        return;
+      }
+      this.searchIndex = 0;
+      this.showSearchMatch();
+    }
+
+    showSearchMatch() {
+      const match = this.searchMatches[this.searchIndex];
+      if (!match) return;
+      if (this.searchStatus) this.searchStatus.textContent = `${this.searchIndex + 1} of ${this.searchMatches.length}`;
+      if (this.searchSnippet) {
+        this.searchSnippet.textContent = match.snippet || "";
+        this.searchSnippet.hidden = !match.snippet;
+      }
+      if (this.searchPrev) this.searchPrev.disabled = this.searchMatches.length <= 1;
+      if (this.searchNext) this.searchNext.disabled = this.searchMatches.length <= 1;
+      this.saveNoteNow();
+      this.closeNotesForJump();
+      if (this.engine?.type === "text") this.engine.goTo(match.page);
+      else this.engine?.goTo?.(match.page);
+    }
+
+    stepSearch(delta) {
+      if (!this.searchMatches.length) return;
+      this.searchIndex = (this.searchIndex + delta + this.searchMatches.length) % this.searchMatches.length;
+      this.showSearchMatch();
+    }
+
+    exportNotesMarkdown() {
+      if (!this.book) return;
+      this.saveNoteNow();
+      const record = this.state.getRecord(this.book.key);
+      const notes = Object.entries(record.notes || {})
+        .map(([page, text]) => ({ page: Number(page) || 1, text: String(text || "").trim() }))
+        .filter((note) => note.text)
+        .sort((left, right) => left.page - right.page);
+      const bookmarks = (record.bookmarks || []).slice().sort((left, right) => left.page - right.page);
+      const lines = [`# Notes — ${this.book.title}`, "", `Exported ${new Date().toLocaleString()}`, ""];
+      if (notes.length) {
+        lines.push("## Page notes", "");
+        notes.forEach((note) => lines.push(`### Page ${note.page}`, "", note.text, ""));
+      } else {
+        lines.push("_No page notes saved yet._", "");
+      }
+      if (bookmarks.length) {
+        lines.push("## Bookmarks", "");
+        bookmarks.forEach((bookmark) => {
+          const percent = bookmark.percent !== null && Number.isFinite(Number(bookmark.percent))
+            ? ` (${Math.round(Number(bookmark.percent))}%)`
+            : "";
+          lines.push(`- Page ${bookmark.page}${percent}`);
+        });
+        lines.push("");
+      }
+      const slug = String(this.book.title || "book")
+        .replace(/[^\w\s-]/g, " ")
+        .trim()
+        .replace(/\s+/g, "-")
+        .toLowerCase()
+        .slice(0, 60) || "book";
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${slug}-notes.md`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+      this.notify("Notes and bookmarks exported as Markdown.", "success");
+    }
+
     markComplete() {
       const result = this.state.markComplete(this.book);
       this.completeButton.disabled = true;
@@ -3282,6 +3531,21 @@
       const tag = event.target?.tagName?.toLowerCase();
       if (["input", "textarea", "select"].includes(tag)) return;
       const isPdf = this.engine?.type === "pdf";
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        this.openSearch();
+        return;
+      }
+      if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        this.openSearch();
+        return;
+      }
+      if (event.key === "Escape" && this.searchPanel && !this.searchPanel.hidden) {
+        event.preventDefault();
+        this.closeSearch();
+        return;
+      }
       if (event.key === "ArrowLeft") this.changeLocation("previous");
       if (event.key === "ArrowRight") this.changeLocation("next");
       if (event.key === "PageDown" || (isPdf && event.key === "ArrowDown")) {
@@ -3375,6 +3639,8 @@
       if (this.lastLocation && this.book) this.state.saveLocation(this.book, this.lastLocation);
       this.destroyed = true;
       window.clearTimeout(this.noteTimer);
+      window.clearTimeout(this.searchTimer);
+      this.searchToken += 1;
       window.clearTimeout(this.resizeTimer);
       window.clearTimeout(this.resizeSettleTimer);
       window.clearTimeout(this.wheelResetTimer);

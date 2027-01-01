@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const VERSION = "v90";
+const VERSION = "v91";
 const SHELL_CACHE = `scholarscroll-shell-${VERSION}`;
 const RUNTIME_CACHE = `scholarscroll-runtime-${VERSION}`;
 const API_CACHE = `scholarscroll-api-${VERSION}`;
@@ -15,14 +15,14 @@ const API_CACHE = `scholarscroll-api-${VERSION}`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
-  "./css/styles.css?v=90",
-  "./js/academic.js?v=90",
-  "./js/data.js?v=90",
-  "./js/api.js?v=90",
-  "./js/backend.js?v=90",
-  "./js/reader.js?v=90",
-  "./js/app.js?v=90",
-  "./js/vendor/qrcode.js?v=90",
+  "./css/styles.css?v=91",
+  "./js/academic.js?v=91",
+  "./js/data.js?v=91",
+  "./js/api.js?v=91",
+  "./js/backend.js?v=91",
+  "./js/reader.js?v=91",
+  "./js/app.js?v=91",
+  "./js/vendor/qrcode.js?v=91",
   "./assets/academic/covers/academic-ai-foundations-agents.svg",
   "./assets/academic/covers/academic-applied-mathematics-calculus.svg",
   "./assets/academic/covers/academic-applied-mathematics-vector-calculus.svg",
@@ -136,9 +136,14 @@ self.addEventListener("install", (event) => {
           )
         );
       }
-      await self.skipWaiting();
+      // Wait for the page to show its update banner before taking over, so an
+      // open reader or unsaved form is never reloaded mid-task.
     })()
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

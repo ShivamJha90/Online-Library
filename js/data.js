@@ -4861,6 +4861,10 @@
       "student-maya": [dayFromNow(-4), dayFromNow(-3), dayFromNow(-2), dayFromNow(-1), dayFromNow(0)],
       "admin-elena": []
     },
+    /* One yearly reading goal per member, for the current calendar year. */
+    readingGoals: {
+      "student-maya": { year: new Date().getFullYear(), target: 12 }
+    },
     readerState: {},
     savedBooks: {
       "student-maya": [],

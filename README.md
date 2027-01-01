@@ -47,6 +47,8 @@
 - Adjustable text size, line spacing and saved reader preferences.
 - Chapter shortcuts for text editions, stable percent-based bookmarks, page bookmarks for PDFs, and per-page notes.
 - Progress is saved at most once per second and never regresses after a book is completed.
+- **Search inside a book** from the toolbar, `Ctrl/Cmd+F` or `/`: works for both text and PDF editions with match count, previous/next navigation, snippets and jump-to-page, without reloading the book.
+- **Export notes and bookmarks** from the notes panel as a Markdown (`.md`) file, including page notes and every bookmarked position.
 - Optional per-book offline copies stored in IndexedDB.
 - **Clean, identity-free editions.** Every bundled PDF is rewritten before release so user-facing pages carry only readable content: images, logos, trademarks, signs, human figures, links/annotations, cover artwork, author/creator lines and promotional marks are removed or redacted, metadata is reset to ScholarScroll, and catalogue summaries, covers, ARIA labels and URLs never expose a work's creator identity. The newest additions — four foreign-language reader editions and four Hindi texts — were checked and cleaned the same way before release; the four new academic records link to open-access editions.
 
@@ -191,13 +193,18 @@
 
 ### Dashboard & administration
 - Completed books, current streak, personal-best streak, reading days and certificate counts.
+- **Yearly reading goal** with an editable target, progress dial and completed-this-year count, alongside a 13-week reading activity heatmap built from reading days and reader timestamps. Goals sync through the reader-data snapshot when the optional backend is connected.
+- **Saved books status filter** (All saved / Want to read / In progress / Finished) with live counts for each shelf.
+- **Book details extras:** estimated reading time from page count and a "More like this" row matched by reading track, category, subject and language.
 - Continue-reading card, saved shelf, recommendations, streak milestones and certificate shelf.
+- Catalog availability filter for **Read instantly** editions (in-browser reader available) and **Bundled editions** (shipped with the site for offline reading).
 - Admin PDF upload with signature/size validation, IndexedDB storage, browser storage estimates, and delete actions.
 - The administration page adds an owner-only vault panel when the signed-in administrator's email is the configured owner; other librarians see the PDF tools without the vault. The vault shows each librarian's library type, name, connect code, contact and location alongside account records.
 - Settings for account summary, librarian library profile, premium status, certificate vouchers, active devices, reader preferences, certificate share link, storage estimates, and local-state reset.
 
 ### PWA, SEO and accessibility
 - `manifest.webmanifest`, generated icons, and a service worker for the app shell and runtime caching.
+- **Install prompt button** appears in the header when the browser fires `beforeinstallprompt` (and hides when already running standalone). A **new-version banner** lets readers reload when a fresh service worker is waiting, instead of taking over mid-read; updates are never applied while the reader is open.
 - Catalog API responses are cached per query with stale-while-revalidate, so repeat visits paint instantly and still refresh in the background.
 - Navigation requests fall back to the cached shell when the origin is unreachable **or** returns a 5xx response, so a reverse-proxy error does not replace the offline app.
 - Dynamic document title, description, canonical URL, Open Graph/Twitter tags and JSON-LD for books/routes.
